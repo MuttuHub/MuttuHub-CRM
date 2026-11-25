@@ -316,6 +316,24 @@ describe("T13.8 (S7): the activity type («Tipo» column of 4. Actividades)", ()
     expect(validarPlantilla(parsed, contexto()).errores).toEqual([])
   })
 
+  it("accepts the suggested «G.1 Gestión del proyecto» row a new project's template brings", async () => {
+    const vacio = fixtureF_X1()
+    vacio.estructura = { objetivos: [], actividades: [], entregables: [], indicadores: [] }
+    vacio.presupuesto = []
+    const sugerida = (await parsePlantilla(await generarPlantilla(vacio))).actividades
+    expect(sugerida).toHaveLength(1)
+
+    // The filled template keeps the suggested row in place of the fixture's own transversal.
+    const parsed = await parsedTransversal()
+    const fila = parsed.actividades[4].fila
+    parsed.actividades[4] = {
+      fila,
+      celdas: Object.fromEntries(Object.entries(sugerida[0].celdas).map(([k, c]) => [k, { ...c, fila }])),
+    }
+    expect(parsed.actividades[4].celdas["Código"].valor).toBe("G.1")
+    expect(validarPlantilla(parsed, contexto()).errores).toEqual([])
+  })
+
   it("rejects a Transversal row that names an objective, by row and column", async () => {
     const parsed = await parsedTransversal()
     parsed.actividades[4].celdas["Código objetivo"].valor = "OE1"

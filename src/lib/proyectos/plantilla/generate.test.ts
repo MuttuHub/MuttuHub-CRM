@@ -176,7 +176,82 @@ describe("generarPlantilla — presentación de marca y ayudas", () => {
     const tipo = filas.find((fila) => fila.startsWith("4. Actividades | Tipo"))
     expect(tipo).toContain("Transversal")
     expect(tipo).toContain("Gestión del proyecto")
-    expect(instrucciones.getCell("A23").value).toContain("punto y coma")
+    expect(instrucciones.getCell("A24").value).toContain("punto y coma")
+  })
+
+  it("muestra en las instrucciones un ejemplo de presupuesto en la actividad transversal", async () => {
+    const workbook = await reload()
+    const instrucciones = sheet(workbook, HOJAS.instrucciones)
+    const filas: string[] = []
+    instrucciones.eachRow((fila) => filas.push((fila.values as unknown[]).slice(1).map(String).join(" | ")))
+    const ejemplo = filas.find((fila) => fila.startsWith("7. Presupuesto | Personal y gastos generales"))
+    expect(ejemplo).toContain("G.1 / R01 - Personal")
+    expect(ejemplo).toContain("Transversal")
+  })
+})
+
+/** F-X1 before any structure was loaded: the first template a project downloads. */
+function fixtureSinEstructura() {
+  const input = fixtureF_X1()
+  input.estructura = { objetivos: [], actividades: [], entregables: [], indicadores: [] }
+  input.presupuesto = []
+  return input
+}
+
+async function cargar(buffer: Buffer): Promise<ExcelJS.Workbook> {
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.load(buffer as never)
+  return workbook
+}
+
+describe("generarPlantilla — actividad transversal sugerida", () => {
+  it("precarga «G.1 Gestión del proyecto» como Transversal cuando el proyecto no tiene actividades", async () => {
+    const actividades = sheet(await cargar(await generarPlantilla(fixtureSinEstructura())), HOJAS.actividades)
+    const fila = [1, 2, 3, 4, 5, 6, 7].map((columna) => actividades.getRow(2).getCell(columna).value ?? "")
+    expect(fila).toEqual(["G.1", "", "Gestión del proyecto", "", "", "", "Transversal"])
+    expect(actividades.getRow(3).getCell(1).value ?? "").toBe("")
+    expect(JSON.stringify(actividades.getCell("A2").note)).toContain("bórrala si no la necesitas")
+  })
+
+  it("no agrega la fila sugerida cuando el proyecto ya tiene actividades", async () => {
+    const actividades = sheet(await reload(), HOJAS.actividades)
+    const codigos: unknown[] = []
+    actividades.eachRow((fila, numero) => {
+      if (numero > 1) codigos.push(fila.getCell(1).value)
+    })
+    expect(codigos).not.toContain("G.1")
+  })
+})
+
+describe("generarPlantilla — mensajes al seleccionar la celda", () => {
+  it("explica en el código de actividad del presupuesto dónde va el personal", async () => {
+    const presupuesto = sheet(await reload(), HOJAS.presupuesto)
+    const validacion = presupuesto.getCell("A2").dataValidation as ExcelJS.DataValidation
+    expect(validacion.showInputMessage).toBe(true)
+    expect(validacion.prompt).toContain("Transversal")
+    expect(validacion.prompt).toContain("G.1")
+  })
+
+  it("explica el tipo y el objetivo de una transversal en la hoja Actividades", async () => {
+    const actividades = sheet(await reload(), HOJAS.actividades)
+    for (const celda of ["B2", "G2"]) {
+      const validacion = actividades.getCell(celda).dataValidation as ExcelJS.DataValidation
+      expect(validacion.showInputMessage, celda).toBe(true)
+      expect(validacion.prompt, celda).toContain("Transversal")
+    }
+  })
+
+  it("mantiene los mensajes dentro del límite de Excel (título 32, texto 255)", async () => {
+    const workbook = await reload()
+    for (const [nombre, celda] of [
+      [HOJAS.presupuesto, "A2"],
+      [HOJAS.actividades, "B2"],
+      [HOJAS.actividades, "G2"],
+    ]) {
+      const validacion = sheet(workbook, nombre).getCell(celda).dataValidation as ExcelJS.DataValidation
+      expect((validacion.promptTitle ?? "").length).toBeLessThanOrEqual(32)
+      expect((validacion.prompt ?? "").length).toBeLessThanOrEqual(255)
+    }
   })
 })
 

@@ -87,6 +87,27 @@ type WorksheetConValidaciones = ExcelJS.Worksheet & {
   dataValidations: { add(range: string, dv: Partial<ExcelJS.DataValidation>): void }
 }
 
+/** The Transversal a new project's template suggests (row 2 of «4. Actividades»). */
+const TRANSVERSAL_SUGERIDA = { codigo: "G.1", nombre: "Gestión del proyecto" } as const
+
+/** Help Excel shows when a cell is selected (limits: title 32, text 255 characters). */
+const MENSAJES = {
+  presupuestoActividad: {
+    promptTitle: "Código de actividad",
+    prompt:
+      "Elige una actividad de la hoja 4. Personal y gastos generales van en una actividad Transversal (ej. G.1 Gestión del proyecto). Si no aparece, créala en 4. Actividades con Tipo Transversal.",
+  },
+  actividadObjetivo: {
+    promptTitle: "Código objetivo",
+    prompt: "Elige un objetivo de la hoja 3. Déjalo vacío si la actividad es Transversal.",
+  },
+  actividadTipo: {
+    promptTitle: "Tipo de actividad",
+    prompt:
+      "Normal: trabajo de un objetivo, con entregables. Transversal: personal y gestión del proyecto, sin objetivo ni entregables; sin semanas dura todo el proyecto.",
+  },
+} as const
+
 /* ── Presentación: colores de marca + ayudas para quien llena la plantilla ── */
 
 /** Paleta de la marca Muttu Hub (misma del producto: rosa #CD1560 sobre tinta). */
@@ -231,6 +252,7 @@ function escribirInstrucciones(workbook: ExcelJS.Workbook, input: PlantillaInput
     ["6. Indicadores", "Meta", "30", "Valor esperado del indicador (mayor que cero)."],
     ["7. Presupuesto", "Código de actividad / Rubro", "1.2 / R08 - Formación", "Una fila por actividad y rubro; una actividad puede llevar varios rubros."],
     ["7. Presupuesto", "Valor", "15.000.000", "Monto de esa actividad en ese rubro; las filas suman el valor del proyecto."],
+    ["7. Presupuesto", "Personal y gastos generales", "G.1 / R01 - Personal", "Lo que no es de una actividad puntual va en una actividad Transversal (ej. G.1 Gestión del proyecto, creada en 4. Actividades)."],
   ]
   ejemplos.forEach((fila, i) => {
     const numero = 14 + i
@@ -246,7 +268,7 @@ function escribirInstrucciones(workbook: ExcelJS.Workbook, input: PlantillaInput
     })
   })
 
-  const separadores = hoja.getCell("A23")
+  const separadores = hoja.getCell("A24")
   separadores.value =
     "Varias líneas o municipios se separan con punto y coma. Ejemplo: «LE-01 - Educación; LE-02 - Salud»."
   separadores.font = { italic: true, color: { argb: MARCA.gris }, size: 10.5 }
@@ -340,6 +362,20 @@ function escribirActividades(workbook: ExcelJS.Workbook, input: PlantillaInput):
       TIPOS_ACTIVIDAD[actividad.tipo],
     ])
   }
+  // A new project's first template brings the usual Transversal ready, so personnel and overhead
+  // have an activity code to pick in «7. Presupuesto». Empty weeks: it runs the whole project.
+  const sugerirTransversal = input.estructura.actividades.length === 0
+  if (sugerirTransversal) {
+    hoja.addRow([
+      TRANSVERSAL_SUGERIDA.codigo,
+      null,
+      TRANSVERSAL_SUGERIDA.nombre,
+      null,
+      null,
+      null,
+      TIPOS_ACTIVIDAD.TRANSVERSAL,
+    ])
+  }
   pintarCabecera(hoja.getRow(1))
   pintarCuerpo(hoja)
   congelarCabecera(hoja)
@@ -353,6 +389,12 @@ function escribirActividades(workbook: ExcelJS.Workbook, input: PlantillaInput):
     F: "Correo de un usuario registrado. Ejemplo: ana@muttu.co. Si no existe, la actividad queda sin responsable (aviso).",
     G: "Normal o Transversal (desplegable); vacío es Normal. Una transversal va en «Gestión del proyecto» y no lleva código objetivo.",
   })
+  if (sugerirTransversal) {
+    nota(
+      hoja.getCell("A2"),
+      "Fila sugerida: actividad transversal para el personal y los gastos generales. Sin semanas dura todo el proyecto. Úsala en 7. Presupuesto; bórrala si no la necesitas.",
+    )
+  }
   return hoja
 }
 
@@ -490,6 +532,8 @@ function aplicarValidaciones(hojas: {
   addValidation(hojas.presupuesto, `A2:A${ultima}`, {
     type: "list",
     allowBlank: true,
+    showInputMessage: true,
+    ...MENSAJES.presupuestoActividad,
     formulae: [`=${referenciaActividades}`],
   })
   addValidation(hojas.presupuesto, `B2:B${ultima}`, {
@@ -506,6 +550,8 @@ function aplicarValidaciones(hojas: {
   addValidation(hojas.actividades, `B2:B${ultima}`, {
     type: "list",
     allowBlank: true,
+    showInputMessage: true,
+    ...MENSAJES.actividadObjetivo,
     formulae: [`=${referenciaObjetivos}`],
   })
   addValidation(hojas.actividades, `D2:E${ultima}`, {
@@ -517,6 +563,8 @@ function aplicarValidaciones(hojas: {
   addValidation(hojas.actividades, `G2:G${ultima}`, {
     type: "list",
     allowBlank: true,
+    showInputMessage: true,
+    ...MENSAJES.actividadTipo,
     formulae: [`"${TIPOS_ACTIVIDAD.NORMAL},${TIPOS_ACTIVIDAD.TRANSVERSAL}"`],
   })
   addValidation(hojas.entregables, `B2:B${ultima}`, {
