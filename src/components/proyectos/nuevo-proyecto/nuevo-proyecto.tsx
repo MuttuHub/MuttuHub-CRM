@@ -190,7 +190,7 @@ function SinAcceso() {
   return (
     <BloqueMensaje
       titulo="No tienes acceso para crear proyectos"
-      mensaje="Solo Administración y Gerencia pueden crear proyectos. Pídeselo a alguien con ese rol."
+      mensaje="Tu rol no tiene permiso para crear proyectos. Pídele a un administrador que revise tu acceso."
     />
   );
 }
