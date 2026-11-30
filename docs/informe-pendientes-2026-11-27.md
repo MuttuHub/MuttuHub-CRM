@@ -89,19 +89,21 @@ de git y no se comprobó en la app.
 | 6.5 | Archivos sin versionar: `.impeccable/`, `docs/guias/plantilla-cedetextil-para-llenar.xlsx`, `odd/tasks/pendientes-2026-11-24.md`; decidir también sobre los `.docx` de la PO | `git status` |
 | 6.6 | Capturas y fuentes generadas en `docs/ux-crm-2026-11/canvas-fuente/` y `capturas/`: revisar qué está versionado y sacarlo del repo | `docs/ux-crm-2026-11/` |
 
-## 7. Preguntas abiertas a la PO
+## 7. Preguntas abiertas a la PO — respondidas el 2026-11-30
 
-El mensaje U5 está redactado pero no consta su envío (`odd/tasks/pendientes-2026-11-24.md:32,40`).
+Las respondió la usuaria el 2026-11-30, una por una. Lo marcado «código» queda como trabajo pendiente.
 
-1. D-A: en una segunda importación, ¿se conserva la estructura o se reemplaza? (hoy se reemplaza) — `docs/pendientes.md:70`
-2. B8: ¿quién puede adjuntar el soporte de un gasto? — `docs/pendientes.md:71`
-3. Rediseño de la ficha: «Opciones avanzadas», «Objetivo 1.» frente a «OE1.», chip «Umbrales sin confirmar» — `docs/pendientes.md:72`
-4. Formato de fecha canónico (C8 de T10: «05 oct 2026» o «05 de oct de 2026»); desbloquea L3 — `docs/plan-limpieza-codigo.md`
-5. Umbrales del semáforo (10/20 pp, tolerancia 10 %, posible retraso 70 %); la UI sigue mostrando «No confirmado» — `odd/tasks/v2-projects-sdd.md:3558-3610`, `odd/tasks/v2-projects-s9-execution.md:154`
-6. Formato PDF (N-23), que bloquea S9.3b — `odd/tasks/v2-projects-s9-execution.md:155`
-7. F4 (¿PRY-2026-002 lleva otro responsable?) y F7 (¿varios soportes al crear un gasto?) — `docs/ux-crm-2026-11/plan-verificacion-aj-y-ux.md:69,77`
-8. v7 C8: ¿la guía por sección es un panel en la app o un documento? — `odd/tasks/v7-alignment.md:29`
-9. Video de dirección: 6 puntos «Verificar antes de filmar», si el video sigue en pie — `docs/brief-video-direccion.md:73-80`
+| # | Pregunta | Decisión | Qué falta |
+|---|---|---|---|
+| 1 | D-A: segunda importación de la plantilla (hoy reemplaza) | «si ya existe el proyecto y se sube una plantilla, me imagino que para actualizar, debe mantener toda la info y si existe alguna modificación, sobreescribir para actualizar»; lo que falta en el Excel «Se conserva tal cual». Se casa por código (OE1, A1.1, rubro, línea): lo que coincide se sobrescribe, lo nuevo se agrega, lo ausente se conserva y la vista previa lo avisa. Gastos, avances, soportes y bitácora nunca se tocan | código: `src/app/api/v1/projects/[id]/import/route.ts`. Abrir la importación a proyectos aprobados: sin decidir |
+| 2 | B8: quién adjunta el soporte de un gasto (hoy solo quien lo registró) | Cualquier miembro del proyecto. Se mantienen proyecto EN_EJECUCION, gasto REGISTRADO o RECHAZADO, máximo 5 soportes y auditoría | código: `src/app/api/v1/projects/[id]/expenses/[expenseId]/attachments/route.ts` |
+| 3 | Rediseño de la ficha | a) «Opciones avanzadas» queda como está; b) «OE1» en lugar de «Objetivo 1.»; c) el chip se resuelve con la 5 | código (b): `ficha/finanzas/por-actividad.tsx:245`, `gasto-form.tsx:313,323` |
+| 4 | Formato de fecha canónico | «05 oct 2026» en toda la interfaz; «5 de octubre de 2026» en impresos y PDF; en Excel, fecha real | código: limpieza L3 desbloqueada |
+| 5 | Umbrales del semáforo | Se confirman 10 pp, 20 pp, tolerancia 10 % y posible retraso 70 % | sin código: un ADMINISTRADOR los marca como confirmados en Administración (`settings/semaforo-v2`); con eso desaparece el chip «Umbrales sin confirmar» |
+| 6 | Formato PDF (N-23) | PDF desde el navegador: página de impresión del portafolio, como las otras 10 de `src/app/print/`; sin motor en el servidor | código: desbloquea S9.3b |
+| 7 | F4 y F7 | F4 (responsable de PRY-2026-002) es del seed: decisión interna, sale de la lista. F7: varios soportes (hasta 5) al crear el gasto; la API ya los acepta | código (F7): formulario de gasto |
+| 8 | v7 C8: guía por sección | «Me gustaría la B, que sea una especie de tutorial, paso a paso que se enfoquen las opciones del flujo y exista la opcion como de omitir, y en cada paso se explica, como hints de ayuda»; orden: «primero con clientes y luego proyectos». Tour guiado con resaltado, Anterior/Siguiente/Omitir, una vez por usuario (guardado en la base) y botón «Guía» para repetirlo | código: feature nueva con su documento ODD |
+| 9 | Video de dirección | «Sigue en pie». Reescribir el brief con todas las funciones disponibles y cómo funciona cada una, siguiendo el manual de identidad y los tokens de diseño | doc: `docs/brief-video-direccion.md` |
 
 ## 8. Higiene de documentación
 
