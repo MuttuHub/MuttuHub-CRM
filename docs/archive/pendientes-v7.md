@@ -2,8 +2,8 @@
 
 Inventario consolidado al **2026-10-19**. El orden, el tamaño y los criterios de aceptación de cada tarea están en [`plan-trabajo-restante.md`](plan-trabajo-restante.md). Cada fila dice el estado real, no el deseado: **Hecho**, **Pendiente**,
 **Sin verificar** (no hay evidencia reciente) o **Fuera de alcance**. Las fuentes son
-`odd/tasks/v7-gap-analysis.md`, `odd/tasks/ux-audit-report-2026-09-23.md`, `PENDIENTES-MENORES.md`,
-`odd/tasks/lanzamiento-v2-fin-de-semana.md` y `docs/analisis/`.
+`odd/archive/v7-gap-analysis.md`, `odd/tasks/ux-audit-report-2026-09-23.md`, `PENDIENTES-MENORES.md`,
+`odd/archive/lanzamiento-v2-fin-de-semana.md` y `docs/analisis/`.
 
 > **Estado verificado el 2026-11-10 contra `main`.** Este inventario quedó congelado el 2026-10-19 y varias de sus
 > filas ya están hechas: **B2** (#92), **B3**, **B4**, **B5**, **B7**, **B8**, **V3**, **V6**, **V7**, **E1** y **E3**.
@@ -22,7 +22,7 @@ Inventario consolidado al **2026-10-19**. El orden, el tamaño y los criterios d
 | L4 | Monitoreo de las primeras 24 h (Vercel Logs, cron del día siguiente) | **Pendiente** | Runbook §6 |
 | L5 | Borrar `~/.muttu-prod-url` y decidir retención de `~/muttu-backups` | **Pendiente** | Runbook §6 |
 | L6 | Respaldos automáticos (Supabase Pro con PITR o dumps programados) | **Pendiente**: hoy depende de un dump manual | `docs/pendientes/pendientes-y-mejoras.md` |
-| L7 | Catálogo de municipios en producción | **Hecho** (2026-10-19): estaba vacío y bloqueaba la creación; ahora tiene los **1122 municipios del DANE** y el asistente los elige por departamento y luego municipio | `odd/tasks/fase-0-ejecucion.md` |
+| L7 | Catálogo de municipios en producción | **Hecho** (2026-10-19): estaba vacío y bloqueaba la creación; ahora tiene los **1122 municipios del DANE** y el asistente los elige por departamento y luego municipio | `odd/archive/fase-0-ejecucion.md` |
 
 ---
 
@@ -30,13 +30,13 @@ Inventario consolidado al **2026-10-19**. El orden, el tamaño y los criterios d
 
 | # | Tarea | Estado | Nota |
 |---|---|---|---|
-| P1 | Adaptador de las plantillas de la PO (`proyecto.xlsx`, `presupuesto.xlsx`) + plantillas actualizadas con cantidad/unidad/medio | **Pendiente** | Decisiones T1–T6 en `odd/tasks/lanzamiento-v2-fin-de-semana.md` |
+| P1 | Adaptador de las plantillas de la PO (`proyecto.xlsx`, `presupuesto.xlsx`) + plantillas actualizadas con cantidad/unidad/medio | **Pendiente** | Decisiones T1–T6 en `odd/archive/lanzamiento-v2-fin-de-semana.md` |
 | P2 | Importar **solo estructura** sin presupuesto (hoy V-12 exige que el presupuesto sume el valor total) | **Decisión pendiente** | Mismo documento, «Hallazgo 2026-10-17» |
 | P3 | Rubros editables por proyecto (deshabilitar y agregar personalizados) | **Pendiente** (requiere migración) | Preguntas 1–3 a la PO en el mismo documento |
 | P4 | Cerrar, suspender y cancelar proyectos (PO-3) | **Pendiente** | Fuera del lanzamiento |
 | P5 | Importar gastos desde Excel (PO-11) | **Pendiente** | Fuera del lanzamiento |
 | P6 | Defecto **D1**: `useProject()` reintenta 403/404 y el mensaje de acceso tarda ~11 s | **Pendiente** | `odd/tasks/e2e-proyectos-v2.md` |
-| P7 | Propuesta económica y convocatorias | **Fuera de alcance** | `odd/tasks/v7-gap-analysis.md` |
+| P7 | Propuesta económica y convocatorias | **Fuera de alcance** | `odd/archive/v7-gap-analysis.md` |
 
 ---
 
@@ -63,7 +63,7 @@ Del análisis de brechas v6 → v7. Son pantallas o backends que el prototipo mu
 
 **Re-auditada el 2026-10-19** contra el build de producción y 390 px: **10 de los 16 hallazgos ya no se reproducen**.
 Quedan cuatro vigentes, todos pequeños, y dos observaciones nuevas. Detalle y evidencia en
-`odd/tasks/ux-audit-2026-10-19.md`; el trabajo está en el plan como U1–U5.
+`odd/archive/ux-audit-2026-10-19.md`; el trabajo está en el plan como U1–U5.
 
 | # | Hallazgo | Estado |
 |---|---|---|
@@ -95,7 +95,7 @@ patrón.
 | Q2 | Cobertura de pruebas con umbral (piso 73/72/68/64 con ratchet, en CI) | **Hecho** (E2, 2026-10-21) |
 | Q3 | `npm run lint` reproducible en local (el análisis detectó fallo por `.next-stale-*`) | **Sin verificar** |
 | Q4 | Migración a Railway Pro o equivalente | **Documentada, no ejecutada**: `docs/despliegue-y-portabilidad.md` |
-| Q5 | Limpieza de artefactos del repositorio (zip del prototipo, PDFs duplicados, HTML sueltos) | **Pendiente de decisión** (ver `odd/tasks/documentacion-vigente-y-portabilidad.md`, L3) |
+| Q5 | Limpieza de artefactos del repositorio (zip del prototipo, PDFs duplicados, HTML sueltos) | **Pendiente de decisión** (ver `odd/archive/documentacion-vigente-y-portabilidad.md`, L3) |
 
 ---
 

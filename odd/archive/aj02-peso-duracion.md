@@ -4,15 +4,15 @@ Objective: every activity's weight is exactly its duration in weeks, derived and
 manual weights are recalculated by duration; approved baselines keep their historical snapshot; the project's
 advance is the weighted mean of its activities' advances. Branch `feat/aj02-peso-duracion` from `main` (after
 AJ-01 lands; rebase if branched earlier). Delivery: one PR with work-unit commits. Test runner: `npx vitest
-run`. Mirror: Engram `odd/aj02-peso-duracion/tasks`. Source: PO document «Ajustes al módulo Proyectos» v1.1 (2026-10-28), `docs/Hub-proyectos261028.docx` (versioned in this repo; text extracted
-2026-10-29), section AJ-02, plus `docs/plan-trabajo-restante.md:53` and the user's recorded decision 3
-(`docs/plan-trabajo-restante.md:64`).
+run`. Mirror: Engram `odd/aj02-peso-duracion/tasks`. Source: PO document «Ajustes al módulo Proyectos» v1.1 (2026-10-28), `docs/archive/Hub-proyectos261028.docx` (versioned in this repo; text extracted
+2026-10-29), section AJ-02, plus `docs/archive/plan-trabajo-restante.md:53` and the user's recorded decision 3
+(`docs/archive/plan-trabajo-restante.md:64`).
 
 ## Specs
 
-- **S1 — AJ-02 row, verbatim (`docs/plan-trabajo-restante.md:53`).** «Peso de cada actividad = su duración en
+- **S1 — AJ-02 row, verbatim (`docs/archive/plan-trabajo-restante.md:53`).** «Peso de cada actividad = su duración en
   semanas, no editable». Prioridad Alta. Estado: Pendiente; depende de AJ-01.
-- **S2 — User decision 3, verbatim (`docs/plan-trabajo-restante.md:64`).** «Los pesos manuales ya guardados se
+- **S2 — User decision 3, verbatim (`docs/archive/plan-trabajo-restante.md:64`).** «Los pesos manuales ya guardados se
   recalculan por duración. Las líneas base aprobadas conservan su foto histórica.»
 - **S3 — AJ-02, «Hoy», verbatim.** «No hay avance parcial, así que hoy no se pondera. Por confirmar: cómo calcula
   hoy el sistema el avance del proyecto.» Stale by design: this describes the pre-AJ-01 world — AJ-01 (done,
@@ -24,7 +24,7 @@ run`. Mirror: Engram `odd/aj02-peso-duracion/tasks`. Source: PO document «Ajust
   (4 × 0,20 + 2 × 1,00) / 6 = 46,7 %.»
 - **S6 — Weighting input, RESOLVED (2026-10-29, user approved the recommendation).** The value that enters
   Σ (peso × avance) is the activity's avance per the user's recorded decision 1
-  (`docs/plan-trabajo-restante.md:61`) — «el mayor entre el último reporte y el promedio de los entregables» —
+  (`docs/archive/plan-trabajo-restante.md:61`) — «el mayor entre el último reporte y el promedio de los entregables» —
   not the PO line's simpler «último avance reportado». Rationale, recorded for traceability: (a) decision 1 is
   the user's own later clarification as PO spokesperson, answering what the PO document left open; (b) the PO's
   «o 100 % si está Terminada» is contained in decision 1 (Terminada ⇒ entregables completos ⇒ promedio 100 % ⇒
@@ -62,7 +62,7 @@ run`. Mirror: Engram `odd/aj02-peso-duracion/tasks`. Source: PO document «Ajust
   (d) the historical evidence S2 protects lives in the approved-baseline JSON snapshots (`versiones`), which
   keep their recorded `peso` untouched, so «las líneas base aprobadas conservan su foto histórica» holds.
   The migration therefore carries no data backfill: it drops two columns and nothing reads them afterwards.
-- **S9 — Out of scope.** AJ-01 (done) and AJ-03 (own document, `odd/tasks/aj03-atraso-por-ejecucion.md` — its
+- **S9 — Out of scope.** AJ-01 (done) and AJ-03 (own document, `odd/archive/aj03-atraso-por-ejecucion.md` — its
   tope comparison consumes the same per-activity avance this document's S6 asks about).
 
 ## Tasks
@@ -72,7 +72,7 @@ run`. Mirror: Engram `odd/aj02-peso-duracion/tasks`. Source: PO document «Ajust
 | T1 | S2, S4 (storage + domain: drop `peso`/`peso_manual`, derive the weight everywhere; approved baseline snapshots keep their own `peso`) | inline + `gentle-ai-worker` (one delegation) | done | `d19ced8` |
 | T2 | S4, S5, S6 (API contract: the activities routes reject a `peso` field; OpenAPI says the weight is derived; S5's 46,7 % example pinned against `calcularTecnico`) | inline | done | `bde801c` |
 | T3 | S4 (UI: no peso input, no «Peso manual» badge; **the Excel structure template loses its «Peso (opcional)» column and V-09's weight branch**) | inline | done | `a96a5d1` (UI) + `9f8d6f5` (plantilla) |
-| T4 | Docs (OpenAPI, user guide, test guide, flip AJ-02 to Hecho in `docs/plan-trabajo-restante.md`) | inline | done | this commit |
+| T4 | Docs (OpenAPI, user guide, test guide, flip AJ-02 to Hecho in `docs/archive/plan-trabajo-restante.md`) | inline | done | this commit |
 
 Order actually executed: **T3 (UI + plantilla) → T1 (storage/domain) → T2 (contract + S5) → T4 (docs)**, so that every
 commit compiles: stopping offering the weight first, then removing the machinery behind it.
@@ -131,7 +131,7 @@ Field-level decisions, so the worker does not have to re-decide them:
 - **L4 (2026-10-29, user, verbatim):** «comienza, si crees necesario guarda el doc» — approving the
   recommendation that decision 1's «el mayor» feeds the ponderado (S6 resolved above) and authorizing the
   sequence: merge #108, rebase AJ-01, verify, push/PR, then AJ-02 and AJ-03. The PO document was versioned at
-  `docs/Hub-proyectos261028.docx`.
+  `docs/archive/Hub-proyectos261028.docx`.
 - **L5 (2026-10-30, user, verbatim):** «listo dale vamos con aj02» — authorizes AJ-02 implementation. Entry state:
   AJ-01 delivered to `main` (`0692169`, CI unit+e2e green) and #112 closed; the six PO rules were re-verified
   against code, which confirmed AJ-02 as one of the two still pending (weight is still editable:

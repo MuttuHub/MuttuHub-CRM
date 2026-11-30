@@ -26,13 +26,13 @@ corras `prisma`.
 
 ### Allowed edit surfaces
 
-odd/tasks/lanzamiento-v2-deepseek-log.md
+odd/archive/lanzamiento-v2-deepseek-log.md
 
 Cualquier otro archivo está prohibido. Tampoco puedes hacer `git push`, `git merge` ni `git rebase`.
 
 ## Contexto que debes leer
 
-- `odd/tasks/lanzamiento-v2-fin-de-semana.md`, en las tareas R4 (corridas 1 y 2) y R4b.
+- `odd/archive/lanzamiento-v2-fin-de-semana.md`, en las tareas R4 (corridas 1 y 2) y R4b.
 - `prisma/migrations/20260930000000_v2_adopt_production_v1_shape/migration.sql`.
 - `prisma/migrations/20261016120000_v2_reconcile_adopted_v1_drift/migration.sql`.
 - `prisma/v1-production-shape.invariant.test.ts`.
@@ -75,7 +75,7 @@ en `/tmp`, siempre que no lleve datos reales.
 Un commit por tarea, **solo** del log:
 
 ```bash
-git add odd/tasks/lanzamiento-v2-deepseek-log.md
+git add odd/archive/lanzamiento-v2-deepseek-log.md
 git commit -m "docs(odd): record review Wn findings"
 ```
 

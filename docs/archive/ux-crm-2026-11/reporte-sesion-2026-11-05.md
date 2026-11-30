@@ -27,10 +27,10 @@ No hubo cambios en `src/`. Lo único de código:
   (portafolio, tablero, nuevo proyecto, la ficha con todas sus pestañas y subpestañas, y los formularios de avance y
   gasto) en 1440 y 390 px; variable `CAP_EMAIL` para entrar con otro usuario demo. Los modos existentes no cambian.
   Corrido para Gerencia y Coordinadora: 31 de 32 capturas cada uno (falla Cronograma en móvil); salida en
-  `docs/ux-crm-2026-11/capturas/ux-proyectos/{gerencia,coordinador}/`.
+  `docs/archive/ux-crm-2026-11/capturas/ux-proyectos/{gerencia,coordinador}/`.
 - Un generador del Design System en el scratchpad de la sesión (no está en el repo).
 
-Documentos nuevos o actualizados (todos en `docs/ux-crm-2026-11/`, **sin commitear**):
+Documentos nuevos o actualizados (todos en `docs/archive/ux-crm-2026-11/`, **sin commitear**):
 `inventario-ui-proyectos.md` (nuevo), `plan-mejoras-ui-proyectos.md` (§0.1b nueva), este reporte.
 
 ## 3. Artifacts con las vistas nuevas (privados: compartir con la PO desde Share)
@@ -58,7 +58,7 @@ Documentos nuevos o actualizados (todos en `docs/ux-crm-2026-11/`, **sin commite
 - Copia principal en `main` desacoplada (`0726e5d`) a propósito; stash `ux-capturas-proyectos-v3-2026-11-05-2345`
   con `odd/tasks/proyectos-v3.md`. Cómo volver: `plan-mejoras-ui-proyectos.md` §0.1b.
 - Pendiente: capturas del rol colaborador; F2 (auditoría por tarea) y `ayudas-proyectos.md`; patrón ⓘ en el Design
-  System; flujos 4–7 de F4; compartir ambos artifacts con la PO; decidir si `docs/ux-crm-2026-11/` se sube a una rama.
+  System; flujos 4–7 de F4; compartir ambos artifacts con la PO; decidir si `docs/archive/ux-crm-2026-11/` se sube a una rama.
 - Nada de los diseños se implementa sin el OK de la PO.
 
 ## 6. Interacciones (2026-11-06, en la oficina)
@@ -67,7 +67,7 @@ Documentos nuevos o actualizados (todos en `docs/ux-crm-2026-11/`, **sin commite
   Finanzas, Documentos, Historial, Ayudas): por cada elemento, qué hace la persona, qué pasa, estados y mensajes,
   quién puede, cómo es en móvil y el componente actual (`Existe` / `Cambia` / `Nuevo`). Las reglas se contrastaron
   con el código; lo que no está decidido dice «Por definir con la PO».
-- Fuentes de todos los tableros en `docs/ux-crm-2026-11/canvas-fuente/` (`project/` = lo publicado; publicar con
+- Fuentes de todos los tableros en `docs/archive/ux-crm-2026-11/canvas-fuente/` (`project/` = lo publicado; publicar con
   Artifact `url` del canvas y `root` = la carpeta que contiene `project/`).
 - Hallazgos del código al escribirlas: la auditoría devuelve máximo 100 movimientos sin filtros y no guarda el código
   de la actividad; el motivo de rechazo de una modificación no queda en la auditoría; la API de reportes de actividad
@@ -95,7 +95,7 @@ El detalle de cada pregunta (hasta 5 por sección) está al final de cada tabler
   Selector Escritorio / Móvil, «Ver como» por rol (Gerencia, Coordinación, Colaborador, Visualizador) y «Reiniciar
   datos». Lo que se hace en una pestaña se refleja en las demás (validar un gasto baja «Qué falta», suma a Ejecutado
   y aparece en el Historial).
-- Fuentes en `docs/ux-crm-2026-11/prototipo-ficha/` (index.html, core.js, data.js, app.css, tabs/*). Publicar de
+- Fuentes en `docs/archive/ux-crm-2026-11/prototipo-ficha/` (index.html, core.js, data.js, app.css, tabs/*). Publicar de
   nuevo: Artifact con `file_path` = index.html, `root` = esa carpeta, `files` con el resto y `url` del artifact.
 - Validar un gasto que supera el rubro se deja hacer, como dice la propuesta, pero con la etiqueta «Hoy la API lo
   bloquea»: es la pregunta 1 para la PO.

@@ -6,15 +6,15 @@ compliance becomes executed-on-time / past-due; the planned advance of each acti
 date, which is what the project color, the activity color and the curva S measure against. Branch
 `feat/aj03-atraso-por-ejecucion` from `main` (after AJ-01 lands — this feature consumes AJ-01's `tope_en_curso`
 setting and per-activity progress). Delivery: one PR with work-unit commits. Test runner: `npx vitest run`.
-Mirror: Engram `odd/aj03-atraso-por-ejecucion/tasks`. Source: PO document «Ajustes al módulo Proyectos» v1.1 (2026-10-28), `docs/Hub-proyectos261028.docx` (versioned in this repo; text extracted
-2026-10-29), section AJ-03, plus `docs/plan-trabajo-restante.md:54` and the user's recorded decision 5
-(`docs/plan-trabajo-restante.md:66`).
+Mirror: Engram `odd/aj03-atraso-por-ejecucion/tasks`. Source: PO document «Ajustes al módulo Proyectos» v1.1 (2026-10-28), `docs/archive/Hub-proyectos261028.docx` (versioned in this repo; text extracted
+2026-10-29), section AJ-03, plus `docs/archive/plan-trabajo-restante.md:54` and the user's recorded decision 5
+(`docs/archive/plan-trabajo-restante.md:66`).
 
 ## Specs
 
-- **S1 — AJ-03 row, verbatim (`docs/plan-trabajo-restante.md:54`).** «El atraso se mide por la ejecución (llegar
+- **S1 — AJ-03 row, verbatim (`docs/archive/plan-trabajo-restante.md:54`).** «El atraso se mide por la ejecución (llegar
   al tope en la fecha fin), no por los soportes». Prioridad Alta. Estado: Pendiente; depende de AJ-01.
-- **S2 — User decision 5, verbatim (`docs/plan-trabajo-restante.md:66`).** «El tope del 90 % sobre lo programado
+- **S2 — User decision 5, verbatim (`docs/archive/plan-trabajo-restante.md:66`).** «El tope del 90 % sobre lo programado
   aplica al color del proyecto, al color de cada actividad y a la curva S.»
 - **S3 — AJ-03, «Hoy», verbatim.** «Sin avance parcial, una actividad ya ejecutada sigue Sin iniciar hasta que
   llegan los soportes y puede aparecer como atrasada.» Stale by design: pre-AJ-01 world — AJ-01 (done) already
@@ -66,7 +66,7 @@ Mirror: Engram `odd/aj03-atraso-por-ejecucion/tasks`. Source: PO document «Ajus
   reads as a cap: an activity's planned fraction is `min(tope, elapsed fraction)`, so the plan is unchanged until
   the elapsed fraction passes the tope. (d) The attention list's «Actividad atrasada» uses (b) instead of
   «progreso < 100 %», so an activity at the tope waiting for soportes is not listed as late.
-- **S9 — Out of scope.** AJ-01 (done) and AJ-02 (own document, `odd/tasks/aj02-peso-duracion.md`).
+- **S9 — Out of scope.** AJ-01 (done) and AJ-02 (own document, `odd/archive/aj02-peso-duracion.md`).
 
 ## Tasks
 
@@ -75,7 +75,7 @@ Mirror: Engram `odd/aj03-atraso-por-ejecucion/tasks`. Source: PO document «Ajus
 | T1 | S4.1, S5, S8, S10 (domain: the execution-based a tiempo/atrasada rule in `kpis.ts`'s `cumplimientoCronograma`, consuming `tope_en_curso` + the per-activity progress from `avance.ts`; the attention list's «Actividad atrasada» and the activity board follow the same rule) | inline | done | `53d77ae` |
 | T2 | S4.3, S6.2, S6.3, S10 (planned series: cap each activity's `avanceProgramado` at the tope at its fin — flows into `colorTecnicoV2` inputs and `tecnicoPlaneado`) | inline | done | `687242f` |
 | T3 | S2 (curva S + colors: pin the capped plan through `src/lib/api/curva.ts` / `curva.ts` and the 7 `colorTecnicoV2` call sites) | inline | done | `687242f` |
-| T4 | Docs (OpenAPI, user guide, test guide, flip AJ-03 to Hecho in `docs/plan-trabajo-restante.md`) | inline | done | this commit |
+| T4 | Docs (OpenAPI, user guide, test guide, flip AJ-03 to Hecho in `docs/archive/plan-trabajo-restante.md`) | inline | done | this commit |
 
 Route evidence: no writer trigger holds — one behavior over shared domain files (`avance.ts`, `kpis.ts`), so no
 disjoint parallel units; the parent writes inline. Branch actually used: `feat/aj03-atraso-por-ejecucion` stacked on
@@ -95,7 +95,7 @@ once AJ-02 merges.
   AJ-02's S6 answer (which avance value is compared to the tope).
 - **L4 (2026-10-29, user, verbatim):** «comienza, si crees necesario guarda el doc» — approving the sequence and
   the S6 resolution (the tope comparison uses decision 1's «el mayor», same as the ponderado); T1 unblocked. The
-  PO document was versioned at `docs/Hub-proyectos261028.docx`.
+  PO document was versioned at `docs/archive/Hub-proyectos261028.docx`.
 - **L5 (2026-10-30, user, verbatim):** «dale con aj03» — authorizes AJ-03 implementation. Entry state: AJ-02 finished
   locally (`feat/aj02-peso-duracion`, not pushed: GitHub unreachable from this machine, TLS interception), so this
   branch stacks on it. Readings fixed in S10.

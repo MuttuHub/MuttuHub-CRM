@@ -1,6 +1,6 @@
 # Muttu Hub v2 — Projects "pendientes" batch (S2.4, S2.7, S3.6b, admin catalogs/settings)
 
-Parent plan: `odd/tasks/v2-projects-sdd.md` (S2.4, S2.7, S3.6b) and `odd/tasks/v2-projects-execution.md` (ledger).
+Parent plan: `odd/tasks/v2-projects-sdd.md` (S2.4, S2.7, S3.6b) and `odd/archive/v2-projects-execution.md` (ledger).
 Branch: `feat/projects-v2`. Mirror: Engram topic `odd/v2-projects-pendientes/tasks`.
 
 ## Objective

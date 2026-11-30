@@ -33,7 +33,7 @@ after fixing the review findings and the cross-lane debt. Branch: `t14-lineal`. 
 
 ## Log
 
-- **L1** (2026-11-15) User: «dale en automatico» — run the session plan of `docs/plan-trabajo-restante.md` §14.
+- **L1** (2026-11-15) User: «dale en automatico» — run the session plan of `docs/archive/plan-trabajo-restante.md` §14.
 - **L2** Lane B closed T14 (`90e23bf`); S11 (slice 5) is out of scope by the user's earlier decision. Rebased linear on
   `origin/main` 248d96d with no conflicts and an identical tree. Checks on that tree: tsc 0, eslint 0, knip 0,
   5139 unit tests green.

@@ -3,8 +3,8 @@
 Objective: deliver the boss's requests from the 2026-10-28 review in two independent lanes worked by two accounts
 in parallel, without merge conflicts. This file is the shared, **read-only** reference (requests, root causes, ownership,
 rules). Progress lives only in each lane's own document:
-- Lane 1 (data, tags, documents): `odd/tasks/jefe-carril-1.md`
-- Lane 2 (process doc, admin, reports, clients, navigation): `odd/tasks/jefe-carril-2.md`
+- Lane 1 (data, tags, documents): `odd/archive/jefe-carril-1.md`
+- Lane 2 (process doc, admin, reports, clients, navigation): `odd/archive/jefe-carril-2.md`
 
 Test runner: `npx vitest run`, `npx tsc --noEmit`, Playwright e2e for the touched flow. Any DB command uses
 `.env.local` (the root `.env` is PRODUCTION — see `CLAUDE.md`).

@@ -1,6 +1,6 @@
 # Importar presupuesto con la plantilla de la PO
 
-Feature for after the v2 launch (B2 in `docs/plan-trabajo-restante.md`). Built on `feat/po-presupuesto-import`
+Feature for after the v2 launch (B2 in `docs/archive/plan-trabajo-restante.md`). Built on `feat/po-presupuesto-import`
 (worktree `MuttuHub-CRM-worktrees/po-presupuesto`); on 2026-10-21 its seven commits were replayed onto `main` as
 `feat/po-budget-import`, since v2.0.0 is in production.
 

@@ -1,7 +1,7 @@
 # T10 — Diferencias entre la ficha y el prototipo clicable
 
 Fecha: 2026-11-08. Rama `fix/proyectos-ficha-prototipo` (base `d748bbc`). Se comparó la app (PRY-2026-001, base
-local recién sembrada) con `docs/ux-crm-2026-11/prototipo-ficha/` a 1440 px y 390 px. Las capturas están en
+local recién sembrada) con `docs/archive/ux-crm-2026-11/prototipo-ficha/` a 1440 px y 390 px. Las capturas están en
 `.claude/qa/t10/`, que git ignora. Las diferencias que son solo de datos de ejemplo no se cuentan.
 
 Tamaños: **S** menos de 30 min, **M** de 30 a 90 min, **L** más de 90 min. Marcas: **API** necesita datos que hoy no

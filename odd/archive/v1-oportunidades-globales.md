@@ -1,13 +1,13 @@
 # V1 · Oportunidades globales (lista y kanban de 7 etapas)
 
-Estado: **abierta** (2026-11-10). Requisito en `docs/plan-trabajo-restante.md:84` (V1) y `docs/plan-accion-requerimientos-v7.md:190` (A5/C2b). Sin migración: el mapeo de etiquetas no cambia el enum.
+Estado: **cerrada** (#159). Abierta el 2026-11-10. Requisito en `docs/archive/plan-trabajo-restante.md:84` (V1) y `docs/archive/plan-accion-requerimientos-v7.md:190` (A5/C2b). Sin migración: el mapeo de etiquetas no cambia el enum.
 
 ## Specs
 
-- **S1** — `docs/plan-accion-requerimientos-v7.md:190`: «kanban de 7 etapas con el mapeo decidido: EN_REVISION «Revisión TDR», DISENANDO_PROPUESTA «En formulación», PRESENTADA «Enviada · seguimiento», EN_NEGOCIACION «En negociación», GANADA «Aceptada», PERDIDA «Rechazada», STANDBY «En espera»» … «Las 7 columnas con total en COP; mover de etapa respeta permisos; no cambia el enum de la base».
-- **S2** — `docs/plan-trabajo-restante.md:84`: «Existe una vista global con las etapas acordadas y mover una oportunidad actualiza su fase».
-- **S3** — `docs/pasos-post-reunion-2026-10-14.md:81` (C2): «Endpoint global (`GET /api/v1/opportunities` con totales), kanban de 7 etapas, ficha de oportunidad.» (la ficha es V2, fuera de esta tarea).
-- **S4** — `docs/plan-accion-requerimientos-v7.md:190`, columna de migración: «**no** (mapeo de etiquetas)». Nada de esta tarea puede requerir migración ni cambiar `EstadoOportunidad`.
+- **S1** — `docs/archive/plan-accion-requerimientos-v7.md:190`: «kanban de 7 etapas con el mapeo decidido: EN_REVISION «Revisión TDR», DISENANDO_PROPUESTA «En formulación», PRESENTADA «Enviada · seguimiento», EN_NEGOCIACION «En negociación», GANADA «Aceptada», PERDIDA «Rechazada», STANDBY «En espera»» … «Las 7 columnas con total en COP; mover de etapa respeta permisos; no cambia el enum de la base».
+- **S2** — `docs/archive/plan-trabajo-restante.md:84`: «Existe una vista global con las etapas acordadas y mover una oportunidad actualiza su fase».
+- **S3** — `docs/archive/pasos-post-reunion-2026-10-14.md:81` (C2): «Endpoint global (`GET /api/v1/opportunities` con totales), kanban de 7 etapas, ficha de oportunidad.» (la ficha es V2, fuera de esta tarea).
+- **S4** — `docs/archive/plan-accion-requerimientos-v7.md:190`, columna de migración: «**no** (mapeo de etiquetas)». Nada de esta tarea puede requerir migración ni cambiar `EstadoOportunidad`.
 - **S5** — La sección hoy es un marcador: `src/app/(app)/clientes/oportunidades/page.tsx` redirige a `/clientes` y `src/components/crm/clientes-subnav.tsx` no lista Oportunidades. Al terminarla, la página deja de redirigir y la sección entra al subnavigador de Clientes.
 
 ## Tasks

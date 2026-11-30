@@ -1,6 +1,6 @@
 # Reportes por etiqueta y proyectos de posición propia
 
-Objective: implement the proposal in `docs/propuesta-posicion-propia-y-reportes.md` (phases 2 to 4). **Status: approved 2026-11-23 (L7); phase 2 published as #220–#223 (L14); phase 3 in progress on `feat/posicion-propia` (stacked on #223). D1–D3 decided 2026-11-27 (L31); D4 answered, its meaning pending confirmation.**
+Objective: implement the proposal in `docs/archive/propuesta-posicion-propia-y-reportes.md` (phases 2 to 4). **Status: approved 2026-11-23 (L7); phase 2 published as #220–#223 (L14); phase 3 in progress on `feat/posicion-propia` (stacked on #223). D1–D3 decided 2026-11-27 (L31); D4 answered, its meaning pending confirmation.**
 Branch: `feat/reportes-etiqueta`, stacked on `feat/pp-6-v5` (top of PR chain #214–#219) so its migration lands after theirs; rebase onto `main` once the chain merges. Phase 3 goes on `feat/posicion-propia`. Delivery: `ask-on-risk`, chain strategy `stacked-to-main` (cached from the pendientes chain), one work-unit commit per task.
 Test runner: Vitest (`npx vitest run <path>`, suite `npm test`); live-DB invariants with `node --env-file=.env.local node_modules/vitest/vitest.mjs run prisma --no-file-parallelism` against the local Docker DB only (never `.env`).
 Design reference: Claude Design canvas https://claude.ai/artifact/M3yhSP5rZ1zRy9HcrzGBw2 (A4 PDF pages and the interactive Excel) and the Muttu Hub identity manual v2 (see memory `muttu-brand-manual`).
@@ -159,7 +159,7 @@ Approved 2026-11-23 (L7). Route: inline unless a writer trigger fires.
   - Total: 25–34 business days, «unas 5 a 7 semanas».
   - Impact table: new rows for Portafolio and Bitácora.
   - Annex: notes on the PATCH `origen` guard and on `BitacoraEntrada.proyecto_id`.
-- **L6 (2026-11-20, user):** «Para la nueva propuesta, crea un documento ya con todas las specs en PDF». Delivered `docs/specs-reportes-etiqueta-y-posicion-propia.pdf`: 10 pages, Spanish, identity manual v2.
+- **L6 (2026-11-20, user):** «Para la nueva propuesta, crea un documento ya con todas las specs en PDF». Delivered `docs/archive/specs-reportes-etiqueta-y-posicion-propia.pdf`: 10 pages, Spanish, identity manual v2.
   - Covers S1–S17, each with an acceptance criterion («Se acepta si») and touchpoints, plus D1–D4 and T1–T10 with estimates.
   - The acceptance criteria restate the specs; they add no new requirements.
 - **L7 (2026-11-23, user):** «me dijo que si, que empezaramos». The boss approved; the decisions D1–D4 were not answered, so T5, T7 and T10 stay blocked. Before branching, `feat/producto-pendientes` (16 unpushed commits) went up as six stacked PRs to `main`, one per item (user: «primero sube pendientes por aparte», then «PRs encadenados por ítem»): #214 D4 → #215 V9 → #216 V8 → #217 V2 → #218 B6 → #219 V5. The knip fix moved into the V8 slice so `lint:dead` passes there. Phase 2 starts with T1.

@@ -1,7 +1,7 @@
 # P2 — "Nuevo proyecto" as a v7 stepper page (feature `p2-nuevo-proyecto-stepper`)
 
 Engram mirror topic: `odd/p2-nuevo-proyecto-stepper/tasks`. Created 2026-10-14 10:17. Branch: `feat/projects-v2`.
-Parent plan: `odd/tasks/v7-alignment.md` (task P2). Demo context: `odd/tasks/demo-proyectos-2026-10-14.md`.
+Parent plan: `odd/tasks/v7-alignment.md` (task P2). Demo context: `odd/archive/demo-proyectos-2026-10-14.md`.
 Prototype: `~/Downloads/Web app views creation/Muttu Hub v7.dc.html` (`const PASOS` at line 1120, render at ~1282).
 
 ## Objective

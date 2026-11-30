@@ -7,12 +7,12 @@ implementación va después, por PRs chicos, cuando la PO apruebe cada diseño.
 
 ## 0. Antes de empezar (leer, no repetir trabajo)
 
-- `docs/ux-crm-2026-11/HANDOFF-sesion-2026-11-05.md` — estado del repo, reglas del entorno y pendientes T1–T6.
+- `docs/archive/ux-crm-2026-11/HANDOFF-sesion-2026-11-05.md` — estado del repo, reglas del entorno y pendientes T1–T6.
 - Canvas existente (privado): https://claude.ai/artifact/B2jBj1ScW9vrGFxWNEi5xC — página «Mejoras UX» con
   UX1–UX7 (captura real vs. propuesta). **Este plan lo amplía; no empieza de cero.**
-- `docs/ux-crm-2026-11/plan-trabajo-ux-crm.md` (backlog UX en curso), `docs/archive/pendientes/plan-mejora-ux-proyectos.md`
-  (U1–U22, BL#), `docs/ux-crm-2026-11/rediseno-ciclo-proyecto.md`, `docs/ux-crm-2026-11/proyectos-v2-prototipo.html`
-  (prototipo de la v3) y `docs/ux-crm-2026-11/decisiones-abiertas-2026-11-04.md`.
+- `docs/archive/ux-crm-2026-11/plan-trabajo-ux-crm.md` (backlog UX en curso), `docs/archive/pendientes/plan-mejora-ux-proyectos.md`
+  (U1–U22, BL#), `docs/archive/ux-crm-2026-11/rediseno-ciclo-proyecto.md`, `docs/archive/ux-crm-2026-11/proyectos-v2-prototipo.html`
+  (prototipo de la v3) y `docs/archive/ux-crm-2026-11/decisiones-abiertas-2026-11-04.md`.
 - **Regla v3 (decisión D-V3-1):** las mejoras se hacen en la sección viva de Proyectos y la v3 las hereda. Si un
   diseño cambia algo que la v3 ya resolvió en su prototipo, alinéalo con ese prototipo en lugar de inventar otro.
 - Guías de copia: español neutro con «tú», sin jerga ni siglas («E/P», «pp», «Σ», «v0», códigos de regla), glosario
@@ -33,7 +33,7 @@ implementación va después, por PRs chicos, cuando la PO apruebe cada diseño.
   **Lección para este plan:** cada mejora tiene que **verse y explicarse sola**: ayudas ⓘ, estados vacíos que
   orientan y una nota de «qué cambió».
 - **Ya hecho por otra sesión (no repetir):**
-  - F1 paso 1, el inventario de código: `docs/ux-crm-2026-11/inventario-ui-proyectos.md` (20 pantallas → T-1…T-9).
+  - F1 paso 1, el inventario de código: `docs/archive/ux-crm-2026-11/inventario-ui-proyectos.md` (20 pantallas → T-1…T-9).
   - F3, el Design System «Muttu Hub — Proyectos» en Claude Design:
     https://claude.ai/artifact/4pNniJhtu1ZEvmsfjt4sqi (tokens de `globals.css`, claro/oscuro, 17 componentes).
   - Faltan F1 paso 2 (capturas), F2, F4 y, en F3, el patrón de ayuda ⓘ del §0.2.
@@ -55,14 +55,14 @@ implementación va después, por PRs chicos, cuando la PO apruebe cada diseño.
   el servidor del puerto 3000 muestre lo actual. El tracker de la v3 está guardado en el stash con etiqueta
   `ux-capturas-proyectos-v3-2026-11-05-2345` (solo `odd/tasks/proyectos-v3.md`). Para volver:
   `git switch docs/plan-backlog-completo`, luego `git stash list` → `git stash apply stash@{N}` del que tenga esa
-  etiqueta y, si quedó bien, `git stash drop stash@{N}`. Toda la carpeta `docs/ux-crm-2026-11/` está **sin
+  etiqueta y, si quedó bien, `git stash drop stash@{N}`. Toda la carpeta `docs/archive/ux-crm-2026-11/` está **sin
   commitear** (no existe en `main`).
   - Incidente: un `git switch` rechazado alcanzó a correr a medias y dejó el árbol mezclado; se completó con
     `git checkout -f --detach 0726e5d`. No se perdió nada: el único cambio local era el que está en el stash.
 - **F1 paso 2 (capturas), hecho para Gerencia** (31 de 32; falla solo Cronograma en móvil, la pestaña no recibe el
   clic) y para Coordinadora (también 31 de 32). Arnés: `.claude/qa/capturar.mjs`, modo nuevo `ux` + `CAP_EMAIL`; correrlo con
   `node.exe` (el servidor escucha en `[::1]` de Windows) y `WSLENV=CAP_MODE:CAP_OUT:CAP_EMAIL:CAP_BASE_URL`. Salida en
-  `docs/ux-crm-2026-11/capturas/ux-proyectos/<rol>/` (ignorada por git). Falta el rol colaborador.
+  `docs/archive/ux-crm-2026-11/capturas/ux-proyectos/<rol>/` (ignorada por git). Falta el rol colaborador.
 - **F4, primera tanda de diseños:** canvas «Proyectos — Rediseño de usabilidad»,
   https://claude.ai/artifact/4iECnWb1jzLdjKvH6s4CwN (privado: compartirlo con la PO desde Share). 13 tableros en
   4 páginas, con el Design System de F3:
@@ -98,7 +98,7 @@ Va **en paralelo** a F2–F4, con el mismo flujo de captura → propuesta → OK
    - «Finalizada con retraso», «Sin soporte».
 
    Salida: tabla término → pantalla/archivo → texto propuesto (máx. 2 frases, español neutro con «tú»), en
-   `docs/ux-crm-2026-11/ayudas-proyectos.md`.
+   `docs/archive/ux-crm-2026-11/ayudas-proyectos.md`.
 2. **Patrón visual de la ayuda.** Diseñar en el Design System el `HelpHint` (ⓘ con popover), su variante en línea
    (texto guía gris bajo un campo) y el estado vacío que orienta (qué es, por qué está vacío y el botón de la
    acción). Regla: la ayuda nunca reemplaza una etiqueta clara; si el término se puede cambiar por palabras
@@ -135,13 +135,13 @@ Va **en paralelo** a F2–F4, con el mismo flujo de captura → propuesta → OK
 2. Capturar cada pantalla en **escritorio (1440) y móvil (390)** con la app local y datos demo, extendiendo el arnés
    `.claude/qa/capturar.mjs` (modo nuevo `ux`, sin tocar los existentes) o el script de
    `scratchpad/demo/capturar-actual*.mjs` descrito en el traspaso. Roles: Coordinadora integrante, Coordinadora/
-   Gerencia en solo consulta, Gerencia. Guardar en `docs/ux-crm-2026-11/capturas/ux-proyectos/`.
+   Gerencia en solo consulta, Gerencia. Guardar en `docs/archive/ux-crm-2026-11/capturas/ux-proyectos/`.
 
 ### F2 — Auditoría de facilidad de uso por tarea (1 sesión)
 Para cada tarea T-1…T-9: recorrerla en el navegador, contar pasos y clics, anotar fricciones con severidad
 (bloquea / confunde / molesta) y la heurística que falla (visibilidad del estado, lenguaje del usuario, prevención de
 errores, consistencia, reconocer antes que recordar). Incluir los hallazgos ya conocidos (UX1–UX7, F2–F8 del plan de
-verificación). Salida: `docs/ux-crm-2026-11/auditoria-usabilidad-proyectos.md` con una tabla priorizada
+verificación). Salida: `docs/archive/ux-crm-2026-11/auditoria-usabilidad-proyectos.md` con una tabla priorizada
 (impacto × esfuerzo) y las 10 mejoras de mayor valor.
 
 ### F3 — Sistema visual desde el código (1 sesión)
@@ -172,7 +172,7 @@ usar los datos demo o textos marcados como ejemplo.
 - Adrián comparte el canvas con la PO (menú Share) y se recogen comentarios en el propio canvas.
 - Prueba rápida con 2–3 personas (Coordinadora, Gerencia, un integrante) sobre el prototipo: pedirles 4 tareas
   (T-1, T-2, T-3, T-5), medir si las completan sin ayuda y dónde dudan.
-- Registrar cada decisión (aprobado / ajustar / descartado) en `docs/ux-crm-2026-11/decisiones-ui-proyectos.md`.
+- Registrar cada decisión (aprobado / ajustar / descartado) en `docs/archive/ux-crm-2026-11/decisiones-ui-proyectos.md`.
 
 ### F6 — Implementación (después de la aprobación)
 PRs chicos, uno por mejora aprobada, en orden de impacto. Pruebas primero, `vitest --dir src`, tsc y eslint,
@@ -197,17 +197,17 @@ verificación visual con capturas antes/después y un video corto por lote (mism
 
 ## 5. Prompt para pegar en la nueva sesión
 > Retoma el plan de mejoras de UI del módulo Proyectos de MuttuHub-CRM. Lee completos, en este orden:
-> `docs/ux-crm-2026-11/plan-mejoras-ui-proyectos.md` (empieza por §0.1 y §0.2),
-> `docs/ux-crm-2026-11/HANDOFF-sesion-2026-11-05.md` (reglas del entorno, sección 3) y
-> `docs/ux-crm-2026-11/plan-verificacion-aj-y-ux.md` (§6).
+> `docs/archive/ux-crm-2026-11/plan-mejoras-ui-proyectos.md` (empieza por §0.1 y §0.2),
+> `docs/archive/ux-crm-2026-11/HANDOFF-sesion-2026-11-05.md` (reglas del entorno, sección 3) y
+> `docs/archive/ux-crm-2026-11/plan-verificacion-aj-y-ux.md` (§6).
 > T1–T4 del traspaso ya están hechos: no los repitas. #145 (`1ded4dd`) y #146 (`0726e5d`) están en `main`, así
 > que las capturas «hoy» ya muestran los grupos 1 y 2 del canvas. Parte de `main` actualizado.
 >
 > El objetivo de esta sesión es **diseñar en Claude Design, no implementar**. En orden:
 > (1) F1 paso 2, capturas reales en escritorio (1440) y móvil (390) por rol, con la app local y los datos demo.
-> El inventario de código ya existe en `docs/ux-crm-2026-11/inventario-ui-proyectos.md`: úsalo, no lo rehagas.
+> El inventario de código ya existe en `docs/archive/ux-crm-2026-11/inventario-ui-proyectos.md`: úsalo, no lo rehagas.
 > (2) F2, auditoría por tarea T-1…T-9, más el frente §0.2: inventario de términos sin explicar y textos de ayuda
-> en `docs/ux-crm-2026-11/ayudas-proyectos.md`.
+> en `docs/archive/ux-crm-2026-11/ayudas-proyectos.md`.
 > (3) F3, el Design System ya está publicado en https://claude.ai/artifact/4pNniJhtu1ZEvmsfjt4sqi. Léelo y
 > agrégale solo el patrón de ayuda ⓘ, el texto guía y el estado vacío que orienta.
 > (4) F4, diseños «hoy vs. propuesta» en escritorio y móvil, ampliando los grupos 3 y 4 que ya están en la

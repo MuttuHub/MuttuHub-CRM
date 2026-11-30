@@ -2,7 +2,7 @@
 
 Guía para recorrer en el navegador, en `http://localhost:3000`, antes del lanzamiento del domingo 2026-10-18. Cada ítem
 dice qué hacer y qué se espera. Los ítems marcados con «(nuevo hoy)» se corrigieron o se agregaron el 2026-10-16 y son
-los que más conviene mirar. Complementa la lista corta de `odd/tasks/lanzamiento-v2-pendientes-viernes.md` (§2).
+los que más conviene mirar. Complementa la lista corta de `odd/archive/lanzamiento-v2-pendientes-viernes.md` (§2).
 
 ## 0. Antes de empezar
 

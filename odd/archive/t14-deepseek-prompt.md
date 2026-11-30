@@ -63,9 +63,9 @@ que no son tuyos, quédate con la versión de main y avisa.
 Lee completas, en este orden:
 1. `odd/tasks/po-2026-11-10-proyectos.md`: **S9, S10 y S11** (citas textuales de la PO: no las reescribas ni agregues
    requisitos). Los criterios de S11 están citados en la rebanada 5.
-2. `odd/tasks/po-2026-11-10-parte-2-diseno.md`, sección 6: decisiones #3 (factura con N líneas de reparto que suman el
+2. `odd/archive/po-2026-11-10-parte-2-diseno.md`, sección 6: decisiones #3 (factura con N líneas de reparto que suman el
    total) y #4 (los gastos ya cargados sin actividad van en una fila «Sin actividad»).
-3. `odd/tasks/t11-presupuesto-por-actividad.md` hasta `## Log`, para entender el modelo de líneas.
+3. `odd/archive/t11-presupuesto-por-actividad.md` hasta `## Log`, para entender el modelo de líneas.
 
 ## Qué hacer, en este orden (un commit por rebanada)
 
@@ -168,7 +168,7 @@ saldo abierto **no** se llama ahorro.
 - la **sección de gastos** de `src/hooks/projects.ts` (solo esa sección)
 - OpenAPI de gastos (`src/lib/openapi/paths/project-expenses.ts`) y sus tests, cada vez que cambies una ruta
 - `prisma/schema.prisma` y `prisma/migrations/**` **solo en la rebanada 2**
-- `odd/tasks/t14-gasto-por-actividad.md` (tu bitácora: créala)
+- `odd/archive/t14-gasto-por-actividad.md` (tu bitácora: créala)
 
 ## Prohibido
 

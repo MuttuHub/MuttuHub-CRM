@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S9 Dashboards, exports and territory removal (DSH §3.12; RF-30..RF-32)
 
-Parent plan: `odd/tasks/v2-projects-sdd.md` (§3.12 DSH, §4.11, §5.9), ledger `odd/tasks/v2-projects-execution.md`,
-verified mapping `odd/tasks/v2-projects-s9-map.md` (read it: it holds the KPI formulas, the roles table, the batched
+Parent plan: `odd/tasks/v2-projects-sdd.md` (§3.12 DSH, §4.11, §5.9), ledger `odd/archive/v2-projects-execution.md`,
+verified mapping `odd/archive/v2-projects-s9-map.md` (read it: it holds the KPI formulas, the roles table, the batched
 loader design, the bench plan and the defaults). Branch: `feat/projects-v2`.
 
 ## Objective

@@ -1,7 +1,7 @@
 # Paridad de v7 en CRM — verificación (2026-10-20)
 
 Tarea **V0** del plan: comprobar contra el código y los endpoints qué pantallas de v7 en CRM existen de verdad.
-Solo lectura; no se cambió nada. Fuente de expectativas: `odd/tasks/v7-gap-analysis.md` (secciones A y B).
+Solo lectura; no se cambió nada. Fuente de expectativas: `odd/archive/v7-gap-analysis.md` (secciones A y B).
 
 ## Veredicto
 

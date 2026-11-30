@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S4 Technical execution and semáforo (avances, medios, mediciones, beneficiarios, technical status)
 
 Parent plan: `odd/tasks/v2-projects-sdd.md` (§3.5 EXE, §3.6 TEC, §4.2, §4.8, §4.9, §5.5), ledger
-`odd/tasks/v2-projects-execution.md`, verified mapping `odd/tasks/v2-projects-s4-map.md` (read it: it holds the
+`odd/archive/v2-projects-execution.md`, verified mapping `odd/archive/v2-projects-s4-map.md` (read it: it holds the
 formulas, the F-T1 golden numbers, route tables and defaults). Branch: `feat/projects-v2`.
 
 ## Objective

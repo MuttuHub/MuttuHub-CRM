@@ -2,7 +2,7 @@
 
 > Estado: **completada (Fases 0–5, 2026-08-10, suite 206/206)**
 > Estimación: 2–4 hs · Última actualización: 2026-08-10
-> Contexto: `docs/plan-supabase-manana.md` §6 — "TestSprite no reemplaza unit/component tests locales".
+> Contexto: `docs/archive/plan-supabase-manana.md` §6 — "TestSprite no reemplaza unit/component tests locales".
 
 ## Progreso
 

@@ -1,6 +1,6 @@
 # Muttu Hub v2 — S11 "Convertir en proyecto" entry point + demo seed for Projects
 
-Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/tasks/v2-projects-execution.md`. Previous slice: S10 (`v2-projects-s10-execution.md`).
+Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/archive/v2-projects-execution.md`. Previous slice: S10 (`v2-projects-s10-execution.md`).
 Branch: `feat/projects-v2`. Feature id: `v2-projects-s11-convert-and-seed`. Engram mirror topic: `odd/v2-projects-s11-convert-and-seed/tasks`.
 
 ## Objective
@@ -63,7 +63,7 @@ the v6 modal visual fidelity, any remote DB write, any schema migration.
   re-ran the two touched test files: 32/32. Not covered: no Playwright/dev-server click path (create dialog is mocked in the entity-dialogs tests).
   Assessed tier: medium (`executable_change`), 216 changed lines, `review_due=false` (`under_budget`); first assess returned a spurious `high`/
   `unassessable` because this untracked document was undeclared, re-run with `--untracked-scope=exclude` as the tool instructs.
-- [x] **U2** Demo seed for projects + npm script + doc section in `docs/guia-prueba-proyectos.md`. Route: delegated.
+- [x] **U2** Demo seed for projects + npm script + doc section in `docs/archive/guia-prueba-proyectos.md`. Route: delegated.
   Checks: unit tests for the pure parts (RED first), `tsc`, eslint, dry-run then real run against the local DB, second run must be a
   no-op with the D3 message, `npm run dev` pages load the seeded projects (HTTP 200 via `172.30.48.1:3000`).
   Evidence (commit `18c5adf`, 5 files, +1088/-2): `scripts/seed-projects-demo.ts` (+ test), `package.json` script `db:demo:seed-projects:local`,
@@ -92,11 +92,11 @@ the v6 modal visual fidelity, any remote DB write, any schema migration.
 
 ## Authorized scope (allowed edit surfaces)
 
-U3: `scripts/seed-projects-demo.ts`, `scripts/seed-projects-demo.test.ts`, `docs/guia-prueba-proyectos.md` (only if the documented message changes).
+U3: `scripts/seed-projects-demo.ts`, `scripts/seed-projects-demo.test.ts`, `docs/archive/guia-prueba-proyectos.md` (only if the documented message changes).
 
 U1: `src/components/crm/entity-dialogs.tsx`, `src/components/crm/entity-dialogs*.test.tsx`, `src/components/proyectos/project-create-dialog.tsx`,
 `src/components/proyectos/project-create-dialog*.test.tsx`, `src/hooks/projects.ts` (only if the hook needs a param).
-U2: `scripts/seed-projects-demo.ts`, `scripts/seed-projects-demo*.test.ts`, `package.json` (one script line), `docs/guia-prueba-proyectos.md`.
+U2: `scripts/seed-projects-demo.ts`, `scripts/seed-projects-demo*.test.ts`, `package.json` (one script line), `docs/archive/guia-prueba-proyectos.md`.
 
 ## Acceptance criteria
 

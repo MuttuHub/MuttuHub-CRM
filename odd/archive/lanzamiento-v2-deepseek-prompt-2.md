@@ -24,7 +24,7 @@ npx tsc --noEmit                # línea base: sin errores
 
 Lee `AGENTS.md`. Esta versión de Next.js tiene cambios importantes: antes de usar `redirect`, `Link`, `useRouter` o
 `useSearchParams`, consulta la guía en `node_modules/next/dist/docs/`. Lee también
-`odd/tasks/lanzamiento-v2-fin-de-semana.md`, en las secciones «Decisiones» y «Carril Y».
+`odd/archive/lanzamiento-v2-fin-de-semana.md`, en las secciones «Decisiones» y «Carril Y».
 
 ## Superficie permitida
 
@@ -42,7 +42,7 @@ src/components/crm/client-sheet.tsx
 src/components/crm/client-sheet.test.tsx
 src/components/crm/client-form.tsx
 src/components/crm/client-form.test.tsx
-odd/tasks/lanzamiento-v2-deepseek-log.md
+odd/archive/lanzamiento-v2-deepseek-log.md
 
 ### Prohibido
 
@@ -108,6 +108,6 @@ Las tres tienen que quedar en verde. Si una prueba ya fallaba antes de tu cambio
 
 - Commits en Conventional Commits, en inglés y en imperativo. **Sin** `Co-Authored-By` y sin mencionar IA. Uno por
   tarea, en `feat/deepseek-lote-2`, sin push.
-- Agrega tus entradas al final de `odd/tasks/lanzamiento-v2-deepseek-log.md`, bajo un título «Lote 2». Cada tarea va
+- Agrega tus entradas al final de `odd/archive/lanzamiento-v2-deepseek-log.md`, bajo un título «Lote 2». Cada tarea va
   con su código y su entrada del log **en el mismo commit**, y la entrada termina en `LISTO PARA INTEGRAR: Yn`.
 - Al terminar Y3 escribe `LISTO PARA INTEGRAR: TODO LOTE 2` y detente.

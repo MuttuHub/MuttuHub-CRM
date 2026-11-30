@@ -1,6 +1,6 @@
 # Contratos de Proyectos v3
 
-Inventario del prototipo (`docs/ux-crm-2026-11/proyectos-v2-prototipo.html`): cada pantalla y cada acción con lo que
+Inventario del prototipo (`docs/archive/ux-crm-2026-11/proyectos-v2-prototipo.html`): cada pantalla y cada acción con lo que
 **hoy** existe en la app, el **hueco** cuando no hay nada, **quién** lo construye y qué **decisión** espera. Es la
 entrada de B1–B8 y la lista de pedidos a A (plan paralelo §3 y §6, B0.4).
 

@@ -1,7 +1,7 @@
 # Pasos posteriores a la reunión y funcionalidades pendientes (2026-10-14)
 
 Qué hacer después de la demo del módulo Proyectos y qué falta, con detalle, de lo que pidió el cliente. Contexto:
-rama `feat/projects-v2`; estado de la demo en `odd/tasks/demo-proyectos-2026-10-14.md`; plan vivo de alineación con el
+rama `feat/projects-v2`; estado de la demo en `odd/archive/demo-proyectos-2026-10-14.md`; plan vivo de alineación con el
 prototipo v7 en `odd/tasks/v7-alignment.md`; pendientes del 2026-10-13 en
 `docs/archive/pendientes/pendientes-v7-alignment-2026-10-13.md`.
 
@@ -26,7 +26,7 @@ Tamaños: **S** (horas), **M** (1 a 2 días), **L** (más de 2 días o con decis
    acceso al certificado de la red y la decisión del usuario de publicar; push, PR y merge siguen siendo suyos.
 3. **Correr la suite completa, `npx tsc --noEmit` y `next build`.** Ya es seguro: no hay demo en curso. Recuerda
    `TZ=America/Bogota npx vitest run` y que los comandos de base de datos usan `.env.local`.
-4. **Registrar el resultado** (verde o fallos) en `odd/tasks/demo-proyectos-2026-10-14.md` (T2 y T7).
+4. **Registrar el resultado** (verde o fallos) en `odd/archive/demo-proyectos-2026-10-14.md` (T2 y T7).
 
 ## B. Camino a producción
 
@@ -59,7 +59,7 @@ Fuente: RF v2.0 del PO y `odd/tasks/v2-projects-sdd.md`.
 
 ### C.2 Proyectos frente al prototipo v7
 
-Fuente: prototipo v7 (diseño, no requisito) y `odd/tasks/v7-gap-analysis.md`. Dependencia general: ninguna requiere
+Fuente: prototipo v7 (diseño, no requisito) y `odd/archive/v7-gap-analysis.md`. Dependencia general: ninguna requiere
 migración, salvo que se indique.
 
 | Pendiente | Qué falta exactamente | Estado actual | Dependencia o decisión | Tamaño |
@@ -122,7 +122,7 @@ migración, salvo que se indique.
 - `odd/tasks/v2-projects-sdd.md`: SDD derivado del RF, con los identificadores REQ, V, P y D usados arriba.
 - Prototipo v7: `~/Downloads/Web app views creation/Muttu Hub v7.dc.html`. Es diseño, **no** requisito.
 - `docs/Muttu_Hub_PRD_v2.md` **no** cubre Proyectos; no sirve como fuente de requisitos de este módulo.
-- Análisis de brechas: `odd/tasks/v7-gap-analysis.md`; auditoría profunda del 2026-10-13: `docs/archive/analisis/`.
+- Análisis de brechas: `odd/archive/v7-gap-analysis.md`; auditoría profunda del 2026-10-13: `docs/archive/analisis/`.
 
 ## F. Orden sugerido después de la reunión
 

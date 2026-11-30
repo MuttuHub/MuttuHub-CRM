@@ -65,7 +65,7 @@ Risk: T13.1 item 1 (schema, additive), T13.6 item 3 (modification key format), T
 
 ## Log
 
-- **L1** (2026-11-14, user): «que hace falta en tu carril?» → lane A in `odd/tasks/plan-2026-11-14-dos-agentes.md` §2.
+- **L1** (2026-11-14, user): «que hace falta en tu carril?» → lane A in `odd/archive/plan-2026-11-14-dos-agentes.md` §2.
 - **L2** (2026-11-14, user) on a lane-A migration for the confirmation: «si, pero ya sabes probar contra muttu-hub
   local». Schema rule amended: lane A owns this one additive migration on `Proyecto`; lane B keeps `Gasto`/reparto.
 - **L3** Code map (explorer): writes are BORRADOR-only (`gatePresupuestoWrite`, `lockProyectoBorrador`); `lockProyecto`
@@ -108,7 +108,7 @@ Risk: T13.1 item 1 (schema, additive), T13.6 item 3 (modification key format), T
 - **L11** T13.9 `4ba1637`: `borrarPresupuestoDeActividad` + shared `fijarValorTotal` (budget PUT reuses it);
   dialog warns. Checks: live linea-base 14, presupuesto, plantilla-import, modificaciones, estructura; 2138 unit tests;
   tsc/eslint/knip clean. Lane B migration `20261115120000_t14_gasto_reparto` reviewed and APPROVED
-  (`odd/tasks/t14-revision-migracion.md`, `45ba544`): six points verified on a seeded disposable DB. Cross-lane debt:
+  (`odd/archive/t14-revision-migracion.md`, `45ba544`): six points verified on a seeded disposable DB. Cross-lane debt:
   once T14.2-B writes multi-line repartos, the three «line has expenses» checks of lane A (budget PUT A3,
   plantilla-import, borrarPresupuestoDeActividad) must count `gastos_reparto` — lane A does it when lane B reaches main.
 - **L12** T13.8 `c239152` by a delegated writer (Writer trigger: two parallel units with disjoint surfaces, plus the
@@ -143,4 +143,4 @@ Risk: T13.1 item 1 (schema, additive), T13.6 item 3 (modification key format), T
   #191 `20b8b0b` (T13.7), #192 `60514a1` (T13.8), #193 `5336fac` (T13.6), #194 `248d96d` (T13.5, S4 literal rule,
   per-line version diff). CI caught the T13.4 `h-7` toggle per slice (fixed in slice 2 `837a023` and merged into the
   later slices), and #194's e2e failed to start its containers (infra; rerun green). User chose «Chained PRs
-  (Recommended)». Next: lane A waits for T14 to count `gastos_reparto`; plan in `docs/plan-trabajo-restante.md` §14.
+  (Recommended)». Next: lane A waits for T14 to count `gastos_reparto`; plan in `docs/archive/plan-trabajo-restante.md` §14.

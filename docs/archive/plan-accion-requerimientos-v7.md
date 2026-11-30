@@ -3,9 +3,9 @@
 Plan de trabajo en paralelo (varios agentes, un worktree y una rama por carril) para llegar al cierre de (a) los documentos
 de requerimientos del cliente y (b) el prototipo v7. Estado de partida: rama `feat/projects-v2`, 2026-10-14.
 
-Este documento **no contradice** `docs/pasos-post-reunion-2026-10-14.md` (la sección C de ese documento es la lista
+Este documento **no contradice** `docs/archive/pasos-post-reunion-2026-10-14.md` (la sección C de ese documento es la lista
 detallada con evidencia; aquí se reutiliza y se organiza por carriles). Contexto adicional: `odd/tasks/v7-alignment.md`,
-`odd/tasks/v7-gap-analysis.md`, `docs/archive/pendientes/pendientes-v7-alignment-2026-10-13.md`, `odd/tasks/v2-projects-sdd.md`.
+`odd/archive/v7-gap-analysis.md`, `docs/archive/pendientes/pendientes-v7-alignment-2026-10-13.md`, `odd/tasks/v2-projects-sdd.md`.
 
 Tamaños: **S** (horas), **M** (1 a 2 días), **L** (más de 2 días o con decisión externa). Son estimaciones gruesas.
 
@@ -81,7 +81,7 @@ Reglas derivadas de las restricciones reales de este repositorio.
      antes de crearlos (`prisma/seed.ts:127-146`). **Verificar en el primer arranque de cada carril** que el inicio de
      sesión funciona con la base propia; si no, el agente trabaja con tests y `curl` hasta resolverlo.
 6. **Los worktrees se crean después de la demo y de restaurar los datos locales** (sección A de
-   `docs/pasos-post-reunion-2026-10-14.md`).
+   `docs/archive/pasos-post-reunion-2026-10-14.md`).
 
 ### 2.2 Límite de recursos: la suite completa no se corre en paralelo
 
@@ -163,12 +163,12 @@ tabla 2.4.
 ### 3.0 Carril 0: ruta a producción (secuencial)
 
 Un solo responsable (el usuario, con un agente de apoyo). No se paraleliza porque cada paso depende del anterior y
-requiere credenciales o decisiones del usuario. Fuente: sección B de `docs/pasos-post-reunion-2026-10-14.md`.
+requiere credenciales o decisiones del usuario. Fuente: sección B de `docs/archive/pasos-post-reunion-2026-10-14.md`.
 
 | ID | Tarea | Fuente | Archivos o sistema | Migración | Depende de | Tamaño | Aceptación |
 |---|---|---|---|---|---|---|---|
 | L0-1 | Destrabar el push: instalar la CA raíz de Fortinet en WSL o empujar desde Git de Windows | pasos-post-reunion A.2 | `/usr/local/share/ca-certificates/`, remoto GitHub | no | decisión del usuario de publicar (PO-17) | S | `git push` de `feat/projects-v2` es fast-forward y termina sin error de TLS |
-| L0-2 | Suite completa + `tsc` + `next build` sobre el árbol integrado | pasos-post-reunion A.3 | árbol principal | no | ninguna | S | `TZ=America/Bogota npx vitest run`, `npx tsc --noEmit` y `npm run build` en verde; resultado registrado en `odd/tasks/demo-proyectos-2026-10-14.md` |
+| L0-2 | Suite completa + `tsc` + `next build` sobre el árbol integrado | pasos-post-reunion A.3 | árbol principal | no | ninguna | S | `TZ=America/Bogota npx vitest run`, `npx tsc --noEmit` y `npm run build` en verde; resultado registrado en `odd/archive/demo-proyectos-2026-10-14.md` |
 | L0-3 | Crear el ambiente de pruebas (base + variables Preview) | B.1 y B.2 | Vercel (12 variables solo `Production`), Supabase | no | PO-17 (proveedor) y credenciales | L | Un Preview recibe `DATABASE_URL` y abre sin tocar producción |
 | L0-4 | Estrategia de PRs encadenados | B.5 | rama `feat/projects-v2` (333 commits por delante de `main`) | no | PO-17 | M | Plan de cortes de unas 400 líneas acordado, con la base y el orden de cada PR (skill `chained-pr`) |
 | L0-5 | Aplicar las migraciones (hoy 18, más las que añada A) en el ambiente de pruebas y ensayar contra una copia de datos de producción | B.3 y B.4 | `prisma/migrations/**` | las existentes y nuevas | L0-3, congelamiento de A, copia de producción | L | `prisma migrate deploy` termina sin error sobre la copia y los invariantes de datos adoptados pasan |
@@ -202,7 +202,7 @@ Eres el agente del Carril A (Oportunidades y comercial) de MuttuHub-CRM. Trabaja
 Base de datos propia: `muttu_lane_a` (tu `.env.local`). Puerto de desarrollo: 3001.
 
 ## Tareas
-A1 a A9 de docs/plan-accion-requerimientos-v7.md, en ese orden, solo las que no estén bloqueadas por una decisión.
+A1 a A9 de docs/archive/plan-accion-requerimientos-v7.md, en ese orden, solo las que no estén bloqueadas por una decisión.
 Primero publica el corte de solo migración (esquema + migración + invariante) y avisa al integrador.
 
 ## Skills to load before work
@@ -273,7 +273,7 @@ Eres el agente del Carril B (Ficha de proyecto v7). Worktree
 Base de datos `muttu_lane_b`, puerto 3002.
 
 ## Tareas
-B1 a B9 de docs/plan-accion-requerimientos-v7.md (B10 solo si el PO decide). Sin migraciones.
+B1 a B9 de docs/archive/plan-accion-requerimientos-v7.md (B10 solo si el PO decide). Sin migraciones.
 
 ## Skills to load before work
 (rutas exactas desde .atl/skill-registry.md: work-unit-commits, ui/design aplicables)
@@ -343,7 +343,7 @@ Eres el agente del Carril C (Reglas y tablero gerencial). Worktree
 Base de datos `muttu_lane_c`, puerto 3003.
 
 ## Tareas
-C1 a C12 de docs/plan-accion-requerimientos-v7.md; cada tarea espera su decisión del PO (PO-n). No inventes la decisión:
+C1 a C12 de docs/archive/plan-accion-requerimientos-v7.md; cada tarea espera su decisión del PO (PO-n). No inventes la decisión:
 si falta, informa y pasa a la siguiente.
 
 ## Skills to load before work
@@ -414,7 +414,7 @@ Eres el agente del Carril D (Clientes v7 y tarjeta del tablero). Worktree
 Base de datos `muttu_lane_d`, puerto 3004.
 
 ## Tareas
-D1 a D9 de docs/plan-accion-requerimientos-v7.md. D6, D7, D8 y D9 esperan decisión (PO-14, PO-16, PO-15, ok del usuario).
+D1 a D9 de docs/archive/plan-accion-requerimientos-v7.md. D6, D7, D8 y D9 esperan decisión (PO-14, PO-16, PO-15, ok del usuario).
 
 ## Skills to load before work
 (rutas exactas desde .atl/skill-registry.md)
@@ -473,7 +473,7 @@ Cierra tu respuesta final con un bloque `## Key Learnings` de 1 a 5 ítems.
 ## 4. Decisiones del PO y del usuario que bloquean
 
 Programarlas **primero**: sin ellas, las tareas listadas no pueden cerrarse. Origen: sección D de
-`docs/pasos-post-reunion-2026-10-14.md` más los puntos detectados al planificar.
+`docs/archive/pasos-post-reunion-2026-10-14.md` más los puntos detectados al planificar.
 
 | ID | Decisión | Quién | Bloquea |
 |---|---|---|---|
@@ -558,5 +558,5 @@ carriles de desarrollo.
 - `odd/tasks/v2-projects-sdd.md`: SDD derivado del RF, con los identificadores REQ, V, P, D y N usados arriba.
 - Prototipo v7: `~/Downloads/Web app views creation/Muttu Hub v7.dc.html`. Es diseño, **no** requisito.
 - `docs/Muttu_Hub_PRD_v2.md` **no** cubre Proyectos; no sirve como fuente de requisitos de este módulo.
-- Contexto y evidencia: `docs/pasos-post-reunion-2026-10-14.md`, `odd/tasks/v7-alignment.md`,
-  `odd/tasks/v7-gap-analysis.md`, `docs/archive/pendientes/pendientes-v7-alignment-2026-10-13.md`, auditoría en `docs/archive/analisis/`.
+- Contexto y evidencia: `docs/archive/pasos-post-reunion-2026-10-14.md`, `odd/tasks/v7-alignment.md`,
+  `odd/archive/v7-gap-analysis.md`, `docs/archive/pendientes/pendientes-v7-alignment-2026-10-13.md`, auditoría en `docs/archive/analisis/`.

@@ -42,7 +42,7 @@ Counts are gross additions + deletions per commit, summed (fixups counted twice)
 | U9 | KPI libs, gerencial flag, portfolio dashboard, KPIs, Excel exports (1 migration) | 03c45be f853583 671b8e5 60a1c06 8046fca 6df4b13 8cab543 f02c717 81f0fcd 23cb5a9 e6b0616 8d1c544 6ff6bab | 5,391 | U8 | Medium (`f02c717`/`81f0fcd` refactor U5 files) |
 | U10 | Visual redesign: primitives, tabbed ficha, progress/KPI, bottom sheets, cards | 951f0da 4f95cf4 f5d4767 6f0009e 2a44ff5 c67ea5d bbfc700 a269f2c | 2,624 | U9 | Medium (`f5d4767` reorganises the whole ficha) |
 | US11 | "Convertir en proyecto" button, local demo seed, robust seed marker | 1909113 18c5adf d897051 (squash the last into `18c5adf`) | ~1,330 | U2a, U10 | Low |
-| UG | Test guide `docs/guia-prueba-proyectos.md` | f193920 2d8f64a d36dd94 88fb665 f370050 | 702 | one per slice | Low (slice each guide section into its unit's PR) |
+| UG | Test guide `docs/archive/guia-prueba-proyectos.md` | f193920 2d8f64a d36dd94 88fb665 f370050 | 702 | one per slice | Low (slice each guide section into its unit's PR) |
 | UODD | `odd/tasks/*` ledger | 70 `docs(odd)` commits, 21 files | 7,262 net | n/a | Low (plan, SDD and execution ledgers in one docs-only PR at the head; each `s<N>-execution.md` rides with its unit) |
 
 Fixups to squash into their unit: `959ca33`, `cf8b837`, `6617a4f`, `986cf3b`, `6f8b6a3`, `4b6c565`, `45e8f9a`, `f853583`, `8046fca`, `a269f2c`,
@@ -52,7 +52,7 @@ Only U0b, U2c and UA are reorderable relative to the migration chain.
 ## Hot-spots (cherry-pick / rebase conflicts)
 
 `prisma/schema.prisma` (14 commits), `src/lib/openapi/document.ts` and `registry.ts` (14 and 16), `project-ficha-dialog.tsx` (13 commits +
-604-line test), `docs/guia-prueba-proyectos.md` (7), `scripts/` (14 commits), plus tiny `package.json`, `.gitignore`, `CLAUDE.md`,
+604-line test), `docs/archive/guia-prueba-proyectos.md` (7), `scripts/` (14 commits), plus tiny `package.json`, `.gitignore`, `CLAUDE.md`,
 `vitest.config.ts`, `playwright.config.ts`. Mitigation: build the chain in order so each unit rebases onto the previous one.
 
 ## Review state

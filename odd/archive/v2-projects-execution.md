@@ -705,7 +705,7 @@ found by its subject if this table goes stale:
 blocking, and it blocks **S9.3b** alone. Everything else carries a default or a provisional user decision and gets
 built with `confirmado:false` markers where the value is genuinely unknown.
 
-**Documentation drift corrected in this same commit.** `odd/tasks/v2-projects-and-clients-plan.md` still declared
+**Documentation drift corrected in this same commit.** `odd/archive/v2-projects-and-clients-plan.md` still declared
 *"PLAN ONLY (2026-09-29). Nothing implemented"* and still showed S0.6/S0.7 as unchecked although both closed on
 2026-10-01 — a reader of that document alone would conclude the project had not started. Its header, its slice-plan
 warning and its `Next step` now point at the authoritative sources (this document's log, and SDD §5/§6.7). Note the

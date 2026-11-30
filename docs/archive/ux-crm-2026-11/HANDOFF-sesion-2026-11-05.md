@@ -12,8 +12,8 @@ neutro con «tú»; commits en inglés convencional **sin** línea Co-Authored-B
   los reportes, aviso de solo consulta, seed con los casos de la PO. Detalle en la descripción del PR.
 - **Canvas de diseño** (privado): https://claude.ai/artifact/B2jBj1ScW9vrGFxWNEi5xC — página «AJ-01 a AJ-06» y
   página **«Mejoras UX»** (UX1–UX7: captura real vs. propuesta).
-- **Video** de 2 min: `docs/ux-crm-2026-11/demo-aj01-aj06-2026-11-05.mp4` (ignorado por git, `.gitignore:85`).
-- **Plan y hallazgos**: `docs/ux-crm-2026-11/plan-verificacion-aj-y-ux.md` (F1–F8, tabla pasa/falla).
+- **Video** de 2 min: `docs/archive/ux-crm-2026-11/demo-aj01-aj06-2026-11-05.mp4` (ignorado por git, `.gitignore:85`).
+- **Plan y hallazgos**: `docs/archive/ux-crm-2026-11/plan-verificacion-aj-y-ux.md` (F1–F8, tabla pasa/falla).
 - Memoria Engram (proyecto `muttuhub-crm`): buscar «PR #145», «AJ-01», «grupos 1 y 2».
 
 ## 2. Estado exacto del repo (verifícalo primero)
@@ -107,7 +107,7 @@ como línea de tiempo, estado vacío de Modificaciones, Finanzas con 3 cifras cl
 Recordar a Adrián que comparta el canvas (menú Share) para que la PO lo vea.
 
 ### T5b — Plan de mejoras de UI
-Después de T1–T4, seguir `docs/ux-crm-2026-11/plan-mejoras-ui-proyectos.md` (inventario, auditoría de usabilidad,
+Después de T1–T4, seguir `docs/archive/ux-crm-2026-11/plan-mejoras-ui-proyectos.md` (inventario, auditoría de usabilidad,
 Design System desde el código, diseños en Claude Design, validación con la PO; implementación solo con aprobación).
 
 ### T6 — Decisiones abiertas
@@ -119,6 +119,6 @@ de la fecha · FV-1001 con IVA 1.615.000 · 4 actividades de PRY-2026-001 con re
 
 ## 6. Prompt para pegar en la nueva sesión
 > Retoma el trabajo de la sesión del 2026-11-05 en MuttuHub-CRM. Lee completo
-> `docs/ux-crm-2026-11/HANDOFF-sesion-2026-11-05.md` y sigue sus reglas. Empieza verificando el estado del worktree
+> `docs/archive/ux-crm-2026-11/HANDOFF-sesion-2026-11-05.md` y sigue sus reglas. Empieza verificando el estado del worktree
 > `.claude/worktrees/aj01-review` (rama `fix/proyectos-ux-grupos-1-2`) y luego haz T1 → T2 → T3 → T4 en orden.
 > No implementes T5 sin aprobación. Responde en español.

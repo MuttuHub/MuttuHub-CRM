@@ -5,7 +5,7 @@ permisos vigente, 4136 pruebas unitarias y 29 e2e en verde.
 
 IDs: **A** operación, **B** producto, **V** v7 CRM, **U** auditoría UX (sus hallazgos conservan `C1–C12`), **E** plataforma. **Estado de ejecución (2026-10-19):** A1 (etiqueta `v2.0.0`), A5 (credenciales), B1/D1 (mensaje de acceso) y **U0
 (re-auditoría UX)** están **hechos**. La re-auditoría encontró 10 de 16 hallazgos ya resueltos y dejó cuatro vigentes,
-todos pequeños: `odd/tasks/ux-audit-2026-10-19.md`. Detalle de la fase en `odd/tasks/fase-0-ejecucion.md`.
+todos pequeños: `odd/archive/ux-audit-2026-10-19.md`. Detalle de la fase en `odd/archive/fase-0-ejecucion.md`.
 **Último corte: 2026-11-24** — la sección 0 está al día. **Lo que queda abierto está en la sección 0.**
 
 Este plan ordena lo que queda en cinco frentes. Cada tarea trae tamaño (**S** ≤ 1 día, **M** 2–4 días, **L** 1–2
@@ -19,7 +19,7 @@ Este documento es la **fuente única** de lo pendiente. Los requerimientos nuevo
 frente (secciones 1–5) y en esta lista. Las secciones 10–13 son **cortes fechados**: registran lo que pasó ese día y no
 se actualizan. El detalle numerado de pendientes vive en `docs/pendientes.md` (entra a `main` con la cadena #220–#223).
 
-- **Pedido de la PO del 2026-11-10** (`docs/Hub-proyectos261110.docx`): T10–T14, T7 y S11 (EV-07) en `main` desde el
+- **Pedido de la PO del 2026-11-10** (`docs/archive/Hub-proyectos261110.docx`): T10–T14, T7 y S11 (EV-07) en `main` desde el
   2026-11-15. **T15 / EV-08 hecho el 2026-11-24:** CedeTextil (`PRY-2026-001`) se reestructuró en producción conservando
   su código, avances, reportes y soportes, con presupuesto por actividad y la transversal G.1
   (`odd/tasks/cedetextil-reemplazo.md`). Falta que la Gestora vuelva a registrar el gasto de $938.000 con su actividad.
@@ -93,7 +93,7 @@ octubre. Según el documento, cada «cambio de regla» prevalece sobre la regla 
 4. ~~El reporte de avance lo registra el **responsable** de la actividad.~~ **Reemplazada el 2026-11-05:**
    lo registra **cualquier integrante del equipo del proyecto** (o Administración/Gerencia). Motivo: la
    Coordinadora (PO), integrante pero no responsable, no veía «Registrar avance»; el documento de la PO
-   (AJ-01, v1.1) no restringe por rol. Ver `odd/tasks/aj01-estado-en-curso.md`, L10.
+   (AJ-01, v1.1) no restringe por rol. Ver `odd/archive/aj01-estado-en-curso.md`, L10.
 5. El tope del 90 % sobre lo programado aplica al color del proyecto, al color de cada actividad y a la curva S.
 6. Las plantillas de gastos con «Valor (COP)» se rechazan con un mensaje que pide la plantilla nueva (hecho en AJ-04).
 
@@ -126,7 +126,7 @@ riesgo de reconstruir lo que ya está.
 
 Resultado de **U0**: 10 de los 16 hallazgos de 2026-09-23 ya no se reproducen (header, tarjetas de clientes, Client
 Sheet, Gantt, tabla de usuarios, Curva S, ruta vieja, IP/Agente, cronograma y tooltip de cliente). Evidencia en
-`odd/tasks/ux-audit-2026-10-19.md`.
+`odd/archive/ux-audit-2026-10-19.md`.
 
 | ID | Tarea | Tamaño | Depende de | Terminado cuando |
 |---|---|---|---|---|
@@ -211,7 +211,7 @@ si es de UI, componente o e2e), `tsc` y lint están limpios, la documentación a
 | #91 | E2 (piso de cobertura que solo sube) |
 | #92 | B2 (importar presupuesto desde el libro de la PO) |
 | #94 | E1 (Playwright en CI contra una base sembrada) |
-| #95 | B8 (importar gastos desde Excel; el soporte se adjunta después y sin soporte no se valida). Detalle: `odd/tasks/importar-gastos.md` |
+| #95 | B8 (importar gastos desde Excel; el soporte se adjunta después y sin soporte no se valida). Detalle: `odd/archive/importar-gastos.md` |
 | #96 | La búsqueda de clientes ya no reescribe la URL al abrir la ficha (cancelaba «Crear proyecto»; hacía inestable el e2e) |
 
 Abierto: este PR de documentación (#93), con las decisiones D-A, D-B y D-C de la PO.
@@ -269,7 +269,7 @@ Pedido de la usuaria: «Deja listo el plan de trabajo para el dia de mañana». 
 ficha de documentos todavia no está igual que en prototipo».
 
 0. Rama nueva desde `main` y nueva siembra de la base local (las corridas e2e dejaron gastos y soportes «E2E-…»).
-1. **T10:** comparar las cinco pestañas con el **prototipo clicable** (`docs/ux-crm-2026-11/prototipo-ficha/`), en
+1. **T10:** comparar las cinco pestañas con el **prototipo clicable** (`docs/archive/ux-crm-2026-11/prototipo-ficha/`), en
    escritorio (1440 px) y celular (390 px), y entregar una lista de diferencias por pestaña antes de corregir. La
    revisión visual anterior solo comparó con los tableros del canvas.
 2. **T11:** Documentos igual al prototipo: contador «Documentos · N», etiqueta «Filtrar por origen», chip activo
@@ -317,7 +317,7 @@ primero, `vitest --dir src`, `tsc`, `eslint`, el e2e de `ficha-ejecucion` y `per
 ### Hecho en esta jornada
 
 Rama `fix/proyectos-ficha-prototipo` (sin push): T10 (lista de diferencias con el prototipo,
-`docs/ux-crm-2026-11/t10-diferencias-prototipo.md`), T14 (cabecera común C1–C12), T11 (Documentos sin los puntos
+`docs/archive/ux-crm-2026-11/t10-diferencias-prototipo.md`), T14 (cabecera común C1–C12), T11 (Documentos sin los puntos
 de API), T12 (seguimientos de T8/T9 y código muerto) y T15 (ajustes S de Resumen, Finanzas e Historial). Pruebas:
 `vitest --dir src` 399 archivos / 4767 pruebas, `tsc` 0, ESLint 0, e2e `proyectos-v2` 31/31. Revisión nativa en
 cinco tramos, los cinco aprobados y confirmados; 26 observaciones no bloqueantes (L13 de
@@ -361,7 +361,7 @@ T15.
   gestión»), #144 (proyectos-v3 B0.3, selectores de solo lectura), #136 (print sheet compartido, PR-R2) y #130
   (registro de la ventana de producción del 2026-11-04, que era el único lugar donde estaba documentada). Se cerró
   #138 (volcado de planeación del 2026-11-05, superado por este documento, `docs/plan-limpieza-codigo.md` y
-  `odd/tasks/proyectos-v3-contratos.md`). Sigue abierto #137 (email outbox): trae la migración
+  `odd/archive/proyectos-v3-contratos.md`). Sigue abierto #137 (email outbox): trae la migración
   `20261104181952_email_outbox`, así que entra recién con una ventana para producción.
 - **Ramas locales: de 96 a 29.** Se borraron las que ya estaban en `main` por contenido, las de PR mergeado y las 20
   de PR cerrado sin merge (todas con copia en `origin`). Quedan las 11 ramas con worktree activo y 17 sin PR cuyo
@@ -370,7 +370,7 @@ T15.
   `agent-a615c4a2`, `agent-af1087bc`, `t8d`, `agent-aeb0a5a4`, `cliente-contacto`, `t5b`) y `git worktree prune`
   sacó el `aj01-review`, que apuntaba a una ruta de Windows inexistente.
 - **La raíz volvió a `main`**, que estaba en detached HEAD sobre `0726e5d`. Antes se borraron 56 copias sin trackear
-  idénticas a `origin/main` en `docs/ux-crm-2026-11/`.
+  idénticas a `origin/main` en `docs/archive/ux-crm-2026-11/`.
 
 ### Qué falta de L0
 
@@ -383,12 +383,12 @@ Nada. Sigue L1: `knip` en modo reporte y `noUnusedLocals`/`noUnusedParameters` e
 - **T11** (presupuesto por actividad) en `main` por cinco PRs encadenados: #183 `18a44db`, #184 `1e371fe`, #185
   `27500f2`, #186 `d4793fe`, #187 `4e98711`. Un verificador independiente encontró un bloqueante (el control de la
   línea base comparaba cada línea contra todo su rubro); se corrigió antes del merge. Bitácora:
-  `odd/tasks/t11-presupuesto-por-actividad.md` (L12).
+  `odd/archive/t11-presupuesto-por-actividad.md` (L12).
 - **T12** (actividad Transversal) en `main`: #182 `220d544`.
 - **T13** (programación propuesta, confirmación, reprogramación y modificaciones por línea) en `main` por siete PRs:
   #188 `f1789f5` (T13.1–T13.3), #189 `09e2c00` (T13.9), #190 `10b177f` (T13.4), #191 `20b8b0b` (T13.7), #192 `60514a1`
   (T13.8), #193 `5336fac` (T13.6), #194 `248d96d` (T13.5). T13.5 y T13.6 pasaron un verificador independiente sin
-  bloqueantes. Bitácora y decisiones textuales: `odd/tasks/t13-programacion.md`.
+  bloqueantes. Bitácora y decisiones textuales: `odd/archive/t13-programacion.md`.
 - **Decisiones de la usuaria:**
   - Borrar una actividad con presupuesto: «si tiene un presupuesto asignado se borra junto con la actividad, le toca
     hacerlo de cero».
@@ -396,7 +396,7 @@ Nada. Sigue L1: `knip` en modo reporte y `noUnusedLocals`/`noUnusedParameters` e
   - Mover valor entre meses: «realiza las modificaciones necesarias de tal manera se cumplan los criterios de
     aceptacion». Se aplicó al pie de la letra: el destino es siempre un mes futuro.
 - **Carril B (deepseek, T14):** terminó las rebanadas 1, 2-A y 4. La migración `20261115120000_t14_gasto_reparto` está
-  revisada y **aprobada** (`odd/tasks/t14-revision-migracion.md`). Está detenido esperando que se le avise de la
+  revisada y **aprobada** (`odd/archive/t14-revision-migracion.md`). Está detenido esperando que se le avise de la
   aprobación para seguir con la rebanada 2-B.
 - **Higiene:** se borró la rama local `docs/t14-prompt-carril-b` (prompt viejo; el vigente está en `main`).
 
@@ -404,7 +404,7 @@ Nada. Sigue L1: `knip` en modo reporte y `noUnusedLocals`/`noUnusedParameters` e
 
 | # | Quién | Qué | Depende de | Terminado cuando |
 |---|---|---|---|---|
-| 1 | humano | Avisar a deepseek que su migración está aprobada: `git fetch origin && git merge origin/main`, leer `odd/tasks/t14-revision-migracion.md` y seguir con 2-B | — | deepseek commitea la rebanada 2-B |
+| 1 | humano | Avisar a deepseek que su migración está aprobada: `git fetch origin && git merge origin/main`, leer `odd/archive/t14-revision-migracion.md` y seguir con 2-B | — | deepseek commitea la rebanada 2-B |
 | 2 | deepseek | T14 2-B: factura distribuida en servidor y pantalla; validar en el servidor que el reparto sume el total; reportar qué queda en `gastos.linea_id` | 1 | 2-B commiteada con sus tests |
 | 3 | deepseek | T14 rebanada 3: importación de gastos con «Código de actividad» y duplicados por factura | 2 | commit con un test por caso de la regla |
 | 4 | humano | Decidir si entra S11 (cierre de gastos de la actividad, rebanada 5) antes del lunes | — | respuesta a deepseek |
@@ -425,7 +425,7 @@ vista por actividad en móvil usa tabla en vez de tarjetas, y el título del obj
 - **T14** (gasto por actividad, facturas distribuidas y vistas financieras) y **T7** (resumen de cambios del periodo, el
   «Propuesto» de S2) entraron en `main` en un solo PR: **#206**, squash `3bbbfbc`, con `unit`, `e2e` y Vercel en verde.
   64 archivos, +7444/−352. La rama de integración fue `feat/t7-cambios-del-periodo`; bitácora del carril B en
-  `odd/tasks/t14-gasto-por-actividad.md` y revisión de su migración en `odd/tasks/t14-revision-migracion.md`.
+  `odd/archive/t14-gasto-por-actividad.md` y revisión de su migración en `odd/archive/t14-revision-migracion.md`.
 - **Deuda entre carriles cerrada** dentro del mismo PR: el ejecutado y los cuatro chequeos «la línea tiene gastos» (PUT
   de presupuesto, plantilla, borrar actividad, importación de estructura) cuentan `gastos_reparto`
   (`src/lib/api/lineas-con-gastos.ts`).
@@ -440,7 +440,7 @@ vista por actividad en móvil usa tabla en vez de tarjetas, y el título del obj
   obligatoria, `reopen-expenses` con motivo auditado, bloqueo de gastos nuevos en las tres escrituras y la mitad
   visible en la hoja financiera (saldo mientras está abierta, ahorro o sobreejecución una vez cerrada, siempre
   derivados y nunca guardados). El traslado del ahorro reutiliza el flujo de AJ-09/T13.6: no se reimplementó.
-  Bitácora con las dos mitades y el incidente de build: `odd/tasks/t14-gasto-por-actividad.md` (L54–L66).
+  Bitácora con las dos mitades y el incidente de build: `odd/archive/t14-gasto-por-actividad.md` (L54–L66).
 
 ### Plan de la próxima sesión
 

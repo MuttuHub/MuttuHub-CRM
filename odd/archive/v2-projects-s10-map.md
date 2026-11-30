@@ -9,7 +9,7 @@ Branch `feat/projects-v2`. Nothing was run; findings come from code and class na
 | "v6 primitives VERIFIED in `src/components/ui/`": StatusChip, KpiTile, ProgressBar, EmptyState, PageHeader | NOT present. `src/components/ui/` has only: avatar, badge, button, card, checkbox, dialog, dropdown-menu, input, label, password-input, popover, select, separator, sheet, skeleton, table, tabs, tooltip. |
 | Button sizes 44/40/36 (`button.tsx:22-27`) | FALSE here. `button.tsx`: default `h-8` (32), sm `h-7`, xs `h-6`, lg `h-9`. 44/40/36 exist only on `feat/v6-primitives` (`h-11`/`h-10`/`h-9`). |
 | `odd/tasks/v6-visual-alignment.md` | Not on this branch. It exists on `feat/v6-visual-alignment` and `feat/v6-primitives` (with `-gap-map`, `-feature-gap-audit`, `-requirements-traceability`, `muttu-hub-v6-f0-f1`). |
-| Prototype screenshots | None anywhere in this tree. `docs/muttu-hub-v2.html` is a doc, not a UI prototype (not inspected in depth). |
+| Prototype screenshots | None anywhere in this tree. `docs/archive/muttu-hub-v2.html` is a doc, not a UI prototype (not inspected in depth). |
 
 The primitives ARE real, but on the unmerged branch `feat/v6-primitives` (6 feature commits V0.1..V0.6 on top of `11e9bc1`, not an ancestor of HEAD, +2193/-80 lines):
 `status-chip.tsx`, `kpi-tile.tsx`, `progress-bar.tsx` (role=progressbar, aria-valuenow/min/max; band via `colorIndicador` + `toneFromSemaforo` in `src/lib/estado-tone.ts`), `empty-state.tsx`, `page-header.tsx`, `typography.tsx` (Eyebrow, KpiNumeral), plus restyled button/card/dialog/sheet/table/tabs/input/select/popover and a `globals.css` change (+104: "v6 dark tokens, D1 primary, fixed-light toast").

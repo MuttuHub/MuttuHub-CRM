@@ -31,8 +31,8 @@ same as B8; forecast ~800 authored lines). Test runner: `npx vitest run`. Mirror
   endpoint itself is the only way out.
 - **S6 — UI.** For ADMINISTRADOR/GERENCIA the ficha header offers the actions valid for the current estado; each asks for
   the motivo in a dialog and refreshes the ficha. Other roles see no action. The ficha shows the frozen/read-only estado.
-- **S7 — Docs.** OpenAPI for the new endpoint, the permissions matrix (`odd/tasks/permisos-proyectos-por-rol.md`) and the
-  test guide (`docs/guia-prueba-proyectos.md`).
+- **S7 — Docs.** OpenAPI for the new endpoint, the permissions matrix (`odd/archive/permisos-proyectos-por-rol.md`) and the
+  test guide (`docs/archive/guia-prueba-proyectos.md`).
 
 ## Tasks
 

@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S7 Excel template: generate and import (RF-03, RF-04, XLS §3.10, SDD §4.10/§5.8)
 
-Parent plan: `odd/tasks/v2-projects-sdd.md` (§4.10, §5.8), ledger `odd/tasks/v2-projects-execution.md`, verified
-mapping `odd/tasks/v2-projects-s7-map.md` (read it: it holds the 9-sheet layout, the V-rule table, the route table
+Parent plan: `odd/tasks/v2-projects-sdd.md` (§4.10, §5.8), ledger `odd/archive/v2-projects-execution.md`, verified
+mapping `odd/archive/v2-projects-s7-map.md` (read it: it holds the 9-sheet layout, the V-rule table, the route table
 and the per-unit RED detail). Branch: `feat/projects-v2`.
 
 ## Objective

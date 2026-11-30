@@ -7,7 +7,7 @@ Delivery: ask-on-risk, one work-unit commit per item. Test runner: Vitest (`npx 
 ## Specs
 
 - **S1 — B6.** `docs/pendientes.md:27`: «Rubros editables por proyecto: deshabilitar los que no aplican. D-B ya está
-  decidida; requiere migración». D-B (`docs/plan-trabajo-restante.md:168`), decided 2026-10-26: «Los 15 rubros están
+  decidida; requiere migración». D-B (`docs/archive/plan-trabajo-restante.md:168`), decided 2026-10-26: «Los 15 rubros están
   bien, deben ser editables y modificables por si depronto para un proyecto no aplican, se puedan deseleccionar o
   inhabilitar para ese proyecto en concreto». «Sin rubros propios». Done when (`:64`): «El presupuesto de un proyecto
   oculta rubros deshabilitados […] sin afectar a otros proyectos» (the «acepta uno propio» half is void per D-B).
@@ -16,33 +16,33 @@ Delivery: ask-on-risk, one work-unit commit per item. Test runner: Vitest (`npx 
   sheet. Allowed in BORRADOR and in execution (no amount changes). Assumption (not asked): who may toggle follows the
   existing budget-edit permission; imports and new expenses reject a disabled rubro with a clear message.
 - **S2 — V2.** `docs/pendientes.md:28`: «Enlazar las tareas al convertir una oportunidad GANADA. Hoy `Tarea` no tiene
-  `proyecto_id`». Done when (`docs/plan-trabajo-restante.md:110`): «Convertir una ganada crea el proyecto y enlaza las
+  `proyecto_id`». Done when (`docs/archive/plan-trabajo-restante.md:110`): «Convertir una ganada crea el proyecto y enlaza las
   tareas». Decision (L6): «Campo proyecto_id» — a migration adds `Tarea.proyecto_id`; converting links the
   opportunity's open and completed tasks; tasks created later in the project can carry it; tasks of opportunities
   already converted are backfilled.
 - **S3 — V5.** `docs/pendientes.md:29`: «Mapa de aliados por departamento. Hoy la ruta hace `redirect("/clientes")`».
-  Done when (`docs/plan-trabajo-restante.md:113`): «Agregación por departamento con filtros y sin datos inventados».
+  Done when (`docs/archive/plan-trabajo-restante.md:113`): «Agregación por departamento con filtros y sin datos inventados».
   PO-14 decision (L8): «Campo departamento» — a migration adds a departamento to the client, picked from the official
   list already in the municipios catalog; the form asks for it; the map counts only clients that have it and shows
   the rest apart as «sin departamento», never guessed from `Cliente.ubicacion`.
 - **S4 — V8.** `docs/pendientes.md:30`: «Reglas de automatización «2 días antes» y «30 días sin contacto» (sin verificar
-  en el código)». Done when (`docs/plan-trabajo-restante.md:116`): «Un umbral activo dispara el aviso esperado».
-  `docs/plan-accion-requerimientos-v7.md:404`: «recordar compromisos 2 días antes, alertar 30 días sin contacto»;
+  en el código)». Done when (`docs/archive/plan-trabajo-restante.md:116`): «Un umbral activo dispara el aviso esperado».
+  `docs/archive/plan-accion-requerimientos-v7.md:404`: «recordar compromisos 2 días antes, alertar 30 días sin contacto»;
   «Reglas con umbral configurable en `Setting` (clave `automatizaciones`)». Verified 2026-11-19: neither rule exists.
   Channel decision (L4): «Las 3 mencionadas» — each rule notifies through (a) a new section of the existing daily
   digest, (b) its own e-mail queued in the outbox with an idempotency key, and (c) an in-app notification.
   Assumption (not asked): each rule and its day threshold are configurable in Automatizaciones (default 2 and 30, on).
   Templates and provider (PO-16) stay out of scope.
 - **S5 — V9.** `docs/pendientes.md:31`: ««Nueva planeación» en la ficha de seguimiento (sin verificar en el código)».
-  Done when (`docs/plan-trabajo-restante.md:117`): «La tabla permite editar la planeación de un mes y la curva S refleja
+  Done when (`docs/archive/plan-trabajo-restante.md:117`): «La tabla permite editar la planeación de un mes y la curva S refleja
   el cambio». Verified 2026-11-19: partial — T13 «Mover valor» exists on the Presupuesto tab, not on seguimiento.
   PO-10 decision (L5): «Mover sin cambiar total» — the seguimiento view gets a monthly table where a month's plan is
   edited under the T13 rule (redistribute between months of the same line, line total unchanged), through the
   existing `POST /programming/move`; no migration.
 - **S6 — D4.** `docs/pendientes.md:32`: «Semilla con una tarea comercial sobre una oportunidad GANADA sin proyecto».
-  `docs/plan-trabajo-restante.md:229-230`: «falta la semilla que demuestre «Pasar a nuevo proyecto» con una tarea
+  `docs/archive/plan-trabajo-restante.md:229-230`: «falta la semilla que demuestre «Pasar a nuevo proyecto» con una tarea
   comercial completada sobre una oportunidad GANADA sin proyecto. `scripts/seed-demo-flujo.ts` siembra 4 oportunidades
-  libres y ninguna tarea.» Done when (`docs/plan-accion-requerimientos-v7.md:401`): «El seed de demostración deja al
+  libres y ninguna tarea.» Done when (`docs/archive/plan-accion-requerimientos-v7.md:401`): «El seed de demostración deja al
   menos una tarjeta en esa condición; no es un defecto de código».
 
 ## Tasks

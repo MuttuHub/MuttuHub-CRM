@@ -28,7 +28,7 @@ Lee `AGENTS.md`. Esta versión de Next.js tiene cambios importantes: antes de us
 
 ## Qué corregir
 
-Los hallazgos de gravedad **baja** de `odd/tasks/lanzamiento-v2-deepseek-log.md`, secciones Z1 a Z5 y W1:
+Los hallazgos de gravedad **baja** de `odd/archive/lanzamiento-v2-deepseek-log.md`, secciones Z1 a Z5 y W1:
 - Z1-6 a Z1-13;
 - Z2-6 a Z2-10;
 - Z3-9 a Z3-12;
@@ -83,7 +83,7 @@ src/components/crm/client-sheet.test.tsx
 src/components/crm/client-form.test.tsx
 src/components/crm/saved-views.test.tsx
 prisma/v1-production-shape.invariant.test.ts
-odd/tasks/lanzamiento-v2-deepseek-log.md
+odd/archive/lanzamiento-v2-deepseek-log.md
 
 ### Prohibido
 

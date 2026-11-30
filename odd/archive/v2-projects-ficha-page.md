@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S12 Project ficha as its own page (`/proyectos/[id]`), opened in a new browser tab
 
-Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/tasks/v2-projects-execution.md`. Previous: S11 (`v2-projects-s11-convert-and-seed.md`),
-delivery chain: `odd/tasks/v2-projects-delivery-chain.md`. Branch: `feat/projects-v2`. Feature id: `v2-projects-ficha-page`.
+Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/archive/v2-projects-execution.md`. Previous: S11 (`v2-projects-s11-convert-and-seed.md`),
+delivery chain: `odd/archive/v2-projects-delivery-chain.md`. Branch: `feat/projects-v2`. Feature id: `v2-projects-ficha-page`.
 Engram mirror topic: `odd/v2-projects-ficha-page/tasks`.
 
 ## Objective
@@ -28,7 +28,7 @@ its own page instead of in a modal dialog. User choice (2026-10-09): "Ver detall
   `target="_blank"` and `rel="noopener noreferrer"`; remove the `fichaId` dialog state and `ProjectFichaDialog` usage from list and dashboard.
   The project CREATE dialog, the import dialog and the capture bottom sheets stay as they are.
 - P3: update the e2e spec (`e2e/proyectos-demo.spec.ts` step 8 and any step that assumes the dialog: it must follow the new tab with
-  `context.waitForEvent("page")`) and the guide `docs/guia-prueba-proyectos.md` (it describes the ficha as a dialog); then run the e2e for real.
+  `context.waitForEvent("page")`) and the guide `docs/archive/guia-prueba-proyectos.md` (it describes the ficha as a dialog); then run the e2e for real.
 
 Out of scope: `?tab=` deep links, notification links to `/proyectos`, clients ficha, any API or schema change, redesign of the tab contents.
 
@@ -77,7 +77,7 @@ P1/P2: `src/app/(app)/proyectos/**`, `src/components/proyectos/project-ficha*.ts
 `src/components/proyectos/project-list.tsx`, `src/components/proyectos/project-list.test.tsx`, `src/components/proyectos/project-dashboard.tsx`,
 `src/components/proyectos/project-dashboard.test.tsx`, `src/components/proyectos/proyectos-vista.tsx`, `src/components/proyectos/proyectos-vista.test.tsx`,
 `src/components/proyectos/project-team.test.tsx` (only if it imports the dialog), `src/components/proyectos/project-display.ts` (only if needed).
-P3: `e2e/proyectos-demo.spec.ts`, `e2e/proyectos-ficha-pagina.spec.ts` (new, read-only spec that requires the S11 demo seed), `docs/guia-prueba-proyectos.md`.
+P3: `e2e/proyectos-demo.spec.ts`, `e2e/proyectos-ficha-pagina.spec.ts` (new, read-only spec that requires the S11 demo seed), `docs/archive/guia-prueba-proyectos.md`.
 
 ## Acceptance criteria
 

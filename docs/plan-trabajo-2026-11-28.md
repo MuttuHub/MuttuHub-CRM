@@ -19,43 +19,50 @@ pendientes y limpiar el repositorio.
 Se hace mientras todavía existe `~/.muttu-prod-url`; si no se hace hoy, la URL se borra
 igual al cerrar el bloque.
 
-- [ ] Rebase de #227 sobre `main` y CI verde.
-- [ ] Migración contra local (`.env.local`) e invariantes.
-- [ ] Ensayo sobre una copia restaurada de producción (dump nuevo, contenedor aislado,
+- [x] Rebase de #227 sobre `main` y CI verde (se actualizó con «Update branch»; la migración se renombró a `20261130120000_oportunidad_indices`).
+- [x] Migración contra local (`.env.local`) e invariantes.
+- [x] Ensayo sobre una copia restaurada de producción (dump nuevo, contenedor aislado,
       `migrate deploy` + `diff` + conteos); borrar el contenedor al terminar.
-- [ ] `migrate deploy` en producción, verificación y merge de #227.
-- [ ] Borrar `~/.muttu-prod-url` (§1.2).
+- [x] `migrate deploy` en producción, verificación y merge de #227 (`87aebd66`, 2026-11-30; respaldo `~/muttu-backups/2026-11-30-1502`).
+- [x] Borrar `~/.muttu-prod-url` (§1.2).
 - [ ] Decidir la retención de `~/muttu-backups/` y borrar lo que sobre (§1.3).
 
 ## Bloque 3 — Arreglo rápido (≈30 min)
 
-- [ ] Corregir el texto de `nuevo-proyecto.tsx:193`, que dice que solo Administración
-      y Gerencia crean proyectos (§2.1); test que lo fije; PR.
+- [x] Corregir el texto de `nuevo-proyecto.tsx:193`, que dice que solo Administración
+      y Gerencia crean proyectos (§2.1); test que lo fije; PR (#245).
 
 ## Bloque 4 — Mensaje a la PO (≈30 min)
 
-- [ ] Redactar un solo mensaje con las 9 preguntas de §7 y enviarlo.
+- [x] Las 9 preguntas de §7 se respondieron con la PO el 2026-11-30 (#246); quedan registradas en el informe §7 y en `docs/pendientes.md` §1.
 
 ## Bloque 5 — Higiene de documentación (≈2 h)
 
-- [ ] Elegir una sola lista viva de pendientes (`docs/pendientes.md` o
-      `docs/plan-trabajo-restante.md`), reescribirla a partir del informe y retirar la otra
+- [x] Elegir una sola lista viva de pendientes (`docs/pendientes.md` o
+      `docs/archive/plan-trabajo-restante.md`), reescribirla a partir del informe y retirar la otra
       (§8.1). Descartar los cambios sin commitear de `docs/pendientes.md` si quedan
       superados.
-- [ ] Crear `odd/archive/` y mover los documentos de §8.3; antes, pasar a la lista viva
+- [x] Crear `odd/archive/` y mover los documentos de §8.3; antes, pasar a la lista viva
       los pendientes de los que «siguen vivos».
-- [ ] Mover a `docs/archive/` los documentos de §8.2.
-- [ ] Actualizar `docs/README.md` y corregir el estado de
-      `odd/tasks/v1-oportunidades-globales.md`.
+- [x] Mover a `docs/archive/` los documentos de §8.2.
+- [x] Actualizar `docs/README.md` y corregir el estado de
+      `odd/archive/v1-oportunidades-globales.md`.
 
 ## Bloque 6 — Limpieza del repositorio (≈1 h)
 
-- [ ] Quitar los worktrees que ya no se usan (§6.2), cuidando el que guarda el
+- [x] Quitar los worktrees que ya no se usan (§6.2), cuidando el que guarda el
       `node_modules` compartido.
-- [ ] Borrar las ramas locales ya mergeadas (§6.3) y la ref
+- [x] Borrar las ramas locales ya mergeadas (§6.3) y la ref
       `backup/pre-rebase-feat-projects-v2-20260930` (§6.4).
-- [ ] Decidir sobre los archivos sin versionar y los `.docx` de la PO (§6.5) y sobre las
+- [x] Decidir sobre los archivos sin versionar y los `.docx` de la PO (§6.5) y sobre las
       capturas generadas (§6.6).
+
+Resultado (2026-11-30): la lista viva es `docs/pendientes.md`; `plan-trabajo-restante.md` y 67 documentos de
+`odd/tasks` pasaron a los archivos. Quedan 2 worktrees: `feat-plantilla-transversal` (1 commit sin subir) y el de
+#227, que guarda el `node_modules` compartido. Las 70 ramas locales borradas están en
+`~/muttu-backups/ramas-locales-2026-11-30.bundle`. La ref `backup/pre-rebase…` ya era el tag `archive/…`.
+`.impeccable/` va al `.gitignore`; la plantilla de CedeTextil se versiona en `docs/guias/`; los `.docx` de la PO y
+`ux-crm-2026-11/` están en `docs/archive/`.
 
 ## Si sobra tiempo
 

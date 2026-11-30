@@ -2,8 +2,8 @@
 
 Guion con tiempos, clics exactos y una línea de "Qué decir" por escena. Duración total: 15 a 20 minutos. Los textos
 en negrita son los que muestra la interfaz (verificados contra `src/` el 2026-10-14). Para el detalle de cada pantalla,
-ver `docs/paso-a-paso-crear-proyecto.md` y `docs/guia-prueba-proyectos.md`; para el estado de los datos,
-`odd/tasks/demo-proyectos-2026-10-14.md`.
+ver `docs/paso-a-paso-crear-proyecto.md` y `docs/archive/guia-prueba-proyectos.md`; para el estado de los datos,
+`odd/archive/demo-proyectos-2026-10-14.md`.
 
 ## 1. Antes de empezar (checklist, desde T-15 min)
 

@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S5 Budget, monthly programming and financial ficha (RF-18, RF-19, RF-23, RF-24)
 
 Parent plan: `odd/tasks/v2-projects-sdd.md` (§3.7 BUD, §3.8 FIN, §4.2, §4.8, §4.9, §5.6), ledger
-`odd/tasks/v2-projects-execution.md`, verified mapping `odd/tasks/v2-projects-s5-map.md` (READ IT: formulas, F-F1 golden
+`odd/archive/v2-projects-execution.md`, verified mapping `odd/archive/v2-projects-s5-map.md` (READ IT: formulas, F-F1 golden
 numbers, route tables, defaults and risks). Branch: `feat/projects-v2`.
 
 ## Objective

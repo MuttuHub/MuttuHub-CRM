@@ -48,7 +48,7 @@ de retomada.
 - Rama `feat/projects-v2`, HEAD `2084828`, árbol limpio.
 - Plan y decisiones: `odd/tasks/v7-alignment.md` — espejo en Engram, topic
   `odd/v7-alignment/tasks`.
-- Análisis de brechas del prototipo: `odd/tasks/v7-gap-analysis.md`.
+- Análisis de brechas del prototipo: `odd/archive/v7-gap-analysis.md`.
 - Auditoría profunda del 2026-10-13: `docs/analisis/` (T1 historial de commits,
   T2 arquitectura, T3 seguridad, T4 proceso y pruebas).
 - Verificación vigente: suite completa **336 archivos / 3594 tests verde**;

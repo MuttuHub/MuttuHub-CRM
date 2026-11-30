@@ -4,7 +4,7 @@ Documento de continuidad para retomar sin releer nada. Todo el trabajo está pus
 una máquina. Repo: `MuttuHub/MuttuHub-CRM`. Directorio de trabajo: `/mnt/c/Users/Adrian/Documents/MuttuHub-CRM`.
 
 Origen: sesión del 29-oct que revisó el documento de la PO «Ajustes al módulo Proyectos» v1.1
-(`docs/Hub-proyectos261028.docx`) y llevó AJ-01 desde «rama local sin PR» hasta una cadena de PRs revisable.
+(`docs/archive/Hub-proyectos261028.docx`) y llevó AJ-01 desde «rama local sin PR» hasta una cadena de PRs revisable.
 
 ---
 
@@ -85,7 +85,7 @@ git diff --stat origin/feat/aj01-estado-en-curso origin/feat/aj01-4-docs-v2 -- '
 # → vacío
 ```
 
-La única diferencia son +37 líneas de documentación en `odd/tasks/aj01-estado-en-curso.md` (el registro de la
+La única diferencia son +37 líneas de documentación en `odd/archive/aj01-estado-en-curso.md` (el registro de la
 verificación de riesgos, que el monolito no tiene). No queda contenido único ahí.
 
 ```bash
@@ -105,8 +105,8 @@ Estado de las 6 reglas, verificado contra código (no contra lo que declaran los
 | ID | Regla | Estado |
 |---|---|---|
 | AJ-01 | En curso con reporte de avance | **Se cierra con esta cadena** |
-| AJ-02 | Peso = duración en semanas | **Documento listo** (`odd/tasks/aj02-peso-duracion.md`), sin implementar |
-| AJ-03 | Atraso por ejecución, no por soportes | **Documento listo** (`odd/tasks/aj03-atraso-por-ejecucion.md`), sin implementar |
+| AJ-02 | Peso = duración en semanas | **Documento listo** (`odd/archive/aj02-peso-duracion.md`), sin implementar |
+| AJ-03 | Atraso por ejecución, no por soportes | **Documento listo** (`odd/archive/aj03-atraso-por-ejecucion.md`), sin implementar |
 | AJ-04 | Subtotal + IVA | **Hecho**, en producción (#99, migración aplicada 28-oct) |
 | AJ-05 | Periodo por fecha del documento | **Hecho** (#99) |
 | AJ-06 | Varios soportes, botón visible | **Hecho**, mergeado (#108) |

@@ -128,7 +128,7 @@ Tres cosas que el sub-agente no pudo verificar sin browser automation:
 
 ## 5. Propuesta de identidad visual del interior — EN REVISIÓN (no implementada)
 
-Documento: `docs/identidad-interior-propuesta.md` (sin commitear, exploración). Prototipo de referencia: `docs/muttu-hub-v2.html`.
+Documento: `docs/identidad-interior-propuesta.md` (sin commitear, exploración). Prototipo de referencia: `docs/archive/muttu-hub-v2.html`.
 
 **Estado:** la propuesta queda archivada en revisión. **No se implementa nada** hasta que la administradora del producto apruebe una dirección y autorice el piloto.
 

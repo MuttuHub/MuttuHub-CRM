@@ -36,6 +36,6 @@ Feature: poner la documentación al día con el estado real de `main` (v2 del m�
 - **L2.** Estado de partida: `README.md` del 2026-09-02 (v1, 711 tests, sin módulo de Proyectos); `main` en `da14703`
   (v2 desplegada, matriz de permisos vigente); 4136 pruebas unitarias y 29 e2e en verde.
 - **L3.** Candidatos a limpieza detectados, sin borrar: `Guia-acceso-Muttu-Hub.pdf`, `Manual-de-usuario-Muttu-Hub.pdf`,
-  `guia-acceso.html`, `manual-usuario.html`, `docs/muttu-hub-v2.html` (prototipo de 504 KB),
-  `voy-a-hacer-un-synthetic-rabin.md`, `docs/guia-prueba-proyectos.md` y `docs/guia-demo.md` (superados por la guía
+  `guia-acceso.html`, `manual-usuario.html`, `docs/archive/muttu-hub-v2.html` (prototipo de 504 KB),
+  `voy-a-hacer-un-synthetic-rabin.md`, `docs/archive/guia-prueba-proyectos.md` y `docs/guia-demo.md` (superados por la guía
   vigente en lo que respecta a Proyectos). `AGENTS.md` lo regenera `next dev`: no se toca.

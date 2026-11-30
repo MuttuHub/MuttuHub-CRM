@@ -85,7 +85,7 @@ sequence. Risk: item 1 for T1 (migration on money data) and item 3 for T2 (the e
   covered RED at the lib level (`src/lib/api/gastos.test.ts`) before the implementation.
 - **L8 (T5):** OpenAPI (`Gasto` view: `subtotal`, `iva`, `periodo_modificado`, `valor` = Total; create/patch bodies come from the
   schemas; import columns and the old-template message), user guide and test guide updated. The plan
-  (`docs/plan-trabajo-restante.md`) has no row for the AJ items and no obvious place for them, so it was left unchanged.
+  (`docs/archive/plan-trabajo-restante.md`) has no row for the AJ items and no obvious place for them, so it was left unchanged.
 - **L9 (2026-10-28):** Parent fixed the five `gasto.create` callers outside the writer's surface (`572a5e8`: demo seed,
   dashboard bench, three invariant fixtures get `subtotal_cop = monto_cop`, `iva_cop = 0`); `tsc` clean.
   Feature-end independent verifier (items 1 and 3): S1–S7 PASS, no blockers. Confirmed by reading: idempotent

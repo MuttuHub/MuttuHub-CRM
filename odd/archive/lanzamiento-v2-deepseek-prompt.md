@@ -17,7 +17,7 @@ Los usuarios encuentran la ficha del proyecto difícil de usar: tiene 11 pestañ
 pestañas: Resumen, Actividades, Finanzas, Documentos e Historial. Claude construye el encabezado, Resumen y Actividades,
 y monta tus componentes. **Tú construyes Finanzas, Documentos e Historial**, como componentes nuevos que se montan solos.
 
-Lee primero `odd/tasks/lanzamiento-v2-fin-de-semana.md`, en las secciones «Carril U», «Carril X» y «Decisiones». Lee
+Lee primero `odd/archive/lanzamiento-v2-fin-de-semana.md`, en las secciones «Carril U», «Carril X» y «Decisiones». Lee
 también `AGENTS.md`: esta versión de Next.js tiene cambios importantes, así que consulta `node_modules/next/dist/docs/`
 antes de usar cualquier API de Next.js. Tus componentes son de cliente y no deberían necesitarla.
 
@@ -63,7 +63,7 @@ src/components/proyectos/project-modificaciones.tsx
 src/components/proyectos/project-modificaciones.test.tsx
 src/components/proyectos/project-versiones.tsx
 src/components/proyectos/project-versiones.test.tsx
-odd/tasks/lanzamiento-v2-deepseek-log.md
+odd/archive/lanzamiento-v2-deepseek-log.md
 
 ### Prohibido
 
@@ -187,7 +187,7 @@ tarea en `feat/ficha-ux-finanzas`, y no hagas push.
 
 ## Log de entrega
 
-Lleva `odd/tasks/lanzamiento-v2-deepseek-log.md` con una entrada por tarea. Cada entrada tiene el ID, el hash del commit,
+Lleva `odd/archive/lanzamiento-v2-deepseek-log.md` con una entrada por tarea. Cada entrada tiene el ID, el hash del commit,
 los archivos tocados, el resultado de las tres verificaciones y los «PEDIDO A CLAUDE».
 
 La integración es **progresiva**: Claude incorpora a su rama cada tarea apenas termina.

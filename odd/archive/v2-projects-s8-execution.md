@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S8 Baseline, modifications and versions (RF-05, RF-26..RF-29; REQ-VER-01..06)
 
-Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/tasks/v2-projects-execution.md`, verified mapping
-`odd/tasks/v2-projects-s8-map.md` (read it: schema, route table, pure-lib signatures, RF-28 rules, per-unit RED detail).
+Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/archive/v2-projects-execution.md`, verified mapping
+`odd/archive/v2-projects-s8-map.md` (read it: schema, route table, pure-lib signatures, RF-28 rules, per-unit RED detail).
 Branch: `feat/projects-v2`.
 
 ## Objective
@@ -137,4 +137,4 @@ RF-26..RF-29, re-run `TZ=America/Bogota npx vitest run` and the three live-DB in
 path (approve a baseline, request a traslado as a member COORDINADOR, approve it as GERENCIA, compare v0 vs vigente, read
 the ficha with `base=original`). Open items for the PO: D9 (notifications for requests), P14 close/suspend/cancel (no
 slice owns it), the unconfirmed `modificacion_bloquea_periodos_pasados` parameter. Then S8 can be closed in
-`odd/tasks/v2-projects-execution.md`.
+`odd/archive/v2-projects-execution.md`.

@@ -17,7 +17,7 @@
 - Dentro de un proyecto hay un **tablero de actividades**
   (`src/components/proyectos/ficha/actividades-tablero.tsx`).
 - Las guías llaman **tablero gerencial** al portafolio de proyectos
-  (`docs/guia-prueba-proyectos.md`, `docs/libreto-demo-proyectos-2026-10-14.md`).
+  (`docs/archive/guia-prueba-proyectos.md`, `docs/archive/libreto-demo-proyectos-2026-10-14.md`).
 
 Un usuario nuevo no sabe a cuál se refiere una instrucción como «revísalo en el tablero».
 

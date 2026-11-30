@@ -1,7 +1,7 @@
 # Fase 0 — ejecución y estado para retomar
 
 Cierre de sesión: **2026-10-19**. `main` en `8f0377a`, etiqueta **`v2.0.0`** creada y empujada.
-Plan de referencia: `docs/plan-trabajo-restante.md` (fases y criterios de aceptación).
+Plan de referencia: `docs/archive/plan-trabajo-restante.md` (fases y criterios de aceptación).
 
 ## Hecho en esta sesión
 
@@ -15,7 +15,7 @@ Plan de referencia: `docs/plan-trabajo-restante.md` (fases y criterios de acepta
 | **A5** Limpieza de credenciales | `~/.muttu-prod-url` borrado |
 | **Bloqueo de producción: municipios** | El catálogo estaba vacío en producción y ningún rol podía crear proyectos. Se cargaron 7 municipios (DANE 05001, 08001, 11001, 13001, 17001, 68001, 76001) y el asistente ahora explica el vacío (`CampoMunicipios`) |
 | **B1 / D1** Mensaje de «sin acceso» | PR #77 (`8f0377a`): política global `shouldRetryQuery` (4xx no se reintenta); e2e en 2.7 s |
-| **U0** Re-auditoría UX | `odd/tasks/ux-audit-2026-10-19.md`: 10 de 16 resueltos; quedan C6, C7, C9 y C12 (U1–U4) |
+| **U0** Re-auditoría UX | `odd/archive/ux-audit-2026-10-19.md`: 10 de 16 resueltos; quedan C6, C7, C9 y C12 (U1–U4) |
 
 ## Lo siguiente (en orden)
 
@@ -48,4 +48,4 @@ seed demo crea los usuarios `@demo.muttuhub.local` con la clave `MuttuDemo2026!`
 ## Decisiones que siguen bloqueando trabajo
 
 D-A importar solo estructura · D-B rubros por proyecto · D-C semántica de cerrar/suspender · D-D alcance de v7 en CRM ·
-D-E DNS de `muttu.co` · D-F destino Railway (solo app o stack completo). Detalle en `docs/plan-trabajo-restante.md` §7.
+D-E DNS de `muttu.co` · D-F destino Railway (solo app o stack completo). Detalle en `docs/archive/plan-trabajo-restante.md` §7.

@@ -86,4 +86,4 @@ Objective: register a project's expenses from one Excel file instead of one by o
 - **L9 (2026-10-26, close):** Guards-only RDD review (`26be04b` + `92cc23a`, lenses risk + reliability) approved and
   acknowledged. Merged as #95 (`29a5082`) after one e2e rerun; the failing spec (`clientes.spec.ts:21`) was an
   unrelated race in the clients search debounce, fixed in #96 (`51c957a`). Feature closed; follow-ups live in
-  `docs/plan-trabajo-restante.md` §10.
+  `docs/archive/plan-trabajo-restante.md` §10.

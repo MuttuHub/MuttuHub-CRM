@@ -1,6 +1,6 @@
 # Muttu Hub v2 — S3 Technical structure (objectives, activities, deliverables, indicators)
 
-Parent plan: `odd/tasks/v2-projects-sdd.md` (§3.4 STR, §4.2, §4.8, §4.9, §5.4) and `odd/tasks/v2-projects-execution.md`
+Parent plan: `odd/tasks/v2-projects-sdd.md` (§3.4 STR, §4.2, §4.8, §4.9, §5.4) and `odd/archive/v2-projects-execution.md`
 (ledger). Branch: `feat/projects-v2`. Mirror: Engram topic `odd/v2-projects-s3-structure/tasks`.
 
 ## Objective

@@ -1,7 +1,7 @@
 # Plan de trabajo — 2026-11-14 · dos agentes (claude + deepseek)
 
 Estado de partida: `T11` (presupuesto por actividad) está **terminado y commiteado local, sin pushear**, en cinco ramas
-encadenadas (`odd/tasks/t11-presupuesto-por-actividad.md`, Log L11). `T12` (actividad Transversal) está commiteado en
+encadenadas (`odd/archive/t11-presupuesto-por-actividad.md`, Log L11). `T12` (actividad Transversal) está commiteado en
 `feat/t12-actividad-transversal`, también sin pushear. Queda de la Parte 2: `T13`, `T14`, `T15`, más `T7` de la Parte 1.
 Un verificador independiente revisaba `T11` al cierre del 2026-11-13: su veredicto se lee antes de mergear.
 

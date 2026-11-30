@@ -3,7 +3,7 @@
 Objective: explain the project process end to end for the boss, edit users from admin, remove the municipality list
 from admin, stop opening new browser tabs, build the weekly report, add tags to clients, and review modal UX. Shared
 rules, verbatim requests (R1–R3), assumptions (A1–A5), root causes and file ownership:
-`odd/tasks/jefe-requerimientos-2026-10-28.md` — read it first. One branch + one PR per task from `main`. Test runner:
+`odd/archive/jefe-requerimientos-2026-10-28.md` — read it first. One branch + one PR per task from `main`. Test runner:
 `npx vitest run` + `npx tsc --noEmit` + Playwright for the flow; DB only with `.env.local`. Mirror: Engram
 `odd/jefe-carril-2/tasks` (in the account that works this lane).
 
@@ -66,7 +66,7 @@ rules, verbatim requests (R1–R3), assumptions (A1–A5), root causes and file 
 
 ## Log
 
-- **L1 (2026-10-28) — original request.** See R1–R3 in `odd/tasks/jefe-requerimientos-2026-10-28.md` (verbatim).
+- **L1 (2026-10-28) — original request.** See R1–R3 in `odd/archive/jefe-requerimientos-2026-10-28.md` (verbatim).
 - **L2 (2026-10-28).** Plan approved by the user with assumptions A1–A5. Lane created; next step: 2.1.
 - **L3 (2026-10-28).** 2.1 done: `docs/proceso-proyectos-desde-cero.md` (+ HTML/PDF) walks the full lifecycle (opportunity →
   creation → baseline → weekly follow-up → modifications → B7 states) for a non-technical reader, with a

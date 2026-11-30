@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S2.6 Project team membership and visibility
 
 Parent plan: `odd/tasks/v2-projects-sdd.md` (S2.6, ADR-09, DP-06/N-20) and
-`odd/tasks/v2-projects-execution.md` (ledger). Branch: `feat/projects-v2`.
+`odd/archive/v2-projects-execution.md` (ledger). Branch: `feat/projects-v2`.
 
 ## Objective
 
@@ -175,4 +175,4 @@ reconciled the migration checksum. Two independent read-only verifiers, one per 
 ## Next step
 
 S2.6 is implemented (T1–T5). Open item: the native reviews of T4 and T5 (`baseRef = 771a541`), which need the
-human's consent. Next feature: S3 technical structure, see `odd/tasks/v2-projects-s3-structure.md`.
+human's consent. Next feature: S3 technical structure, see `odd/archive/v2-projects-s3-structure.md`.

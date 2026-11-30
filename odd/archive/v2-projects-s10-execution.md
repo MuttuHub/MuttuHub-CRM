@@ -1,8 +1,8 @@
 # Muttu Hub v2 — S10 Visual plan for the Projects screens (SDD §4.14, §5.11, REQ-NFR-01)
 
-Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/tasks/v2-projects-execution.md`, verified mapping
-`odd/tasks/v2-projects-s10-map.md` (read it: reality of "v6", design language, inconsistencies, ranked improvements,
-tests to add). Previous slice: `odd/tasks/v2-projects-s9-execution.md`. Branch: `feat/projects-v2`.
+Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/archive/v2-projects-execution.md`, verified mapping
+`odd/archive/v2-projects-s10-map.md` (read it: reality of "v6", design language, inconsistencies, ranked improvements,
+tests to add). Previous slice: `odd/archive/v2-projects-s9-execution.md`. Branch: `feat/projects-v2`.
 
 ## Objective
 

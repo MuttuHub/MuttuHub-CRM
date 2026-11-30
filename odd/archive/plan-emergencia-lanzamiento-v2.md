@@ -13,7 +13,7 @@ Salidas (en orden):
 1. Instalar la CA raíz de Fortinet en WSL: copiarla a `/usr/local/share/ca-certificates/` y
    `sudo update-ca-certificates`; reintentar el push.
 2. Empujar desde Git de Windows (usa el almacén de certificados de Windows), según
-   `docs/pasos-post-reunion-2026-10-14.md` §2. Es *fast-forward*: no hay conflicto de historia.
+   `docs/archive/pasos-post-reunion-2026-10-14.md` §2. Es *fast-forward*: no hay conflicto de historia.
 No hay nada que deshacer: la rama local queda igual y se reintenta.
 
 **A2. El PR queda con CI en rojo.**

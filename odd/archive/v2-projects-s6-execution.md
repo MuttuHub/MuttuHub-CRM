@@ -1,7 +1,7 @@
 # Muttu Hub v2 — S6 Expenses and validation (RF-20..22, RF-25, RNF-03, RNF-04)
 
-Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/tasks/v2-projects-execution.md`, verified mapping
-`odd/tasks/v2-projects-s6-map.md` (READ IT: tables, SQL, route rules, defaults, risks). Branch: `feat/projects-v2`.
+Parent plan: `odd/tasks/v2-projects-sdd.md`, ledger `odd/archive/v2-projects-execution.md`, verified mapping
+`odd/archive/v2-projects-s6-map.md` (READ IT: tables, SQL, route rules, defaults, risks). Branch: `feat/projects-v2`.
 
 ## Objective
 

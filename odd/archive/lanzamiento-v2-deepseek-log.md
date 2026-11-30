@@ -1,6 +1,6 @@
 # Log de entrega — DeepSeek (carril X)
 
-Rama: `feat/ficha-ux-finanzas` · Worktree: `../MuttuHub-CRM-worktrees/ficha-ux` · Locator: `odd/tasks/lanzamiento-v2-deepseek-log.md`
+Rama: `feat/ficha-ux-finanzas` · Worktree: `../MuttuHub-CRM-worktrees/ficha-ux` · Locator: `odd/archive/lanzamiento-v2-deepseek-log.md`
 
 Superficie: solo los archivos del carril X. Cada tarea se cierra con un commit que lleva el código y esta entrada.
 Verificaciones por tarea: (1) `TZ=America/Bogota npx vitest run` sobre las rutas del carril, (2) `npx tsc --noEmit`,
@@ -269,7 +269,7 @@ LISTO PARA INTEGRAR: TODO LOTE 2
 
 # Lote 3 — revisión de solo lectura (carril Z)
 
-Rama: `feat/deepseek-revision`, creada desde `feat/projects-v2` (`ab60d3c`) · Worktree: `../MuttuHub-CRM-worktrees/ficha-ux` · Locator: `odd/tasks/lanzamiento-v2-deepseek-log.md`.
+Rama: `feat/deepseek-revision`, creada desde `feat/projects-v2` (`ab60d3c`) · Worktree: `../MuttuHub-CRM-worktrees/ficha-ux` · Locator: `odd/archive/lanzamiento-v2-deepseek-log.md`.
 Sin commits de código: este lote solo escribe este log. Alcance: `git diff main..feat/projects-v2 -- src/components src/app/(app)`, con prioridad en la ficha de proyecto (`src/components/proyectos/ficha/**`, `project-ficha.tsx`), el stepper (`src/components/proyectos/nuevo-proyecto/**`), el portafolio (`project-list.tsx`, `portafolio-filtros.tsx`) y Clientes (`src/components/crm/**`).
 
 Preparación y verificaciones del lote:

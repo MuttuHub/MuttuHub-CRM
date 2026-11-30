@@ -26,14 +26,14 @@ npx prisma generate                          # no toca la base
 
 Si existe una carpeta suelta `node_modules_stale_*`, bórrala con `rm -rf`. **Nunca** uses `git add -A` ni `git add .`.
 
-Lee `AGENTS.md` y, en `odd/tasks/lanzamiento-v2-fin-de-semana.md`, las secciones «Decisiones» y los carriles U, X, F e
+Lee `AGENTS.md` y, en `odd/archive/lanzamiento-v2-fin-de-semana.md`, las secciones «Decisiones» y los carriles U, X, F e
 Y. Ahí está lo que se pidió; revisas contra eso.
 
 ## Superficie permitida
 
 ### Allowed edit surfaces
 
-odd/tasks/lanzamiento-v2-deepseek-log.md
+odd/archive/lanzamiento-v2-deepseek-log.md
 
 ### Prohibido
 
@@ -73,7 +73,7 @@ que se dice probar.
 
 ## Cómo reportar
 
-Un commit por tarea, **solo** del log: `git add odd/tasks/lanzamiento-v2-deepseek-log.md` y
+Un commit por tarea, **solo** del log: `git add odd/archive/lanzamiento-v2-deepseek-log.md` y
 `git commit -m "docs(odd): record review Zn findings"`.
 
 Por cada tarea, una sección `## Zn · <tema>` en el log con una tabla:

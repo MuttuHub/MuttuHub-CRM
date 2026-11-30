@@ -1,6 +1,6 @@
 # Viernes 2026-10-16: primeras tareas del día
 
-Haz esto antes de cualquier otra cosa. El plan completo está en `odd/tasks/lanzamiento-v2-fin-de-semana.md`.
+Haz esto antes de cualquier otra cosa. El plan completo está en `odd/archive/lanzamiento-v2-fin-de-semana.md`.
 
 ## 1. Sacar el respaldo (dump) de producción (unos 15 minutos)
 
@@ -98,7 +98,7 @@ Anota lo que se vea raro o confuso y pásaselo a Claude, mejor con una captura.
 - Lote 2 (Y1 filtros del portafolio, Y2 fecha legible, Y3 ocultar pestañas vacías de Clientes): Claude lo integra
   apenas DeepSeek marca «LISTO». Revisa en el plan si quedó integrado durante la noche.
 - Si DeepSeek se detuvo con una «PREGUNTA» o un «PEDIDO A CLAUDE» en
-  `odd/tasks/lanzamiento-v2-deepseek-log.md`, pásaselo a Claude.
+  `odd/archive/lanzamiento-v2-deepseek-log.md`, pásaselo a Claude.
 - **Estado al cierre del jueves (22:30 aprox.):**
   - DeepSeek quedó detenido en **Y1, sin commit**. En su worktree hay `portafolio-filtros.tsx` y
     `portafolio-filtros.test.tsx`, que son nuevos, y cambios en `project-list.test.tsx`.

@@ -1,7 +1,7 @@
 # Parte 2 — diseño y estimación (`T9`)
 
 Estado: **propuesta para revisar con la PO**. No hay código en esta tarea. Fuente de los requisitos:
-`docs/Hub-proyectos261110.docx`, transcriptos en `odd/tasks/po-2026-11-10-proyectos.md` (`S5`–`S12`).
+`docs/archive/Hub-proyectos261110.docx`, transcriptos en `odd/tasks/po-2026-11-10-proyectos.md` (`S5`–`S12`).
 
 La Parte 2 cambia la unidad del presupuesto: deja de llevarse **por rubro** y pasa a llevarse **por actividad y
 rubro**, manteniendo además el resumen por rubro para gerencia (textual de la PO en `S5`). Esto no es una capa nueva

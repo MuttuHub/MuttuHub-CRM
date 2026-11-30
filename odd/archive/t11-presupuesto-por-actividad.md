@@ -55,7 +55,7 @@ Forecast: ~900–1200 authored lines → above 400; chain strategy asked before 
 
 ## Log
 
-- **L1** (2026-11-13, user): «vamos con el plan de hoy para claude» — Lane A of `odd/tasks/plan-2026-11-13-dos-agentes.md`, T11.
+- **L1** (2026-11-13, user): «vamos con el plan de hoy para claude» — Lane A of `odd/archive/plan-2026-11-13-dos-agentes.md`, T11.
 - **L2** (2026-11-13, user): asked how to cover programming between removing the sheet (S4) and T13; chose
   «Programar a mano (Recomendado)» → S8.
 - **L3** Map (explorer, 2026-11-13): every write path (budget PUT `budget/route.ts:109`, programming PUT

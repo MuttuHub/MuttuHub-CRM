@@ -70,8 +70,8 @@ Bitácora de la rebanada: reportes, evidencia y decisiones. Specs textuales de l
 >
 >    cd /home/adrian/MuttuHub-CRM-deepseek
 >    git fetch origin
->    git show origin/main:odd/tasks/t14-deepseek-prompt.md 2>/dev/null \
->      || git show origin/feat/t13-programacion:odd/tasks/t14-deepseek-prompt.md
+>    git show origin/main:odd/archive/t14-deepseek-prompt.md 2>/dev/null \
+>      || git show origin/feat/t13-programacion:odd/archive/t14-deepseek-prompt.md
 >
 >    Lee todo lo que está debajo de la línea "---". Empieza por el "Paso 0".
 >
@@ -80,13 +80,13 @@ Bitácora de la rebanada: reportes, evidencia y decisiones. Specs textuales de l
 >    haz `git merge origin/main` y después crea tu migración con fecha 20261115… o posterior.
 >
 > 3. Antes de commitear la migración de la rebanada 2, reporta los seis puntos en tu bitácora
->    (odd/tasks/t14-deepseek-prompt.md, rebanada 2) y sigue con la rebanada 4 mientras Claude la revisa.
+>    (odd/archive/t14-deepseek-prompt.md, rebanada 2) y sigue con la rebanada 4 mientras Claude la revisa.
 >
 > 4. No hagas push, PR ni merge a main. Commits locales en feat/t14-gasto-por-actividad, uno por rebanada.
 
 **L2** (2026-11-14, aclaración del humano, verbatim): «quedamos en que claude iba a darte el trabajo, este es»
 
-**L3** (2026-11-14) El prompt autoritativo es el de `origin/feat/t13-programacion:odd/tasks/t14-deepseek-prompt.md`
+**L3** (2026-11-14) El prompt autoritativo es el de `origin/feat/t13-programacion:odd/archive/t14-deepseek-prompt.md`
 (214 líneas, con Paso 0 y el reparto de schema con Claude); el de `origin/main` todavía no existe. Se lee con `git
 show` y se sigue tal cual.
 
@@ -98,7 +98,7 @@ y, si ya entró, `git fetch origin && git merge origin/main` para que la migraci
 `feat/t14-gasto-por-actividad`).
 
 **L6** (2026-11-14) Reporte de la rebanada 3: los seis puntos van **en esta bitácora**, no en el prompt (el pedido
-menciona `odd/tasks/t14-deepseek-prompt.md`, que es el documento de Claude y no se toca).
+menciona `odd/archive/t14-deepseek-prompt.md`, que es el documento de Claude y no se toca).
 
 ---
 
@@ -302,7 +302,7 @@ rubro queda fijada por un test que la pinta completa.
 ### Revisión de la migración y arranque de la 2-B
 
 **L33** Merge de `origin/main` con T13 completo (#189–#194, 56 archivos): **sin un solo conflicto**. Merge en
-`e783ccb`. Con el merge llega `odd/tasks/t14-revision-migracion.md`, la revisión de Claude.
+`e783ccb`. Con el merge llega `odd/archive/t14-revision-migracion.md`, la revisión de Claude.
 
 **L34** **Revisión: APROBADA, sin bloqueantes.** La comprobó sobre su propia base `ci_t14` armada en el orden del CI:
 md5 idéntico de `gastos` y `lineas_presupuestales`, 5 gastos → 5 repartos, $34.265.000,00 = suma de repartos, 0

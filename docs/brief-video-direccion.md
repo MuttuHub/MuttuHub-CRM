@@ -16,7 +16,7 @@ Todo lo que aparece como «se muestra» existe en el código de `main`; lo que n
 - **Duración:** unos 120 segundos, 17 escenas (de la 0 a la 16). 16:9, 1920x1080 (o 1280x720), 30 fps, sin audio: cada escena lleva un
   titular en pantalla.
 - **Voz:** español con tuteo, verbos en los titulares y en los botones, titulares de 8 palabras o menos, sin jerga
-  («E/P», «pp», «v0»), y como máximo 2 frases en los textos de apoyo (`docs/ux-crm-2026-11/plan-mejoras-ui-proyectos.md:18,100`).
+  («E/P», «pp», «v0»), y como máximo 2 frases en los textos de apoyo (`docs/archive/ux-crm-2026-11/plan-mejoras-ui-proyectos.md:18,100`).
 - **Tema:** claro por defecto (la app ignora la preferencia del sistema; `src/app/layout.tsx:53-58`). Una sola escena
   en oscuro.
 

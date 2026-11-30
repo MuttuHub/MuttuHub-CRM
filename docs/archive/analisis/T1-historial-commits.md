@@ -121,7 +121,7 @@ No hay commits con 2, 4, 6 u 8 áreas: la forma del repo es una **rebanada verti
 
 ## 3. Narrativa del arco (qué entregaron realmente los 251 commits)
 
-La rama ejecuta el plan ODD del propio repo (`odd/tasks/v2-projects-sdd.md`, `odd/tasks/v2-projects-execution.md`) y luego pivota dos veces: **v6 (rediseño visual)** y **v7 (alineación con prototipo)**.
+La rama ejecuta el plan ODD del propio repo (`odd/tasks/v2-projects-sdd.md`, `odd/archive/v2-projects-execution.md`) y luego pivota dos veces: **v6 (rediseño visual)** y **v7 (alineación con prototipo)**.
 
 | Fase | Slices / unidades | Commits clave | Qué entregó |
 |---|---|---|---|
@@ -296,12 +296,12 @@ Lectura: el 2026-09-30 (fuera del rango) la rama se **rebaseó sobre `main`**, c
 - `.git/refs/remotes/origin/main` mtime **30/09/2026 13:39:49**; `.git/FETCH_HEAD` mtime **01/10/2026 13:28:15** ⇒ **12 días de antigüedad**.
 - Por tanto «HEAD contiene `origin/main`, `HEAD..origin/main = 0`» sólo vale para ese snapshot. **Antes de decidir el push: `git fetch origin` y repetir `git rev-list --count HEAD..origin/main` y `git merge-base`.** Si aterrizó un PR que toque `prisma/schema.prisma`, `src/lib/openapi/document.ts`/`registry.ts` o `project-ficha*`, el merge-base cambia y el fast-forward deja de serlo.
 
-**El repo ya planificó su entrega (y advierte de su tamaño)** — `83d748c` añade `odd/tasks/v2-projects-delivery-chain.md` (74 líneas):
+**El repo ya planificó su entrega (y advierte de su tamaño)** — `83d748c` añade `odd/archive/v2-projects-delivery-chain.md` (74 líneas):
 - Estrategia decidida por el usuario el 2026-10-09: **«Feature Branch Chain»** (PR tracker en borrador sobre rama de integración; hijo #1 apunta al tracker y cada hijo posterior a su padre). «Push, PR creation and merge remain the user's decisions.»
 - Estado verificado **el 2026-10-09**: 188 commits sobre el punto de rama `6bee83f`, 470 archivos, +82 825/−291, 19 carpetas de migración nuevas, 70 commits `docs(odd)` (7 262 líneas netas en `odd/tasks/`). Hoy: 291 commits sobre `6bee83f` (≈+55 % en 4 días) y 18 migraciones nuevas dentro del rango.
 - Veredicto textual: **«The 400-line budget CANNOT be met: almost every commit is 400 to 2,000 lines, a literal split is about 150 PRs.»** Propone 21 unidades (≈45 PRs) y exige `size:exception` del mantenedor por unidad >400 líneas.
 - Fixups a aplastar declarados: `959ca33`, `cf8b837`, `6617a4f`, `986cf3b`, `6f8b6a3`, `4b6c565`, `45e8f9a`, `f853583`, `8046fca`, `a269f2c`, `1250829`, `d897051` (varios dentro del rango).
-- Hot-spots de conflicto declarados (conteos al 2026-10-09): `prisma/schema.prisma` (14 commits), `src/lib/openapi/document.ts` (14), `registry.ts` (16), `project-ficha-dialog.tsx` (13 + test de 604 líneas), `docs/guia-prueba-proyectos.md` (7), `scripts/` (14).
+- Hot-spots de conflicto declarados (conteos al 2026-10-09): `prisma/schema.prisma` (14 commits), `src/lib/openapi/document.ts` (14), `registry.ts` (16), `project-ficha-dialog.tsx` (13 + test de 604 líneas), `docs/archive/guia-prueba-proyectos.md` (7), `scripts/` (14).
 - **Estado de revisión:** «Native review is per candidate …, never the whole branch. Reviewed and acknowledged so far: the S11 slice `f370050..18c5adf` … Everything else is unreviewed; the whole-branch candidate fails with `lens_context_budget_exceeded`.» La checklist final deja sin marcar «Maintainer decision on `size:exception`» y «Integration branch + tracker PR».
 
 ---
@@ -320,7 +320,7 @@ Lectura: el 2026-09-30 (fuera del rango) la rama se **rebaseó sobre `main`**, c
 
 **R6 — Nombres de migración con fecha futura al commit.** `20261012120000_v2_gerencial_flag` commiteada en `671b8e5` (2026-10-09, +3 días); `20261011120000_v2_versiones` en `b66dd75` (2026-10-08, +3 días); `20261010120000_v2_gastos_validacion` en `089fad3` (2026-10-08, +2 días). Orden de aplicación monotónico (verificado: `ORDEN MONOTONO: OK`), pero riesgo de colisión de prefijo con otra rama.
 
-**R7 — Se publicaría sin revisión independiente.** `odd/tasks/v2-projects-delivery-chain.md` (83d748c): 1 de 21 unidades revisadas y «the whole-branch candidate fails with `lens_context_budget_exceeded`».
+**R7 — Se publicaría sin revisión independiente.** `odd/archive/v2-projects-delivery-chain.md` (83d748c): 1 de 21 unidades revisadas y «the whole-branch candidate fails with `lens_context_budget_exceeded`».
 
 **R8 — Snapshot remoto 12 días viejo.** `.git/refs/remotes/origin/main` mtime 2026-09-30 13:39:49; `.git/FETCH_HEAD` mtime 2026-10-01 13:28:15; `git log -1 origin/main` = `6bee83f` (2026-09-30).
 

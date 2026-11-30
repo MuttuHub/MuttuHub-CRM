@@ -2,7 +2,7 @@
 
 Objective: fix tags, add the allies category, and make Documents work per client (folders, drag & drop, task
 attachments). Shared rules, verbatim requests (R1–R3), assumptions (A1–A5), root causes and file ownership:
-`odd/tasks/jefe-requerimientos-2026-10-28.md` — read it first. One branch + one PR per task from `main`. Test runner:
+`odd/archive/jefe-requerimientos-2026-10-28.md` — read it first. One branch + one PR per task from `main`. Test runner:
 `npx vitest run` + `npx tsc --noEmit` + Playwright for the flow; DB only with `.env.local`. Mirror: Engram
 `odd/jefe-carril-1/tasks` (in the account that works this lane).
 
@@ -42,7 +42,7 @@ attachments). Shared rules, verbatim requests (R1–R3), assumptions (A1–A5), 
 
 ## Log
 
-- **L1 (2026-10-28) — original request.** See R1–R3 in `odd/tasks/jefe-requerimientos-2026-10-28.md` (verbatim).
+- **L1 (2026-10-28) — original request.** See R1–R3 in `odd/archive/jefe-requerimientos-2026-10-28.md` (verbatim).
 - **L2 (2026-10-28).** Plan approved by the user with assumptions A1–A5. Lane created; next step: 1.0.
 - **L4 (2026-10-29).** 1.0 done on `feat/esquema-jefe-carril-1` (worktree `carril-1`): commit d8013e9 — migration `20261029120000_jefe_clientes_aliados_carpetas` (additive only), schema, «Aliado estratégico» label, OpenAPI enums, clients route tests. Prisma client regenerated. Validation: `vitest` clients+lib 72 files / 946 tests green (3 vitest worker timeouts = known WSL contention noise), `tsc --noEmit` clean. PR #102 open; **do not merge before applying the migration to production** (after the merge the client form offers «Aliado estratégico», which prod rejects until the enum value exists). 1.1 started on `feat/tags-catalogo-tareas` (RED tests written: `useTaskTags` live catalog in task-dialog, kanban filter and CRM task-dialogs, stored tags kept when out of catalog).
 - **L5 (2026-10-29).** 1.1 done on `feat/tags-catalogo-tareas`: single commit c5613f3 (9 files, 495 lines incl. tests — one task, one PR). `useTaskTags()` in `hooks/admin.ts` (live `task_tags` via `/api/v1/catalogs/settings`, factory fallback, invalidated by `useSaveSettings`); chips in `task-dialog.tsx`, board filter via `tags` prop, new Etiquetas field in `crm/task-dialogs.tsx` + `TareaInput.etiquetas`; stale stored tags stay as toggleable chips (S1). RED→GREEN: 20 tests across 4 files, tsc + eslint clean. PR #103 open. **Test-mocking lesson (recorded for the lane): the dialog formKey sync never fires when mocked query data is set before mount or mutated without a re-render — mount in create/new mode and `rerender` into edit mode instead.** Next: 1.2 (depends on 1.0 merging — PR #102, migration to prod first).

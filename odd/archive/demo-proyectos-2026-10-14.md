@@ -2,7 +2,7 @@
 
 Feature: `demo-proyectos-2026-10-14`. Rama: `feat/projects-v2`, HEAD `d1b5b01`, árbol limpio.
 Plan vivo de v7 (no se abandona, se prioriza distinto hoy): `odd/tasks/v7-alignment.md`.
-Guion de prueba del módulo: `docs/guia-prueba-proyectos.md` (incluye "Recorrido de 10 minutos para la reunión").
+Guion de prueba del módulo: `docs/archive/guia-prueba-proyectos.md` (incluye "Recorrido de 10 minutos para la reunión").
 Guion de demo general y stack local: `docs/guia-demo.md`.
 
 ## Specs
@@ -54,7 +54,7 @@ Docker Desktop fue lanzado el 2026-10-14 para habilitar la validación local.
       `127.0.0.1:54322` abierto; `next dev -H 0.0.0.0` corre en Windows (PID 7000, desde 08:53), `/login` → 200
       (desde WSL: `http://172.30.48.1:3000`).
 - [x] T4 Sembrar el demo de Proyectos — ver "Estado verificado de los datos" (08:49).
-- [ ] T5 Recorrer `docs/guia-prueba-proyectos.md` end-to-end y registrar qué falla (crear proyecto, ficha 11
+- [ ] T5 Recorrer `docs/archive/guia-prueba-proyectos.md` end-to-end y registrar qué falla (crear proyecto, ficha 11
       pestañas, cronograma, presupuesto, aprobar línea base, gastos, versiones, tablero, exportaciones).
       **Resultado QA (09:30, Playwright headless):** sin bloqueantes; 11 pestañas × 2 proyectos, tablero, móvil y
       exportaciones sin errores de consola ni 4xx/5xx. Defectos a corregir antes de las 15:30 (route: delegated,
@@ -77,7 +77,7 @@ Docker Desktop fue lanzado el 2026-10-14 para habilitar la validación local.
   - [x] D4 Seed: PRY-2026-002 conserva "(aprobar línea base)" en el nombre; actividades y entregables cruzados.
         Commit `0e30f3a`. A = "Demo CedeTextil · Ruta de fortalecimiento" (el nombre viejo sigue contando como
         sembrado); 3 entregables reescritos en la entrada del demo (1.2-E1, 1.3-E2, 1.4-E2). RED por exports
-        ausentes, GREEN 28 pruebas; script NO ejecutado. Docs con el nombre viejo: `docs/guia-prueba-proyectos.md:136`,
+        ausentes, GREEN 28 pruebas; script NO ejecutado. Docs con el nombre viejo: `docs/archive/guia-prueba-proyectos.md:136`,
         `docs/brief-video-direccion.md:57`.
   - [ ] D5 Guía: textos viejos "Presupuesto"/"Avance" (líneas 67-68, 88); falta "Nombre del enlace".
   - Riesgo de demo: compilación en frío del dev server (hasta ~15 s en el primer "Registrar avance" con enlace;

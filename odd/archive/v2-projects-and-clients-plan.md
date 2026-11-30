@@ -3,7 +3,7 @@
 Status: **LIVING DECISION DOCUMENT** — created 2026-09-29 as a plan, implementation started 2026-09-30 on `feat/projects-v2`.
 This document stays authoritative for **decisions** (the DP/N tables) and **requirement traceability**; it is **not** a
 status board and its `[ ]`/`[x]` boxes are the plan's original intent, not current progress. For progress and evidence
-read `odd/tasks/v2-projects-execution.md` (session log + handoff) and `odd/tasks/v2-projects-sdd.md` §5 per-task
+read `odd/archive/v2-projects-execution.md` (session log + handoff) and `odd/tasks/v2-projects-sdd.md` §5 per-task
 `DONE` headers plus §6.7. Last reconciled 2026-10-02.
 
 ## Objective
@@ -136,7 +136,7 @@ code, and it is built directly on `main`.
   in one transaction. Runs only with `--env-file=.env.local` and the localhost guard.
 - **No v1 table or column is dropped**, because none of them exist in this branch. The expand/backfill/switch/
   contract sequence and the `projects_v2` flag were removed with the direct path — see
-  `odd/tasks/v2-projects-sdd.md` §5.13 and `odd/tasks/v2-projects-execution.md`.
+  `odd/tasks/v2-projects-sdd.md` §5.13 and `odd/archive/v2-projects-execution.md`.
 - **Storage invariants**: no script ever deletes or moves a storage object; orphan check (rows whose
   `storage_path` has no object, and objects with no row) is reported, never auto-fixed (S0.6).
 
@@ -209,7 +209,7 @@ Each slice is independently shippable and reviewable, ordered by dependency and 
 > written before implementation began and was never re-ticked: **S0.4, S0.5, S0.6, S0.7, S0.8, S0.9a, S0.9b, S0.10 and
 > S1.1a are all CLOSED**, and this list still shows most of them unchecked, under the pre-split numbering (`S1.1` here
 > is `S1.1a` + `S1.1b` in the SDD). The list remains useful for **order, size and gating**; for status read the SDD §5
-> headers and `odd/tasks/v2-projects-execution.md`.
+> headers and `odd/archive/v2-projects-execution.md`.
 Size: S ≤ ~150, M ~150–400, L > 400 authored lines (L tasks split into chained PRs). Every behavior task is
 TDD: RED test first (`npx vitest run <file>`), then GREEN, then REFACTOR. Checks per task: focused vitest,
 `npx tsc --noEmit`, eslint touched files; full `npx vitest run` at slice close.
@@ -397,14 +397,14 @@ append-only audit), then S0.6.** Everything else is gated by at least one row be
 | Task | Route | Commit | Checks | RDD outcome |
 |---|---|---|---|---|
 | 2026-09-30 re-scope | orchestrator + delegated writer (partial) | — (committed with the re-scope) | 5 coexistence-only tasks removed; all `feature_projects_v2` / S9.6 / v1-backfill references removed except the §5.13 tombstone and the §0.4 revision note; task count 71 → 66 | — |
-| 2026-10-02 | **progress tracking moved out of this document** | — | S0.4, S0.5, S0.6, S0.7, S0.8, S0.9a, S0.9b, S0.10 and S1.1a are **closed** (S1.1a's native review approved and its authority burned 2026-10-02, lineage `review-eea4c3aa7621c16c`), and the tree is clean at `52210ef` with 8 commits unpushed | See `odd/tasks/v2-projects-execution.md` — its "Session 8 close" section is the ordered handoff — and `odd/tasks/v2-projects-sdd.md` §5 + §6.7. No further progress rows are added here |
+| 2026-10-02 | **progress tracking moved out of this document** | — | S0.4, S0.5, S0.6, S0.7, S0.8, S0.9a, S0.9b, S0.10 and S1.1a are **closed** (S1.1a's native review approved and its authority burned 2026-10-02, lineage `review-eea4c3aa7621c16c`), and the tree is clean at `52210ef` with 8 commits unpushed | See `odd/archive/v2-projects-execution.md` — its "Session 8 close" section is the ordered handoff — and `odd/tasks/v2-projects-sdd.md` §5 + §6.7. No further progress rows are added here |
 
 ## Next step
 **Superseded 2026-10-02 — this section's original plan is complete.** It read: forward the PO questions, then start
 S0.5 + S0.4, then clean up remote PRs. All three were done or superseded: S0.5 and S0.4 closed on 2026-09-30, S0.6
 through S0.10 and S1.1a followed, and the remote cleanup is still gated on explicit user authorisation.
 
-**Current next step:** the ordered handoff in `odd/tasks/v2-projects-execution.md` → "Session 8 close (2026-10-02)".
+**Current next step:** the ordered handoff in `odd/archive/v2-projects-execution.md` → "Session 8 close (2026-10-02)".
 In short: close **S0.1** (~5 lines of docs), then the catalogs **S1.2**, **S1.3**, **S1.4**, with **S1.1b deferred until
 S5.1** creates `lineas_presupuestales`; then **S2.1/S2.2/S2.3** open the visible projects module. Nothing in that plan
 waits on the PO — only N-23 (PDF engine) blocks anything, and it blocks S9.3b alone.

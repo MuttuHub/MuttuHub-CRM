@@ -1,6 +1,6 @@
 # Plan de trabajo — 2026-11-08
 
-Copia local de `docs/plan-trabajo-restante.md` §11 (rama `docs/plan-2026-11-07`, PR #148, commit `a3b1871`). Detalle de cada tarea: `odd/tasks/proyectos-redisenio-ui.md` (T10–T13).
+Copia local de `docs/archive/plan-trabajo-restante.md` §11 (rama `docs/plan-2026-11-07`, PR #148, commit `a3b1871`). Detalle de cada tarea: `odd/tasks/proyectos-redisenio-ui.md` (T10–T13).
 
 
 `main` en `6ff65e0`. CI de #147 en verde (`unit`, `e2e` y la vista previa de Vercel).
@@ -20,7 +20,7 @@ Pedido de la usuaria: «Deja listo el plan de trabajo para el dia de mañana». 
 ficha de documentos todavia no está igual que en prototipo».
 
 0. Rama nueva desde `main` y nueva siembra de la base local (las corridas e2e dejaron gastos y soportes «E2E-…»).
-1. **T10:** comparar las cinco pestañas con el **prototipo clicable** (`docs/ux-crm-2026-11/prototipo-ficha/`), en
+1. **T10:** comparar las cinco pestañas con el **prototipo clicable** (`docs/archive/ux-crm-2026-11/prototipo-ficha/`), en
    escritorio (1440 px) y celular (390 px), y entregar una lista de diferencias por pestaña antes de corregir. La
    revisión visual anterior solo comparó con los tableros del canvas.
 2. **T11:** Documentos igual al prototipo: contador «Documentos · N», etiqueta «Filtrar por origen», chip activo

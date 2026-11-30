@@ -43,7 +43,7 @@ Si `T10` no se mergea, los dos carriles trabajan sobre un modelo que sólo exist
 
 ## 3. Carril A — claude · `T11` presupuesto por actividad (`S5`)
 
-**Spec:** `odd/tasks/po-2026-11-10-proyectos.md`, `T11`, `S5`. Diseño: `odd/tasks/po-2026-11-10-parte-2-diseno.md`.
+**Spec:** `odd/tasks/po-2026-11-10-proyectos.md`, `T11`, `S5`. Diseño: `odd/archive/po-2026-11-10-parte-2-diseno.md`.
 Decisiones cerradas: `D6`–`D10` (una actividad puede tener varios rubros; el asignado se controla por renglón; la factura
 se reparte; gastos viejos «sin actividad»; programación por días).
 

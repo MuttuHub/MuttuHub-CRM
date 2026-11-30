@@ -1,6 +1,6 @@
 # Lanzamiento v2 a producción: fin de semana del 2026-10-15 al 2026-10-18
 
-Locator: `odd/tasks/lanzamiento-v2-fin-de-semana.md` · Mirror de Engram: `odd/lanzamiento-v2-fin-de-semana/tasks`
+Locator: `odd/archive/lanzamiento-v2-fin-de-semana.md` · Mirror de Engram: `odd/lanzamiento-v2-fin-de-semana/tasks`
 
 ## Objetivo
 
@@ -64,7 +64,7 @@ v7 total                     65 %  (fuera del compromiso del lunes)
 | Carpeta | la carpeta principal del repo | worktree `../MuttuHub-CRM-worktrees/ficha-ux` |
 | Base | Supabase local (54322) y el contenedor de ensayo `postgres` (54330) | La misma Supabase local, **solo para navegar** la app. Nunca corre `prisma migrate`, `db push`, `reset` ni seeds |
 | Puerto | 3000 | 3001 |
-| Superficie exclusiva | Todo lo que no es de DeepSeek. En particular: `project-ficha.tsx`, `src/components/proyectos/ficha/ficha-resumen*`, `ficha/ficha-actividades*`, `ficha/actividades-*`, el resto de `src/components/proyectos/**`, `prisma/**`, `scripts/**`, `src/app/**`, `src/lib/**`, `src/hooks/**`, `src/components/crm/**`, `docs/**`, `odd/tasks/lanzamiento-v2-fin-de-semana.md` | `src/components/proyectos/ficha/ficha-finanzas*`, `ficha/ficha-documentos*`, `ficha/ficha-historial*`, `project-financiero*`, `project-presupuesto*`, `presupuesto-programacion*`, `tacometro*`, `project-gastos*`, `gastos-kpis*`, `gasto-*`, `project-soportes*`, `project-modificaciones*`, `project-versiones*`, `odd/tasks/lanzamiento-v2-deepseek-log.md` |
+| Superficie exclusiva | Todo lo que no es de DeepSeek. En particular: `project-ficha.tsx`, `src/components/proyectos/ficha/ficha-resumen*`, `ficha/ficha-actividades*`, `ficha/actividades-*`, el resto de `src/components/proyectos/**`, `prisma/**`, `scripts/**`, `src/app/**`, `src/lib/**`, `src/hooks/**`, `src/components/crm/**`, `docs/**`, `odd/archive/lanzamiento-v2-fin-de-semana.md` | `src/components/proyectos/ficha/ficha-finanzas*`, `ficha/ficha-documentos*`, `ficha/ficha-historial*`, `project-financiero*`, `project-presupuesto*`, `presupuesto-programacion*`, `tacometro*`, `project-gastos*`, `gastos-kpis*`, `gasto-*`, `project-soportes*`, `project-modificaciones*`, `project-versiones*`, `odd/archive/lanzamiento-v2-deepseek-log.md` |
 | No toca | la superficie de DeepSeek | todo lo demás: `package.json`, el lockfile, `src/hooks/**`, `src/lib/**` y la API. Si falta un dato, lo pide |
 
 La integración es **progresiva y en un solo sentido**.
@@ -136,7 +136,7 @@ Ruta: **I** = inline, **D** = delegada (un escritor acotado). Todas las tareas d
   - Evidencia: commit `547392b`. Se agregó `valor_total: 1000000` a 6 payloads de `proyecto-create-flow`; el caso de
     conversión con valor en la oportunidad quedó intacto. `prisma` en secuencia: 29 archivos, 210/210 pruebas; `tsc` y
     `eslint` limpios. Ninguna prueba cambió de intención.
-- [x] **R2** Worktree y rama de DeepSeek, y su prompt listo para pegar (`odd/tasks/lanzamiento-v2-deepseek-prompt.md`).
+- [x] **R2** Worktree y rama de DeepSeek, y su prompt listo para pegar (`odd/archive/lanzamiento-v2-deepseek-prompt.md`).
   Ruta I.
 - [x] **R3** Migración aditiva de lanzamiento. Contiene `Proyecto.descripcion String?` si M3 la aprueba, y
   `TipoNotificacion.GASTO_RECHAZADO` en una migración aparte si M7 la aprueba, porque `ADD VALUE` no comparte
@@ -477,7 +477,7 @@ Mapa aprobado (UX-1):
 
 ### Carril X: rediseño de la ficha, parte 2 (DeepSeek)
 
-El prompt completo está en `odd/tasks/lanzamiento-v2-deepseek-prompt.md`.
+El prompt completo está en `odd/archive/lanzamiento-v2-deepseek-prompt.md`.
 
 - [x] **X1** Renombrar la etiqueta «Observado» a «Pendiente por revisión» en `project-gastos.tsx:51` y
   `gastos-kpis.tsx:100`, con sus pruebas (M6). Tamaño S. Evidencia: `91d8dcb`, integrado en `56df1e3`.
@@ -512,7 +512,7 @@ El prompt completo está en `odd/tasks/lanzamiento-v2-deepseek-prompt.md`.
 
 ### Carril Y: lote 2 de DeepSeek
 
-El prompt está en `odd/tasks/lanzamiento-v2-deepseek-prompt-2.md`. DeepSeek trabaja en la rama `feat/deepseek-lote-2`,
+El prompt está en `odd/archive/lanzamiento-v2-deepseek-prompt-2.md`. DeepSeek trabaja en la rama `feat/deepseek-lote-2`,
 creada desde `feat/projects-v2` después de integrar X6. Estas tareas reemplazan F3, F6 y F10 del carril F.
 
 - [x] **Y1** (F3) Filtros del portafolio: cliente, línea, municipio y responsable.
@@ -533,7 +533,7 @@ encuentra nada. Se corrige en R1d.
 
 ### Carril Z: lote 3 de DeepSeek (revisión de solo lectura)
 
-El prompt está en `odd/tasks/lanzamiento-v2-deepseek-prompt-3.md`. DeepSeek trabaja en la rama `feat/deepseek-revision`,
+El prompt está en `odd/archive/lanzamiento-v2-deepseek-prompt-3.md`. DeepSeek trabaja en la rama `feat/deepseek-revision`,
 creada desde `feat/projects-v2`, y solo escribe su log. Revisa lo que R6b no cubre: textos, accesibilidad, estados de
 carga, vacío y error, ancho de 390 px y calidad de las pruebas. Claude integra el log y tría los hallazgos antes del
 congelamiento.
@@ -576,7 +576,7 @@ General, porque usa `formatFecha`. Parece venir de Y2.
 
 ### Carril W: lote 4 de DeepSeek (revisión de solo lectura de migraciones y runbook)
 
-El prompt está en `odd/tasks/lanzamiento-v2-deepseek-prompt-4.md`. Se integró con el merge `f0e6138`.
+El prompt está en `odd/archive/lanzamiento-v2-deepseek-prompt-4.md`. Se integró con el merge `f0e6138`.
 
 - [x] **W1** Las dos migraciones nuevas: 3 hallazgos.
   - La media es un **falso positivo**, verificado por Claude. El `RAISE` y los `DROP` están en el mismo bloque `DO`
@@ -782,7 +782,7 @@ win32) y `WSLENV` no reenvió variables en este WSL. `s1-rubros` se corrió con 
   `feat/po-presupuesto-import` (P4 manual pendiente) y `feat/deepseek-lote-5` (lote 5, post-lanzamiento).
 - Rama empujada y **PR #72 abierto** con `unit` y Vercel en verde; el merge espera a la ventana R9 (tras
   `migrate deploy`). El check `e2e`/TestSprite queda rojo por infra externa y no bloquea.
-- Plan de emergencia del push, el PR/CI y la ventana: `odd/tasks/plan-emergencia-lanzamiento-v2.md` (la vuelta atrás
+- Plan de emergencia del push, el PR/CI y la ventana: `odd/archive/plan-emergencia-lanzamiento-v2.md` (la vuelta atrás
   completa sigue en el runbook §5).
 - Notas de entorno (para no repetir el diagnóstico):
   - con la máquina cargada, los workers de vitest pueden expirar al arrancar; se corrió con `--maxWorkers=2` (o

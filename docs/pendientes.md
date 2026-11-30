@@ -1,114 +1,103 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-11-18 · `main` en `97b8af3c`
-**Fuentes:** `docs/plan-trabajo-restante.md`, `odd/tasks/`, checklist de aceptación de la PO, plan de limpieza, descripciones de PR y código.
-Los IDs son los del plan, para poder cruzarlos.
+**Corte:** 2026-11-30 · `main` en `87aebd66`
+**Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
+Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
+Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
 
 ---
 
-## 1. Producción — confirmar antes que nada
+## 1. Decisiones de la PO por implementar (respondidas el 2026-11-30)
 
-Ningún documento registra si estas migraciones ya se aplicaron en producción. Mientras no se sepa, el resto del frente de datos no puede avanzar.
-
-| # | ID | Qué falta | Depende de |
-|---|---|---|---|
-| 1 | — | Confirmar si están aplicadas en producción las 7 migraciones de la Parte 2: `v2_actividades_drop_peso`, `t10_linea_por_actividad`, `t12_tipo_actividad`, `t13_programacion_confirmada`, `t14_gasto_reparto`, `t14_cierre_gastos_actividad`, `ev05_iva_por_linea` | Acceso a producción |
-| 2 | AJ-02 | La contracción (borra `peso` y `peso_manual`) ya está en `main` por #165. Falta ensayarla sobre una copia y aplicarla. La rama `feat/aj02-drop-peso-columns` está obsoleta | Ensayo sobre copia de producción |
-| 3 | D2 | Pasar a anulados los gastos «Rechazados» anteriores a AJ-08, como tarea aparte y con ensayo previo | Ensayo sobre copia de producción |
-| 4 | T15 | CedeTextil en producción | Volcado de producción |
-| 5 | EV-08 | Carga de datos productivos | Volcado de producción |
-
----
-
-## 2. Producto — sin dependencias externas
-
-| # | ID | Qué falta |
+| # | Qué | Estado en el código |
 |---|---|---|
-| 6 | B6 | Rubros editables por proyecto: deshabilitar los que no aplican. D-B ya está decidida; requiere migración |
-| 7 | V2 | Enlazar las tareas al convertir una oportunidad GANADA. Hoy `Tarea` no tiene `proyecto_id` |
-| 8 | V5 | Mapa de aliados por departamento. Hoy la ruta hace `redirect("/clientes")` |
-| 9 | V8 | Reglas de automatización «2 días antes» y «30 días sin contacto» (sin verificar en el código) |
-| 10 | V9 | «Nueva planeación» en la ficha de seguimiento (sin verificar en el código) |
-| 11 | D4 | Semilla con una tarea comercial sobre una oportunidad GANADA sin proyecto |
+| 1.1 | Reimportar la plantilla sobre un proyecto existente: actualiza por código, conserva lo que la plantilla no trae y sobrescribe lo que cambió | `src/app/api/v1/projects/[id]/import/route.ts:127` todavía reemplaza |
+| 1.2 | Cualquier miembro del proyecto puede adjuntar soportes de un gasto | `src/app/api/v1/projects/[id]/expenses/[expenseId]/attachments/route.ts:48` todavía exige `registrado_por_id` |
+| 1.3 | Etiqueta «OE1» para los objetivos | `src/components/proyectos/ficha/finanzas/por-actividad.tsx:245` todavía escribe `Objetivo ${codigo}` |
+| 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza) | no hay un formateador único |
+| 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
+| 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
 
----
+Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 
-## 3. Seguimiento de lo ya entregado
+## 2. Producción y operación
 
-| # | Origen | Qué falta |
+| # | Qué | Origen |
 |---|---|---|
-| 12 | Correo (#137, PR-M1b) | **Bug reproducido:** si vence el lease, se reenvía un correo ya enviado. Además: no hay timeout ni manejo del 429; los eventos inmediatos (PR-M3) necesitan un disparador más frecuente que el cron de las 8:00; falta el adaptador SMTP (depende de D-M1) |
-| 13 | Documentos (#210/#212) | La revisión nunca dio veredicto. Advertencias abiertas: dos restauraciones simultáneas generan doble auditoría; restaurar no revisa títulos duplicados; el orden `nombre_*` no desempata por `id`; se puede arrastrar sin permiso para mover; `orden=` vacío responde 400 |
-| 14 | Rediseño de la ficha | Puntos que esperan API (R5, F4, F10, F11, D6, D7, H7, H9). Pendientes de L4: contador de Documentos, «Ver el plan», `registrado_por_nombre`, la API acepta «Registrar cantidad» en una actividad terminada. Siguen abiertos 5 WARNING de la revisión L13 |
-| 15 | L32 | Vista por actividad: `PorActividad` no hereda el corte ni la base. Vista previa de la importación de gastos: falta la columna «Actividad» |
+| 2.1 | Confirmar los umbrales del semáforo (10/20 pp, 10 %, 70 %) en Administración. Lo hace un ADMINISTRADOR en producción | informe §7 |
+| 2.2 | Prueba rápida en producción de posición propia y etiquetas. El e2e de #244 la cubre en local y en CI, no en producción | `docs/plan-trabajo-2026-11-28.md:9` |
+| 2.3 | Retención de `~/muttu-backups/` (dumps con datos reales y el bundle de ramas locales del 2026-11-30) | informe §1.3 |
+| 2.4 | Probar una invitación real en producción (T0) | `odd/tasks/po-2026-11-10-proyectos.md:297` |
+| 2.5 | EV-08: la Gestora vuelve a registrar el gasto de $938.000 | informe §3.1 |
 
----
+## 3. Proyectos
 
-## 4. Verificación pendiente
-
-| # | Qué falta |
-|---|---|
-| 16 | Verificación manual en local de T1 y T3–T8 |
-| 17 | Checklist de la PO: AJ-07 (el caso literal de 6,7 puntos sigue parcial), AJ-09 y AJ-10. AJ-08, criterio 2: necesita los datos reales de los $938.000 |
-| 18 | Lanzamiento v2: casillas sin marcar (Storage privado, cron, respaldos, URL de `/auth/confirm`). Probablemente están superadas, pero no hay evidencia de cierre |
-
----
-
-## 5. Decisiones de la PO
-
-| # | ID | Pregunta |
+| # | Qué | Origen |
 |---|---|---|
-| 19 | D-A | En una segunda importación, ¿se conserva la estructura o se reemplaza? |
-| 20 | B8 | ¿Quién puede adjuntar el soporte de un gasto? |
-| 21 | A3, A6, F3, F11 | Decisiones del rediseño de la ficha. El mensaje de `plan-trabajo-restante.md:337` («Opciones avanzadas», «Objetivo 1.» frente a «OE1.», chip «Umbrales sin confirmar») no tiene registro de envío |
+| 3.1 | Puntos de la ficha que esperan API: R5, F10, F11, D6, D7, H7, H9 (F4 sale por la decisión 7 de la PO) | `odd/tasks/proyectos-redisenio-ui.md` |
+| 3.2 | «Ver el plan» de una versión; la API acepta «Registrar cantidad» en una actividad terminada | `odd/tasks/proyectos-redisenio-ui.md:163` |
+| 3.3 | T15: ítems S/M sin hacer (R1, R3, R4, R7, R10, A1, A2, A5, A7, F1, F8, F9, F12, F13, H4, H5, H8, H10, H11) y revisar los diálogos de T9 a 390 px | `odd/tasks/proyectos-redisenio-ui.md:150-152` |
+| 3.4 | Advertencias de revisión abiertas: fechaCorta-name-shadow, documentos-hint-overlay, R2-001, uploader-separator, doc-any-role | `odd/tasks/proyectos-redisenio-ui.md:179` |
+| 3.5 | Del log L4: vista previa del soporte, paginar más de 100 movimientos, recordar filtros en Actividades, cierre de Novedades guardado en servidor | `odd/tasks/proyectos-redisenio-ui.md:163` |
+| 3.6 | Una actividad transversal no puede volver a Normal desde la interfaz | `odd/tasks/po-2026-11-10-proyectos.md:731` |
+| 3.7 | Restos de AJ-08: la etiqueta «Gasto por revisar» en `requiere-atencion.tsx`; código muerto `canValidateExpense` y `notificarGastoRechazado` | `odd/tasks/po-2026-11-10-proyectos.md:551` |
+| 3.8 | Carrera del congelamiento en members POST/DELETE | informe §2.7 |
+| 3.9 | Advertencias de B6: carrera de 3 vías al crear un gasto; las celdas de programación no revisan rubros deshabilitados | `odd/tasks/producto-pendientes-2026-11.md:132-136` |
+| 3.10 | Advertencia de V2: una tarea ligada solo al proyecto pierde el proyecto al cambiar de oportunidad | `odd/tasks/producto-pendientes-2026-11.md:117` |
+| 3.11 | Diseño v6 sin cerrar (espera diseño): relleno y línea de corte del Gantt, barras de Metas, curva S agregada del portafolio | `odd/tasks/v2-projects-v6-sections.md:155,175` |
+| 3.12 | Ficha `[id]`: título y h1, caso amarillo/rojo en el seed, test con id no UUID (menor) | `odd/archive/v2-projects-ficha-page.md:125` |
+| 3.13 | Rama `feat/plantilla-transversal-sugerida`: 1 commit sin subir ni PR (sugiere el G.1 Transversal en la plantilla). Decidir si se termina | worktree `~/mh-wt/feat-plantilla-transversal` |
 
----
+## 4. CRM
 
-## 6. Calidad y proceso
+| # | Qué | Origen |
+|---|---|---|
+| 4.1 | C1b: reskin de Aliados (lista y detalle) | `odd/tasks/v7-alignment.md:21` |
+| 4.2 | V8: avisos del verificador (a)–(f). La regla 2 («30 días sin contacto») queda **encendida** en producción (decidido) | `odd/tasks/producto-pendientes-2026-11.md:98-104` |
+| 4.3 | V5: el selector queda vacío sin catálogo de municipios en producción; los renombres no se propagan; avisos A1–A4 | `odd/tasks/producto-pendientes-2026-11.md:143-150` |
+| 4.4 | `aria-disabled` en la tarjeta del kanban (bloquea el e2e `permisos-colaborador`) | `src/components/kanban/task-card.tsx:271` |
+| 4.5 | Backlog de UX de la reunión 2026-10-28 | `docs/archive/pendientes/mejoras-ux-reunion-2026-10-28.md` |
 
-| # | Qué falta |
-|---|---|
-| 22 | Índices en `Oportunidad` por `cliente_id` y `estado`: no existen, solo `@@unique([id, cliente_id])` |
-| 23 | Requerir PR para mergear a `main`: hoy un push directo esquiva los checks requeridos |
-| 24 | Ramas remotas: 122 sin mergear, casi todas de PRs ya mergeados por squash o cerrados. Son para borrar, no hay trabajo vivo |
-| 25 | Limpieza L3–L8. L3 espera la decisión del formato de fecha canónico. L6: crear `odd/archive/`, dejar las guías en un solo formato y decidir qué hacer con los specs e2e fuera de CI (`change-password`, `crm-demo`, `permisos-colaborador`, `proyectos-demo`) |
-| 26 | Quitar `shadcn` de las dependencias (necesita un entorno con red) |
-| 27 | Tablero: rango de fechas personalizado (`dashboard-page.tsx:2`) |
-| 28 | `plan-trabajo-restante.md` §0 desactualizado: dice «último corte 2026-11-14», da #137 como por entrar y AJ-02 sin PR, y no registra el job `build` de CI ni el trabajo del 2026-11-17/18 |
+## 5. Correo y notificaciones
 
----
+| # | Qué | Origen |
+|---|---|---|
+| 5.1 | Disparador más frecuente que el cron de las 8:00 (PR-M3) y adaptador SMTP (D-M1). Sin decidir | `docs/archive/plan-trabajo-restante.md:31` |
+| 5.2 | Invariante del outbox contra la base local (U1) | `odd/archive/pendientes-2026-11-24.md:168` |
 
-## 7. Bloqueado por terceros
+## 6. Calidad y tests
 
-| # | ID | Qué falta | Bloqueado por |
-|---|---|---|---|
-| 29 | A2 | Verificar el dominio en Resend y ajustar `EMAIL_FROM` | DNS de `muttu.co` |
-| 30 | A4 | Respaldos automáticos (PITR o dumps programados) y prueba de restauración | Plan de Supabase |
-| 31 | E4 | Migración a Railway, Opción A. E5 (stack completo) después, si se va por ahí | Acceso a Railway |
-| 32 | B2 / B4 | Prueba de la PO con sus archivos reales de presupuesto y estructura | La PO |
+| # | Qué | Origen |
+|---|---|---|
+| 6.1 | Specs e2e fuera de CI: `crm-demo`, `proyectos-demo`, `change-password`, `permisos-colaborador` | `odd/tasks/e2e-proyectos-v2.md:391-395` |
+| 6.2 | Invariantes con deadlock 40P01; la suite excede el timeout sobre la copia de producción | informe §4.4 |
+| 6.3 | Correr `vitest run` completo ejecuta los tests de `prisma/` en paralelo contra la misma base y fallan (47 falsos rojos el 2026-11-30). Hoy se corren aparte con `--no-file-parallelism` | sesión 2026-11-30 |
+| 6.4 | Sin asserts de geometría de la curva S | `odd/tasks/v2-projects-v6-sections.md:135` |
+| 6.5 | Verificación manual de T1, T3–T8, AJ-07 (caso de 6,7 pp), AJ-09 y AJ-10 (parte la cubre el e2e) | versión anterior de esta lista, filas 51-52 |
+| 6.6 | Borrar los clientes «sdd-invariant» de la base local | `odd/tasks/v2-ui-v6-base.md:207` |
 
----
+## 7. Limpieza de código
 
-## Resuelto desde el corte anterior
+| # | Qué | Origen |
+|---|---|---|
+| 7.1 | Plan de limpieza L4–L8: partir `hooks/projects.ts`, ordenar `components/proyectos`, convención de nombres, componentes de más de 500 líneas (L3 está en 1.4) | `docs/plan-limpieza-codigo.md:40-53` |
+| 7.2 | Mismo contenido en .md, .html y .pdf (`guia-uso-proyectos-v2`, `proceso-proyectos-desde-cero`); el .html de la guía v2 está desactualizado | informe §8.1 |
 
-- Las semillas ya escriben `gastos_reparto` (`scripts/seed-projects-demo.ts:887`, #206).
-- L32.2 (tarjetas en móvil) y L32.3 (descripción del objetivo), en `8b0e1bc`.
-- La contracción de AJ-02 está en `main` (#165).
-- Hay un job `build` propio en CI (#213).
+## 8. Bloqueado por terceros
 
-## Fuera de alcance (decidido)
+| # | Qué | Depende de |
+|---|---|---|
+| 8.1 | A2: DNS de `muttu.co`, Resend y `EMAIL_FROM` | dueño del dominio |
+| 8.2 | A4: respaldos automáticos | plan de Supabase |
+| 8.3 | E4/E5: Railway | decisión de infraestructura |
+| 8.4 | B2/B4: prueba de la PO con sus archivos reales | PO |
 
-- V4 convocatorias
-- V10 propuesta económica
-- E6 limpieza de artefactos del repo
-- Permisos granulares por módulo (PRD §3.3.2), fuera de la v1 a propósito (`supabase/server.ts:149`)
+## 9. Por verificar (puede que ya esté hecho o superado)
 
----
-
-## Orden sugerido
-
-1. **Producción (1–3):** confirmar qué migraciones están aplicadas. Todo el frente de datos depende de eso.
-2. **Bug del correo (12):** un reenvío duplicado lo ve el cliente final.
-3. **Mandar las preguntas a la PO (19–21):** cuesta poco y destraba trabajo.
-4. **Las chicas (15, 22, 23, 24, 28):** cierran deuda y el agujero del push directo.
-5. **B6 y V2:** las dos grandes de producto. Piden migración y su propia sesión.
+- `registrado_por_nombre` en gastos: solo existe en los reportes de avance (`src/hooks/projects.ts:1381`).
+- Pulido v6: contraste del texto secundario de las pills, offenders PENDING en `control-guards.test.ts:29-41`, Solicitudes y «Detalles» de Clientes a 390 px, columna de checkbox en Documentos, color del rail oscuro (`odd/tasks/v2-ui-v6-base.md:201-206`).
+- Hallazgos F2 de las capturas (`docs/archive/ux-crm-2026-11/plan-mejoras-ui-proyectos.md:79-89`).
+- Rubros REQ-CAT-02: el texto está en `project-presupuesto.tsx:338`; falta comprobar el 409.
+- A3: humo con un Coordinador y un Colaborador reales.
+- Notificaciones de semáforo rojo de proyecto (backlog futuro).
+- Preguntas del §7.4 del SDD (`odd/tasks/v2-projects-sdd.md:3558-3604`) que quedaron como valores por defecto sin confirmar con la PO: Q4 (modalidad contractual, DP-03), Q5, Q7–Q12, Q20, Q21, Q23. Las demás están respondidas o superadas.
