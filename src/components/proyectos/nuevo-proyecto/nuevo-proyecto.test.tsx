@@ -228,6 +228,18 @@ describe("NuevoProyecto", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Revisar y aprobar" })).toBeInTheDocument()
   })
 
+  it("tells a role outside the create matrix to ask an administrator, without naming roles", () => {
+    useCurrentUserMock.mockReturnValue({ data: { id: "u3", nombre: "Ceci", rol: "INVITADO" } })
+    render(<NuevoProyecto />)
+
+    expect(screen.getByRole("heading", { name: "No tienes acceso para crear proyectos" })).toBeInTheDocument()
+    expect(
+      screen.getByText("Tu rol no tiene permiso para crear proyectos. Pídele a un administrador que revise tu acceso."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Solo Administración y Gerencia/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId("paso-general-form")).not.toBeInTheDocument()
+  })
+
   it("renders the form to a COLABORADOR (S1: any role creates)", () => {
     useCurrentUserMock.mockReturnValue({ data: { id: "u2", nombre: "Beto", rol: "COLABORADOR" } })
     render(<NuevoProyecto />)

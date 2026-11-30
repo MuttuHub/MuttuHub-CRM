@@ -107,6 +107,8 @@ enum TipoNotificacion {
   POR_VENCER
   SOBREGASTO_RUBRO
   GASTO_RECHAZADO
+  // V8: a client went `alertar_sin_contacto.dias` days without contact.
+  SIN_CONTACTO
 }
 
 // v2 projects module (RF-04) — lifecycle of a project. New enum on this branch:
@@ -127,6 +129,24 @@ enum EstadoProyecto {
 enum OrigenProyecto {
   OPORTUNIDAD
   INDEPENDIENTE
+  // S8: a project of the chamber's own initiative, with several clients linked as allies
+  // (`ProyectoCliente`) instead of one client. The only origin allowed without `cliente_id`
+  // (CHECK `proyectos_cliente_por_origen_check`).
+  POSICION_PROPIA
+}
+
+// S9: what an ally is to a posición propia project.
+enum RolAliado {
+  FINANCIADOR
+  ALIADO
+  PROSPECTO
+}
+
+// S9: where the conversation with an ally stands.
+enum EstadoAliado {
+  EN_GESTION
+  COMPROMETIDO
+  DESCARTADO
 }
 
 // T12 (S6, EV-02): a Transversal activity carries the coordination work that belongs to no objective
@@ -182,6 +202,11 @@ model Cliente {
   tipo_cliente              TipoCliente
   tamano_org                String?
   ubicacion                 String?
+  // V5 (PO-14, «Campo departamento»): optional departamento for the coverage map. It can only
+  // hold a value present in `municipios.departamento` (the trigger
+  // `clientes_departamento_en_catalogo`, see the migration); NULL means «sin departamento» and is
+  // never guessed from the free-text `ubicacion`.
+  departamento              String?
   canal_contacto_inicial    String?
   fecha_primer_contacto     DateTime?
   prioridad                 PrioridadCliente?
@@ -203,7 +228,10 @@ model Cliente {
   bitacora      BitacoraEntrada[]
   documentos    DocumentoCliente[]
   proyectos     Proyecto[]
+  // S9: posición propia projects where this client is an ally.
+  aliado_en     ProyectoCliente[]
   carpeta       Carpeta?
+  notificaciones Notificacion[]
 
   @@map("clientes")
 }
@@ -257,6 +285,8 @@ model Oportunidad {
   /// @deprecated oportunidades-comerciales D8 — superseded by `fase` +
   /// `Tarea.oportunidad_id`. Read-only in the UI; kept additive, not dropped.
   proyectos_relacionados String?
+  // S18: optional tags from the `task_tags` catalogue (same as clients, tasks and projects).
+  etiquetas              String[]          @default([])
   created_at             DateTime          @default(now())
   updated_at             DateTime          @updatedAt
   deleted_at             DateTime?
@@ -287,6 +317,10 @@ model Tarea {
   // D1/RF-C02). Sin backfill: toda tarea preexistente queda con este campo
   // en NULL — el re-vinculado es manual desde la vista de la oportunidad.
   oportunidad_id String?
+  // V2 (odd/tasks/producto-pendientes-2026-11.md, S2): direct link to a project. Set when a GANADA
+  // opportunity is converted (same transaction), backfilled for opportunities already converted, and
+  // accepted by the tasks API for tasks created inside a project. Nullable: a CRM task needs no project.
+  proyecto_id    String?
   estado         EstadoTarea     @default(POR_HACER)
   origen         OrigenTarea     @default(KANBAN)
   prioridad      PrioridadTarea?
@@ -317,12 +351,20 @@ model Tarea {
   // MATCH SIMPLE (cliente_id NULL) vive en la migración — Prisma no modela
   // constraints CHECK.
   oportunidad    Oportunidad?      @relation(fields: [oportunidad_id, cliente_id], references: [id, cliente_id], onDelete: NoAction, onUpdate: NoAction)
+  // V2: two relations share `proyecto_id`, the same pattern as `oportunidad` above. `proyecto` is the
+  // plain FK. `proyecto_oportunidad` is a composite FK onto `Proyecto @@unique([id, oportunidad_id])`:
+  // when a task carries BOTH `oportunidad_id` and `proyecto_id`, the project must be that
+  // opportunity's project (MATCH SIMPLE skips the check when either column is NULL, which is exactly
+  // "no opportunity" or "no project"). `NoAction` for the same shared-scalar reason as above.
+  proyecto             Proyecto? @relation("TareaProyecto", fields: [proyecto_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  proyecto_oportunidad Proyecto? @relation("TareaProyectoOportunidad", fields: [proyecto_id, oportunidad_id], references: [id, oportunidad_id], onDelete: NoAction, onUpdate: NoAction)
   comentarios    ComentarioTarea[]
   subtareas      Subtarea[]
   adjuntos       AdjuntoTarea[]
   notificaciones Notificacion[]
 
   @@index([oportunidad_id])
+  @@index([proyecto_id])
   @@map("tareas")
 }
 
@@ -340,6 +382,12 @@ model BitacoraEntrada {
   tipo           TipoInteraccion @default(OTRO)
   // v7 C3a: optional next step agreed in the interaction (free text).
   proximo_paso   String?
+  // T8 (S16): optional project the interaction was about, for the project report's bitácora. The API
+  // only accepts a project where this client is an ally; the FK keeps the project from being
+  // hard-deleted while an entry names it (projects are soft-deleted anyway).
+  proyecto_id    String?
+  // S18: optional tags from the `task_tags` catalogue (same as clients, tasks and projects).
+  etiquetas      String[] @default([])
   created_at     DateTime @default(now())
 
   cliente     Cliente      @relation(fields: [cliente_id], references: [id])
@@ -349,8 +397,10 @@ model BitacoraEntrada {
   // de MATCH SIMPLE no existe aquí; el CHECK de la migración es solo para
   // `tareas`.
   oportunidad Oportunidad? @relation(fields: [oportunidad_id, cliente_id], references: [id, cliente_id], onDelete: NoAction, onUpdate: NoAction)
+  proyecto    Proyecto?    @relation(fields: [proyecto_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([cliente_id])
+  @@index([proyecto_id])
   @@map("bitacora_entradas")
 }
 
@@ -484,6 +534,8 @@ model Notificacion {
   // collide in the unique key, so there is one project row per (usuario, tipo, gasto).
   proyecto_id String?
   gasto_id    String?
+  // V8: the client a SIN_CONTACTO row is about. Other rows keep it NULL.
+  cliente_id  String?
   leida      Boolean          @default(false)
   created_at DateTime         @default(now())
 
@@ -491,8 +543,10 @@ model Notificacion {
   tarea    Tarea?    @relation(fields: [tarea_id], references: [id])
   proyecto Proyecto? @relation(fields: [proyecto_id], references: [id], onDelete: SetNull)
   gasto    Gasto?    @relation(fields: [gasto_id], references: [id], onDelete: SetNull)
+  cliente  Cliente?  @relation(fields: [cliente_id], references: [id], onDelete: SetNull)
 
   @@unique([usuario_id, tipo, gasto_id])
+  @@unique([usuario_id, tipo, cliente_id])
   @@index([usuario_id, leida])
   @@map("notificaciones")
 }
@@ -682,6 +736,8 @@ model Rubro {
   updated_at DateTime @updatedAt
 
   lineas LineaPresupuestal[]
+  // B6: the projects that switched this rubro off for themselves.
+  deshabilitado_en ProyectoRubroDeshabilitado[]
 
   @@map("rubros")
 }
@@ -757,7 +813,8 @@ model Proyecto {
   codigo                       String          @unique // PRY-AAAA-NNN; generated by the later S2.2
   nombre                       String
   descripcion                  String?
-  cliente_id                   String
+  // Null only when `origen = POSICION_PROPIA` (S8; DB CHECK `proyectos_cliente_por_origen_check`).
+  cliente_id                   String?
   oportunidad_id               String?         @unique // 1:1 with a GANADA opportunity; null when INDEPENDIENTE
   responsable_id               String?
   estado                       EstadoProyecto  @default(BORRADOR)
@@ -767,6 +824,8 @@ model Proyecto {
   valor_total                  Decimal?        @db.Decimal(15, 2)
   diferencia_valor_oportunidad Decimal?        @db.Decimal(15, 2)
   beneficiarios_meta           Int?
+  // T1 (S1): project tags, from the same admin catalogue as clients and tasks (`task_tags` setting).
+  etiquetas                    String[]        @default([])
   umbrales_override            Json?
   programacion_pendiente       Boolean         @default(false)
   // T13 (S7): the Gestor confirmed the programming (every line fully programmed). Cleared by any later
@@ -777,7 +836,7 @@ model Proyecto {
   updated_at                   DateTime        @updatedAt
   deleted_at                   DateTime?
 
-  cliente     Cliente       @relation(fields: [cliente_id], references: [id])
+  cliente     Cliente?      @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   oportunidad Oportunidad?  @relation(fields: [oportunidad_id, cliente_id], references: [id, cliente_id], onDelete: NoAction, onUpdate: NoAction)
   responsable Usuario?      @relation("ProyectoResponsable", fields: [responsable_id], references: [id])
   programacion_confirmada_por Usuario? @relation("ProyectoProgramacionConfirmadaPor", fields: [programacion_confirmada_por_id], references: [id])
@@ -799,8 +858,21 @@ model Proyecto {
   notificaciones        Notificacion[]
   versiones             VersionProyecto[]
   solicitudes           SolicitudModificacion[]
+  // V2: tasks linked to this project, and the composite back-relation that ties a task's
+  // opportunity to this project's opportunity (target: `@@unique([id, oportunidad_id])`).
+  tareas                Tarea[] @relation("TareaProyecto")
+  tareas_oportunidad    Tarea[] @relation("TareaProyectoOportunidad")
+  // B6: catalogue rubros switched off for this project only.
+  rubros_deshabilitados ProyectoRubroDeshabilitado[]
+  // S9: allies of a posición propia project.
+  aliados               ProyectoCliente[]
+  // T8 (S16): bitácora entries about this project.
+  bitacora              BitacoraEntrada[]
 
   @@unique([oportunidad_id, cliente_id])
+  // V2: target of `Tarea.proyecto_oportunidad`. `id` alone is already unique; this key exists only so
+  // Postgres can accept the composite FK.
+  @@unique([id, oportunidad_id])
   @@index([cliente_id])
   @@index([estado])
   @@map("proyectos")
@@ -1214,6 +1286,45 @@ model LineaPresupuestal {
   @@index([actividad_id])
   @@map("lineas_presupuestales")
 }
+
+// B6 (odd/tasks/producto-pendientes-2026-11.md, S1, decision L7 «Bloquear») — a catalogue rubro switched
+// off for ONE project. The global catalogue (`Rubro.activo`) and every other project are untouched. A row
+// may exist only while the rubro's lines in the project are at $0 and it has no expenses there; the
+// application checks that under the project row lock. Re-enabling deletes the row. `created_by_id` is an
+// audit pointer without FK, like `AuditoriaCambio.usuario_id`.
+model ProyectoRubroDeshabilitado {
+  proyecto_id   String
+  rubro_id      String
+  created_at    DateTime @default(now())
+  created_by_id String
+
+  proyecto Proyecto @relation(fields: [proyecto_id], references: [id])
+  rubro    Rubro    @relation(fields: [rubro_id], references: [id])
+
+  @@id([proyecto_id, rubro_id])
+  @@index([rubro_id])
+  @@map("proyecto_rubros_deshabilitados")
+}
+// S9: a client linked to a posición propia project as an ally, with its role, the state of the
+// conversation and, optionally, the contribution it committed. One row per (project, client).
+model ProyectoCliente {
+  id          String       @id @default(uuid())
+  proyecto_id String
+  cliente_id  String
+  rol         RolAliado
+  estado      EstadoAliado @default(EN_GESTION)
+  aporte_cop  Decimal?     @db.Decimal(15, 2)
+  created_at  DateTime     @default(now())
+  updated_at  DateTime     @updatedAt
+
+  proyecto Proyecto @relation(fields: [proyecto_id], references: [id])
+  cliente  Cliente  @relation(fields: [cliente_id], references: [id])
+
+  @@unique([proyecto_id, cliente_id])
+  @@index([cliente_id])
+  @@map("proyecto_clientes")
+}
+
 
 // v2 projects module (S5, SDD §3.7, REQ-BUD-03) — programmed amount (P) of one
 // budget line in one month (`periodo` "AAAA-MM", CHECK `programacion_periodo_ck`).

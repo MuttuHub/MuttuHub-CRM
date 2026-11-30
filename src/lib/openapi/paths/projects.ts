@@ -10,11 +10,20 @@
 // alert (S2.4).
 
 import { z } from "zod";
-import { AccionAuditoria, EstadoProyecto, OrigenProyecto, RolUsuario } from "@prisma/client";
+import {
+  AccionAuditoria,
+  EstadoAliado,
+  EstadoProyecto,
+  OrigenProyecto,
+  RolAliado,
+  RolUsuario,
+} from "@prisma/client";
 import { registry, standardErrorResponses } from "@/lib/openapi/registry";
 import { PROJECT_CREATE_SCHEMA } from "@/app/api/v1/projects/route";
 import { PROJECT_PATCH_SCHEMA } from "@/app/api/v1/projects/[id]/route";
 import { MIEMBRO_CREATE_SCHEMA } from "@/app/api/v1/projects/[id]/members/route";
+import { ALIADO_CREATE_SCHEMA, ALIADO_PATCH_SCHEMA } from "@/lib/proyectos/aliados-proyecto";
+import { RUBRO_PROYECTO_PUT_SCHEMA } from "@/app/api/v1/projects/[id]/rubros/[rubroId]/route";
 
 const ProjectLineaSchema = z.object({
   id: z.string().uuid(),
@@ -40,7 +49,10 @@ export const ProjectItemV2Schema = registry.register(
     descripcion: z.string().nullable().openapi({ description: "Texto libre opcional (máx. 2000); null si no se capturó." }),
     estado: z.enum(EstadoProyecto),
     origen: z.enum(OrigenProyecto).nullable(),
-    cliente: z.object({ id: z.string().uuid(), nombre: z.string() }),
+    cliente: z.object({ id: z.string().uuid(), nombre: z.string() }).nullable().openapi({
+      description:
+        "null solo en proyectos `POSICION_PROPIA` (S8): sus clientes son aliados (`GET /projects/{id}/allies`).",
+    }),
     responsable: z.object({ id: z.string().uuid(), nombre: z.string() }).nullable(),
     fecha_inicio: z
       .string()
@@ -75,8 +87,15 @@ export const ProjectItemV2Schema = registry.register(
           "Avisos no bloqueantes derivados de la diferencia (S2.4). Vacío cuando no hay diferencia o es cero.",
       }),
     beneficiarios_meta: z.number().int().nullable(),
+    etiquetas: z.array(z.string()).openapi({
+      description: "Etiquetas del proyecto (T1, S1), del mismo catálogo que clientes y tareas (setting task_tags). [] si no tiene.",
+    }),
     lineas: z.array(ProjectLineaSchema),
     municipios: z.array(ProjectMunicipioSchema),
+    aliados_count: z.number().int().openapi({
+      description:
+        "Aliados del proyecto que no están DESCARTADO (S12). Sin cliente, la etiqueta es «Posición propia · N aliados»; 0 en proyectos con cliente sin aliados.",
+    }),
   }),
 );
 
@@ -99,6 +118,10 @@ const ProjectListQuery = z.object({
   linea_id: z.string().uuid().optional(),
   municipio_id: z.string().uuid().optional(),
   responsable_id: z.string().uuid().optional(),
+  etiqueta: z
+    .string()
+    .optional()
+    .openapi({ description: "Filtra por proyectos que llevan esta etiqueta exacta (catálogo task_tags).", example: "Reconstrucción" }),
 });
 
 const SCOPE_NOTE =
@@ -149,7 +172,13 @@ registry.registerPath({
     "`codigo`, `estado`, `oportunidad_id`, `deleted_at`, `valor_total`, `umbrales_override`, `programacion_pendiente`, " +
     "`diferencia_valor_oportunidad` (S2.4) y `alertas` se rechazan con 400. `valor_total` es la suma de las líneas del " +
     "presupuesto (T11 S2): el proyecto nace con `valor_total = 0` y lo actualiza `PUT /projects/{id}/budget`. Las líneas estratégicas y los " +
-    "municipios deben existir y estar activos (V-04); uno suspendido responde 400. 404 si el cliente no existe.",
+    "municipios deben existir y estar activos (V-04); uno suspendido responde 400. 404 si el cliente no existe. " +
+    "`etiquetas` (T1) es opcional: recorta, quita duplicados, 1–50 caracteres y máximo 20; se guarda [] si no llega. " +
+    "`origen` (S8, S13) es opcional: `INDEPENDIENTE` (por defecto) exige `cliente_id` y no acepta `aliados`; " +
+    "`POSICION_PROPIA` rechaza `cliente_id` (el proyecto se guarda sin cliente) y acepta `aliados` iniciales " +
+    "(`cliente_id`, `rol`, `estado` opcional = EN_GESTION, `aporte_cop` opcional), sin repetir cliente. Cada aliado " +
+    "se audita como `CREAR proyecto_cliente` en su propio lote dentro de la misma transacción. 404 si un cliente " +
+    "aliado no existe o tiene borrado lógico. Cualquier otro `origen` responde 400.",
   security: [{ sessionCookie: [] }],
   request: { body: { content: { "application/json": { schema: PROJECT_CREATE_SCHEMA } } } },
   responses: {
@@ -301,14 +330,15 @@ registry.registerPath({
   tags: ["Projects"],
   summary: "Edita los datos generales de un proyecto en Borrador o en Ejecución (P06, solo ADM/GER)",
   description:
-    "Acepta `nombre`, `descripcion` (máx. 2000; vacío guarda null), `origen`, `fecha_inicio`, `fecha_fin`, `beneficiarios_meta`, `responsable_id`, " +
+    "Acepta `nombre`, `descripcion` (máx. 2000; vacío guarda null), `origen`, `fecha_inicio`, `fecha_fin`, `beneficiarios_meta`, `responsable_id`, `etiquetas` (reemplazo completo; [] las quita), " +
     "`lineas` (reemplazo N..N, 1..n con exactamente una principal) y `municipio_ids` (reemplazo N..N). " +
-    "En `EN_EJECUCION` solo acepta `descripcion` y `beneficiarios_meta` (mayor que cero, no se puede vaciar): cualquier otro campo responde 409 INVALID_STATE, porque cambia la línea base y se pide como modificación. " +
+    "En `EN_EJECUCION` solo acepta `descripcion`, `beneficiarios_meta` (mayor que cero, no se puede vaciar) y `etiquetas`: cualquier otro campo responde 409 INVALID_STATE, porque cambia la línea base y se pide como modificación. " +
     "En cualquier otro estado responde 409 INVALID_STATE (código compartido del envelope). Las escrituras y las filas de auditoría van en una sola " +
     "transacción: una por campo cambiado, por línea y por municipio cambiados. `codigo`, `estado`, `miembro_ids` " +
     "(S2.6), `diferencia_valor_oportunidad` (S2.4) y `valor_total` se rechazan con 400, también en `EN_EJECUCION`. " +
     "`valor_total` es la suma de las líneas del presupuesto (T11 S2): solo lo escribe `PUT /projects/{id}/budget`, " +
-    "que también recalcula `diferencia_valor_oportunidad`.",
+    "que también recalcula `diferencia_valor_oportunidad`. `origen` no puede pasar a `POSICION_PROPIA` ni dejar de " +
+    "serlo (S13): responde 400 VALIDATION_ERROR, porque ese origen decide si el proyecto tiene cliente o aliados.",
   security: [{ sessionCookie: [] }],
   request: {
     params: ProjectIdParams,
@@ -423,5 +453,140 @@ registry.registerPath({
       content: { "application/json": { schema: z.object({ miembro: ProyectoMiembroSchema }) } },
     },
     ...standardErrorResponses([401, 403, 404, 500]),
+  },
+});
+
+// ---------------------------------------------------------------------------
+// GET/POST /api/v1/projects/{id}/allies, PATCH/DELETE .../allies/{allyId} (T4b, S9)
+// ---------------------------------------------------------------------------
+
+const AliadoProyectoSchema = registry.register(
+  "AliadoProyecto",
+  z.object({
+    id: z.string().uuid(),
+    cliente: z.object({ id: z.string().uuid(), nombre: z.string() }),
+    rol: z.enum(RolAliado),
+    estado: z.enum(EstadoAliado),
+    aporte_cop: z.number().nullable().openapi({ description: "Aporte comprometido en COP; null si no se registró." }),
+    created_at: z.string().openapi({ description: "Instante en ISO-8601." }),
+    updated_at: z.string().openapi({ description: "Instante en ISO-8601." }),
+  }),
+);
+
+const ALIADOS_WRITE_NOTE =
+  "Permiso: `canEditProjectData` (ADMINISTRADOR/GERENCIA, o integrante activo), por defecto hasta la decisión D3. " +
+  "Un proyecto desconocido o con borrado lógico responde 404 antes del 403. Un proyecto que no es `POSICION_PROPIA`, " +
+  "o que está `SUSPENDIDO`, `CERRADO` o `CANCELADO`, responde 409 INVALID_STATE.";
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{id}/allies",
+  tags: ["Projects"],
+  summary: "Aliados de un proyecto de posición propia (S9)",
+  description:
+    "Lista los clientes vinculados como aliados, del más antiguo al más reciente. Puede leerla quien puede leer la ficha; " +
+    `un proyecto de otro origen devuelve una lista vacía. ${SCOPE_NOTE}`,
+  security: [{ sessionCookie: [] }],
+  request: { params: ProjectIdParams },
+  responses: {
+    200: {
+      description: "Aliados del proyecto.",
+      content: { "application/json": { schema: z.object({ aliados: z.array(AliadoProyectoSchema) }) } },
+    },
+    ...standardErrorResponses([401, 403, 404, 500]),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects/{id}/allies",
+  tags: ["Projects"],
+  summary: "Vincula un cliente como aliado (S9)",
+  description:
+    "`estado` por defecto `EN_GESTION`; `aporte_cop` opcional, no negativo. 404 si el cliente no existe o tiene borrado " +
+    "lógico. Un cliente que ya es aliado del proyecto responde 409 CONFLICT desde el índice único " +
+    "`(proyecto_id, cliente_id)`. La escritura y su auditoría `CREAR proyecto_cliente` comparten una transacción. " +
+    ALIADOS_WRITE_NOTE,
+  security: [{ sessionCookie: [] }],
+  request: {
+    params: ProjectIdParams,
+    body: { content: { "application/json": { schema: ALIADO_CREATE_SCHEMA } } },
+  },
+  responses: {
+    201: {
+      description: "Aliado vinculado.",
+      content: { "application/json": { schema: z.object({ aliado: AliadoProyectoSchema }) } },
+    },
+    ...standardErrorResponses([400, 401, 403, 404, 409, 500]),
+  },
+});
+
+const AllyParams = z.object({ id: z.string().uuid(), allyId: z.string().uuid() });
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/projects/{id}/allies/{allyId}",
+  tags: ["Projects"],
+  summary: "Cambia el rol, el estado o el aporte de un aliado (S9)",
+  description:
+    "Solo acepta `rol`, `estado` y `aporte_cop` (null lo borra); cualquier otro campo, incluido `cliente_id`, responde 400. " +
+    "Un aliado de otro proyecto responde 404. Audita una fila `EDITAR proyecto_cliente` por campo cambiado. " +
+    ALIADOS_WRITE_NOTE,
+  security: [{ sessionCookie: [] }],
+  request: {
+    params: AllyParams,
+    body: { content: { "application/json": { schema: ALIADO_PATCH_SCHEMA } } },
+  },
+  responses: {
+    200: {
+      description: "Aliado actualizado.",
+      content: { "application/json": { schema: z.object({ aliado: AliadoProyectoSchema }) } },
+    },
+    ...standardErrorResponses([400, 401, 403, 404, 409, 500]),
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/projects/{id}/allies/{allyId}",
+  tags: ["Projects"],
+  summary: "Desvincula un aliado (S9)",
+  description:
+    "Elimina la fila. Como `AccionAuditoria` no tiene acción de borrado, se audita como `EDITAR proyecto_cliente` de los " +
+    "valores del aliado a null, en la misma transacción. Un aliado de otro proyecto responde 404. " +
+    ALIADOS_WRITE_NOTE,
+  security: [{ sessionCookie: [] }],
+  request: { params: AllyParams },
+  responses: {
+    204: { description: "Aliado desvinculado." },
+    ...standardErrorResponses([401, 403, 404, 409, 500]),
+  },
+});
+
+// B6 (odd/tasks/producto-pendientes-2026-11.md S1, decision L7 «Bloquear»): a rubro switched off for one project.
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/projects/{id}/rubros/{rubroId}",
+  tags: ["Projects"],
+  summary: "Habilita o deshabilita un rubro solo para este proyecto",
+  description:
+    "Mismo permiso que editar el presupuesto: `ADMINISTRADOR`/`GERENCIA` en cualquier proyecto, y `COORDINADOR`/`COLABORADOR` " +
+    "solo como integrantes activos. Se permite en `BORRADOR` y `EN_EJECUCION` (409 INVALID_STATE en otro estado, comprobado " +
+    "bajo bloqueo de fila). Deshabilitar exige que todas las líneas del rubro en el proyecto estén en $0 y que no tenga gastos " +
+    "allí; si no, 409 CONFLICT con el motivo. Habilitar siempre se permite. Un rubro deshabilitado sale del presupuesto del " +
+    "proyecto (`GET /budget` lo lista en `rubros_deshabilitados`) y el presupuesto, la plantilla, los gastos, su importación y " +
+    "las solicitudes de modificación rechazan asignarle dinero o gastos. No cambia el catálogo global ni otros proyectos. " +
+    "Cada cambio efectivo audita un registro `EDITAR` / `rubro` (campo `habilitado`); pedir el estado actual no escribe nada.",
+  security: [{ sessionCookie: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid(), rubroId: z.string().uuid() }),
+    body: { content: { "application/json": { schema: RUBRO_PROYECTO_PUT_SCHEMA } } },
+  },
+  responses: {
+    200: {
+      description: "Estado del rubro en el proyecto.",
+      content: { "application/json": { schema: z.object({ rubro_id: z.string().uuid(), habilitado: z.boolean() }) } },
+    },
+    ...standardErrorResponses([400, 401, 403, 404, 409, 500]),
   },
 });

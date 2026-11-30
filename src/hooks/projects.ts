@@ -70,7 +70,10 @@ export type ProjectListRow = {
   descripcion?: string | null;
   estado: EstadoProyecto;
   origen: OrigenProyecto | null;
-  cliente: { id: string; nombre: string };
+  /** `null` en un proyecto de posición propia (S8): se muestra `etiquetaClienteProyecto`. */
+  cliente: { id: string; nombre: string } | null;
+  /** S12 (L20): aliados no descartados. Opcional en el tipo para no obligar a todos los fixtures. */
+  aliados_count?: number;
   responsable: { id: string; nombre: string } | null;
   /** Columnas `@db.Date`: calendario `YYYY-MM-DD`, no instante ISO. */
   fecha_inicio: string | null;
@@ -84,6 +87,8 @@ export type ProjectListRow = {
   /** Avisos no bloqueantes derivados de la diferencia (S2.4). */
   alertas: ProjectAlert[];
   beneficiarios_meta: number | null;
+  /** T1 (S1): etiquetas del catálogo `task_tags`. Opcional en el tipo para no obligar a todos los fixtures. */
+  etiquetas?: string[];
   lineas: ProjectLinea[];
   municipios: ProjectMunicipio[];
 };
@@ -301,6 +306,8 @@ export const projectQueryKeys = {
   detail: (id: string) => ["projects", "detail", id] as const,
   audit: (id: string) => ["projects", "audit", id] as const,
   members: (id: string) => ["projects", "members", id] as const,
+  /** S9: allies of a posición propia project. */
+  allies: (id: string) => ["projects", "allies", id] as const,
   objectives: (id: string) => ["projects", "objectives", id] as const,
   activities: (id: string) => ["projects", "activities", id] as const,
   deliverables: (id: string) => ["projects", "deliverables", id] as const,
@@ -344,9 +351,14 @@ export const projectQueryKeys = {
 /* ── Queries ───────────────────────────────────────────────────────────── */
 
 /** E-02: sin paginación — el server devuelve todo lo que el alcance permita. */
-export function useProjects(filters: ProjectFilters): UseQueryResult<ProjectListResponse> {
+/** `enabled: false` holds the request until its filters are ready (T8: the interaction dialog's client). */
+export function useProjects(
+  filters: ProjectFilters,
+  options?: { enabled?: boolean },
+): UseQueryResult<ProjectListResponse> {
   return useQuery({
     queryKey: projectQueryKeys.list(filters),
+    enabled: options?.enabled ?? true,
     queryFn: () => {
       const sp = new URLSearchParams();
       for (const [key, value] of Object.entries(filters)) {
@@ -499,11 +511,27 @@ type ProjectCreateBaseInput = {
   beneficiarios_meta?: number;
 };
 
-/** E-03: proyecto INDEPENDIENTE con `cliente_id` en el cuerpo. */
-export type ProjectCreateInput = ProjectCreateBaseInput & {
-  nombre: string;
+/** S9: an ally's role and state in a posición propia project (`RolAliado`, `EstadoAliado`). */
+export type AllyRol = "FINANCIADOR" | "ALIADO" | "PROSPECTO";
+export type AllyEstado = "EN_GESTION" | "COMPROMETIDO" | "DESCARTADO";
+
+/** Body of POST /api/v1/projects/:id/allies, also used for the initial allies of a new project. */
+export type ProjectAllyInput = {
   cliente_id: string;
+  rol: AllyRol;
+  /** Defaults to EN_GESTION on the server. */
+  estado?: AllyEstado;
+  aporte_cop?: number | null;
 };
+
+/**
+ * E-03: proyecto INDEPENDIENTE con `cliente_id` en el cuerpo, o (S8, S13) de POSICION_PROPIA sin cliente
+ * y con sus aliados iniciales.
+ */
+export type ProjectCreateInput = ProjectCreateBaseInput & { nombre: string } & (
+    | { origen?: "INDEPENDIENTE"; cliente_id: string }
+    | { origen: "POSICION_PROPIA"; aliados?: ProjectAllyInput[] }
+  );
 
 /**
  * E-05: el `cliente_id` viaja en la URL y `nombre` es opcional (el servidor
@@ -636,6 +664,72 @@ export function useRemoveProjectMember(
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: projectQueryKeys.members(projectId) });
     },
+  });
+}
+
+/* ── Aliados de posición propia (S9) ───────────────────────────────────── */
+//
+// Same contract as the team: the query hangs from the `projects` prefix, and the mutations invalidate the
+// allies list plus the project detail (the header shows «Posición propia · N aliados»). Errors are re-thrown
+// as `ApiError` without a toast so the caller shows the server's 400/404/409 message inline.
+
+/** Shape of `AliadoItem` (`src/lib/proyectos/aliados-proyecto.ts`); `aporte_cop` travels as a number. */
+export type ProjectAlly = {
+  id: string;
+  cliente: { id: string; nombre: string };
+  rol: AllyRol;
+  estado: AllyEstado;
+  aporte_cop: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProjectAllyPatch = { rol?: AllyRol; estado?: AllyEstado; aporte_cop?: number | null };
+
+export function useProjectAllies(id: string): UseQueryResult<ProjectAlly[]> {
+  return useQuery({
+    queryKey: projectQueryKeys.allies(id),
+    enabled: id !== "",
+    queryFn: async () => (await apiGet<{ aliados: ProjectAlly[] }>(`/api/v1/projects/${id}/allies`)).aliados,
+  });
+}
+
+function useInvalidateAllies(projectId: string): () => void {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: projectQueryKeys.allies(projectId) });
+    void qc.invalidateQueries({ queryKey: projectQueryKeys.detail(projectId) });
+    void qc.invalidateQueries({ queryKey: ["projects", "list"] });
+  };
+}
+
+export function useAddProjectAlly(
+  projectId: string,
+): UseMutationResult<{ aliado: ProjectAlly }, Error, ProjectAllyInput> {
+  const invalidate = useInvalidateAllies(projectId);
+  return useMutation({
+    mutationFn: (input) => apiPost<{ aliado: ProjectAlly }>(`/api/v1/projects/${projectId}/allies`, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateProjectAlly(
+  projectId: string,
+): UseMutationResult<{ aliado: ProjectAlly }, Error, { allyId: string; patch: ProjectAllyPatch }> {
+  const invalidate = useInvalidateAllies(projectId);
+  return useMutation({
+    mutationFn: ({ allyId, patch }) =>
+      apiPatch<{ aliado: ProjectAlly }>(`/api/v1/projects/${projectId}/allies/${allyId}`, patch),
+    onSuccess: invalidate,
+  });
+}
+
+/** The server answers 204. */
+export function useRemoveProjectAlly(projectId: string): UseMutationResult<void, Error, string> {
+  const invalidate = useInvalidateAllies(projectId);
+  return useMutation({
+    mutationFn: (allyId) => apiDelete<void>(`/api/v1/projects/${projectId}/allies/${allyId}`),
+    onSuccess: invalidate,
   });
 }
 
@@ -1544,6 +1638,8 @@ export type ProjectBudget = {
   /** S2: cada rubro es la suma de sus líneas. */
   rubros: ProjectBudgetRubro[];
   lineas: ProjectBudgetLinea[];
+  /** B6: rubros deshabilitados para ESTE proyecto (no salen en `rubros` ni en `lineas`). Ausente en respuestas viejas. */
+  rubros_deshabilitados?: { rubro_id: string; codigo: string | null; nombre: string }[];
   suma: string;
   valor_total: string | null;
   /** Σ A − valor_total; nulo sin valor total. */
@@ -1597,7 +1693,10 @@ export function useProjectProgramming(id: string): UseQueryResult<ProjectProgram
   });
 }
 
-/** Refreshes everything a budget or programming write can change. */
+/**
+ * Refreshes everything a budget or programming write can change. The S-curve's financial plan is the cumulative
+ * programming over the assigned budget, so its reads (every base: the key prefix) are refreshed too (V9).
+ */
 function useRefreshPresupuesto(projectId: string) {
   const qc = useQueryClient();
   return () => {
@@ -1606,10 +1705,26 @@ function useRefreshPresupuesto(projectId: string) {
       projectQueryKeys.programming(projectId),
       projectQueryKeys.detail(projectId),
       ["projects", "financial-sheet", projectId],
+      ["projects", "curve", projectId],
     ]) {
       void qc.invalidateQueries({ queryKey: key });
     }
   };
+}
+
+/**
+ * B6: habilita o deshabilita un rubro solo para este proyecto. La API rechaza (409) deshabilitar un rubro con
+ * dinero o gastos en el proyecto y explica por qué; el mensaje se muestra en línea.
+ */
+export function useToggleRubroProyecto(
+  projectId: string,
+): UseMutationResult<{ rubro_id: string; habilitado: boolean }, Error, { rubroId: string; habilitado: boolean }> {
+  const refresh = useRefreshPresupuesto(projectId);
+  return useMutation({
+    mutationFn: ({ rubroId, habilitado }) =>
+      apiPut<{ rubro_id: string; habilitado: boolean }>(`/api/v1/projects/${projectId}/rubros/${rubroId}`, { habilitado }),
+    onSuccess: refresh,
+  });
 }
 
 /** Reemplaza el presupuesto (cubre todos los rubros activos). El 400/409 se muestra en línea. */
@@ -2942,7 +3057,10 @@ export type PortfolioProject = {
   codigo: string;
   nombre: string;
   estado: EstadoProyecto;
-  cliente: { id: string; nombre: string };
+  /** `null` en un proyecto de posición propia (S8): se muestra `etiquetaClienteProyecto`. */
+  cliente: { id: string; nombre: string } | null;
+  /** S12 (L20): aliados no descartados. Opcional en el tipo para no obligar a todos los fixtures. */
+  aliados_count?: number;
   responsable: { id: string; nombre: string } | null;
   linea_principal: { id: string; codigo: string; nombre: string } | null;
   fecha_inicio: string | null;

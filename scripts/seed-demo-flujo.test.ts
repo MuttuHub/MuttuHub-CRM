@@ -12,6 +12,9 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("../prisma/require-local-db", () => ({}))
 vi.mock("../src/lib/db", () => ({ db: {} }))
 
+import { cardAction } from "@/components/kanban/board-logic"
+import type { CardTask } from "@/components/kanban/task-card"
+
 import {
   FREE_GANADA_COUNT,
   MARKER_ID_PREFIX,
@@ -34,6 +37,8 @@ const none = (): ExistingIds => ({
   contactos: new Set(),
   oportunidades: new Set(),
   interacciones: new Set(),
+  tareas: new Set(),
+  clientesSinDepartamento: new Set(),
 })
 
 function allIds(d: DemoFlujoData): ExistingIds {
@@ -42,6 +47,8 @@ function allIds(d: DemoFlujoData): ExistingIds {
     contactos: new Set(d.contactos.map((c) => c.id)),
     oportunidades: new Set(d.oportunidades.map((o) => o.id)),
     interacciones: new Set(d.interacciones.map((i) => i.id)),
+    tareas: new Set(d.tareas.map((t) => t.id)),
+    clientesSinDepartamento: new Set(),
   }
 }
 
@@ -128,6 +135,37 @@ describe("buildDemoFlujoData", () => {
     }
   })
 
+  // D4: the board offers «Pasar a nuevo proyecto →» on a completed commercial task of a GANADA opportunity with no
+  // project; without one the demo cannot show that action (docs/plan-trabajo-restante.md:229).
+  it("leaves a completed commercial task on a free GANADA opportunity, so the board offers «Pasar a nuevo proyecto →»", () => {
+    const libres = new Set(data.oportunidades.filter((o) => o.estado === "GANADA").map((o) => o.id))
+    const acciones = data.tareas.map((t) => {
+      const oportunidad = data.oportunidades.find((o) => o.id === t.oportunidadId)!
+      const card = {
+        estado: t.estado,
+        oportunidad_id: t.oportunidadId,
+        oportunidad_fase: oportunidad.fase,
+        puede_editar: true,
+        proyecto: null,
+      } as unknown as CardTask
+      return cardAction(card, libres)
+    })
+    expect(acciones).toContainEqual({
+      kind: "convert",
+      oportunidadId: expect.any(String),
+      label: "Pasar a nuevo proyecto →",
+    })
+    const comercial = data.tareas.find((t) => t.estado === "COMPLETADA")!
+    expect(comercial.origen).toBe("CRM")
+    expect(comercial.clienteId).toBe(data.oportunidades.find((o) => o.id === comercial.oportunidadId)!.clienteId)
+  })
+
+  it("keeps every task id inside the marker namespace and away from the other kinds", () => {
+    for (const t of data.tareas) expect(t.id.startsWith(MARKER_ID_PREFIX)).toBe(true)
+    const otros = new Set([...data.clientes, ...data.contactos, ...data.oportunidades, ...data.interacciones].map((x) => x.id))
+    for (const t of data.tareas) expect(otros.has(t.id)).toBe(false)
+  })
+
   it("is internally consistent", () => {
     expect(checkDemoFlujoData(data)).toEqual([])
   })
@@ -140,6 +178,10 @@ describe("buildDemoFlujoData", () => {
     expect(checkDemoFlujoData(duplicada).join(" ")).toMatch(/duplicate/i)
     const huerfano: DemoFlujoData = { ...data, contactos: [{ ...data.contactos[0], clienteId: "nope" }, ...data.contactos.slice(1)] }
     expect(checkDemoFlujoData(huerfano).join(" ")).toMatch(/unknown client/)
+    const ajena = data.oportunidades.find((o) => o.clienteId !== data.tareas[0].clienteId)!
+    const cruzada: DemoFlujoData = { ...data, tareas: [{ ...data.tareas[0], oportunidadId: ajena.id }] }
+    expect(checkDemoFlujoData(cruzada).join(" ")).toMatch(/opportunity of another client/)
+    expect(checkDemoFlujoData({ ...data, tareas: [] }).join(" ")).toMatch(/Pasar a nuevo proyecto/)
   })
 })
 
@@ -151,6 +193,7 @@ describe("planDemoFlujo (idempotency)", () => {
     expect(plan.oportunidades).toHaveLength(12)
     expect(plan.contactos).toHaveLength(data.contactos.length)
     expect(plan.interacciones).toHaveLength(data.interacciones.length)
+    expect(plan.tareas).toHaveLength(data.tareas.length)
   })
 
   it("changes nothing when every demo id already exists", () => {
@@ -160,6 +203,16 @@ describe("planDemoFlujo (idempotency)", () => {
     expect(plan.oportunidades).toHaveLength(0)
     expect(plan.contactos).toHaveLength(0)
     expect(plan.interacciones).toHaveLength(0)
+    expect(plan.tareas).toHaveLength(0)
+  })
+
+  it("adds only the commercial task to a database seeded before it existed", () => {
+    const existing = allIds(data)
+    existing.tareas.clear()
+    const plan = planDemoFlujo(data, existing)
+    expect(plan.decision).toBe("top-up")
+    expect(plan.tareas.map((t) => t.id)).toEqual(data.tareas.map((t) => t.id))
+    expect(plan.oportunidades).toHaveLength(0)
   })
 
   it("tops up only what is missing after an interrupted run", () => {
@@ -172,19 +225,75 @@ describe("planDemoFlujo (idempotency)", () => {
   })
 })
 
+// V5 (S3, decision L8): the demo clients carry a departamento matching their ubicación city, so the
+// Mapa is not empty. The seed stays insert-only for rows; the one exception is filling a NULL
+// departamento on a demo client seeded before V5, which a second run no longer finds.
+describe("departamento (V5)", () => {
+  it("gives every demo client the departamento of its ubicación city, from the demo municipios catalog", () => {
+    expect(data.clientes.map((c) => [c.ubicacion, c.departamento])).toEqual([
+      ["Barranquilla, Atlántico", "Atlántico"],
+      ["Cali, Valle del Cauca", "Valle del Cauca"],
+      ["Manizales, Caldas", "Caldas"],
+      ["Bucaramanga, Santander", "Santander"],
+      ["Bogotá D.C.", "Bogotá D.C."],
+      ["Medellín, Antioquia", "Antioquia"],
+    ])
+  })
+
+  it("flags a demo client without departamento", () => {
+    const broken = { ...data, clientes: data.clientes.map((c, i) => (i === 0 ? { ...c, departamento: "" } : c)) }
+    expect(checkDemoFlujoData(broken).join("\n")).toMatch(/has no departamento/)
+  })
+
+  it("fills the departamento only on existing demo clients that lack it, and nothing else", () => {
+    const existing = allIds(data)
+    existing.clientesSinDepartamento = new Set([data.clientes[0].id, data.clientes[2].id])
+    const plan = planDemoFlujo(data, existing)
+    expect(plan.decision).toBe("top-up")
+    expect(plan.departamentos).toEqual([
+      { id: data.clientes[0].id, departamento: "Atlántico" },
+      { id: data.clientes[2].id, departamento: "Caldas" },
+    ])
+    expect(plan.clientes).toHaveLength(0)
+  })
+
+  it("does not plan a departamento fill for clients it is about to create", () => {
+    expect(planDemoFlujo(data, none()).departamentos).toEqual([])
+  })
+
+  it("reports already seeded once every demo client has its departamento", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@127.0.0.1:54322/postgres")
+    const existing = allIds(data)
+    existing.clientesSinDepartamento = new Set([data.clientes[1].id])
+    const first = fakeClient(existing)
+    const writer = vi.fn(async () => ({ lines: [] }))
+    await runSeedDemoFlujo(first.client, ["--apply"], () => {}, writer)
+    expect(writer).toHaveBeenCalledTimes(1)
+
+    const second = fakeClient(allIds(data))
+    const result = await runSeedDemoFlujo(second.client, ["--apply"], () => {}, writer)
+    expect(result.mode).toBe("already-seeded")
+    expect(writer).toHaveBeenCalledTimes(1)
+    vi.unstubAllEnvs()
+  })
+})
+
 function fakeClient(existing: ExistingIds): { client: DemoFlujoClient; count: { findMany: number } } {
   const count = { findMany: 0 }
-  const finder = (set: Set<string>) => ({
-    findMany: vi.fn(async (args: { where: { id: { in: string[] } } }) => {
+  const finder = (set: Set<string>, sinDepartamento?: Set<string>) => ({
+    findMany: vi.fn(async (args: { where: { id: { in: string[] }; departamento?: null } }) => {
       count.findMany += 1
-      return args.where.id.in.filter((id) => set.has(id)).map((id) => ({ id }))
+      // V5: the departamento backfill reads the existing clients whose departamento is NULL.
+      const source = args.where.departamento === null && sinDepartamento ? sinDepartamento : set
+      return args.where.id.in.filter((id) => source.has(id)).map((id) => ({ id }))
     }),
   })
   const client = {
-    cliente: finder(existing.clientes),
+    cliente: finder(existing.clientes, existing.clientesSinDepartamento),
     contacto: finder(existing.contactos),
     oportunidad: finder(existing.oportunidades),
     bitacoraEntrada: finder(existing.interacciones),
+    tarea: finder(existing.tareas),
   } as unknown as DemoFlujoClient
   return { client, count }
 }

@@ -11,13 +11,15 @@
 import { NextResponse } from "next/server";
 import type { Prisma, TipoCliente, EstadoCliente, PrioridadCliente, Usuario } from "@prisma/client";
 import { z } from "zod";
+import { ETIQUETAS_SCHEMA } from "@/lib/api/etiquetas";
 import { db } from "@/lib/db";
 import { apiError, parseJsonBody } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
 import { ENUM_VALUES } from "@/lib/catalogs";
 import { logAudit } from "@/lib/api/audit";
-import { toDayNumber, todayInBogota } from "@/lib/proyectos/weeks";
+import { todayInBogota } from "@/lib/proyectos/weeks";
+import { diasSinGestion, ultimoContactoPorCliente } from "@/lib/api/sin-gestion";
 import {
   catalogEnum,
   CLIENT_BASE_SELECT,
@@ -31,6 +33,11 @@ import {
   zodError,
 } from "@/lib/api/crm";
 import { canEditClient, canManageOpportunity } from "@/lib/permissions";
+import {
+  DEPARTAMENTO_NO_VALIDO,
+  DEPARTAMENTO_SCHEMA,
+  departamentoEnCatalogo,
+} from "@/lib/api/mapa-aliados";
 
 export const dynamic = "force-dynamic";
 
@@ -38,23 +45,14 @@ export type ClientListRow = Prisma.ClienteGetPayload<{
   select: typeof CLIENT_BASE_SELECT;
 }>;
 
-/**
- * Jefe 2026-10-28 lane 2 task 2.6 (S6): client tags, picked from the same
- * live `task_tags` catalog as tasks (assumption A1). Same per-tag rules as
- * the tasks API (POST/PATCH /tasks: trim, non-empty, <= 50 chars, <= 20
- * tags), plus dedupe keeping the first occurrence's order. Shared by
- * POST /clients and PATCH /clients/:id.
- */
-export const CLIENT_ETIQUETAS_SCHEMA = z
-  .array(z.string().trim().min(1, "Hay una etiqueta vacía.").max(50, "Etiqueta muy larga."))
-  .max(20, "Demasiadas etiquetas (máximo 20).")
-  .transform((tags) => [...new Set(tags)]);
-
 /** List row projection: the shared base select plus the client's tags. */
 export const CLIENT_LIST_SELECT = { ...CLIENT_BASE_SELECT, etiquetas: true } as const;
 
-/** Detail/create/update projection: the shared full select plus the tags. */
-export const CLIENT_DETAIL_SELECT = { ...CLIENT_FULL_SELECT, etiquetas: true } as const;
+/**
+ * Detail/create/update projection: the shared full select plus the tags and the V5 departamento.
+ * The list keeps its own projection, so its row shape is unchanged.
+ */
+export const CLIENT_DETAIL_SELECT = { ...CLIENT_FULL_SELECT, etiquetas: true, departamento: true } as const;
 
 export const POST_CLIENT_SCHEMA = z.object({
   nombre: z
@@ -70,6 +68,8 @@ export const POST_CLIENT_SCHEMA = z.object({
   empresa: z.string().optional(),
   tamano_org: z.string().optional(),
   ubicacion: z.string().optional(),
+  // V5: optional, and only a departamento of the municipios catalogue (checked below).
+  departamento: DEPARTAMENTO_SCHEMA.optional(),
   canal_contacto_inicial: z.string().optional(),
   fecha_primer_contacto: z
     .string()
@@ -88,7 +88,7 @@ export const POST_CLIENT_SCHEMA = z.object({
   prioridades_identificadas: z.string().optional(),
   riesgos_barreras: z.string().optional(),
   resumen_relacion: z.string().optional(),
-  etiquetas: CLIENT_ETIQUETAS_SCHEMA.optional(),
+  etiquetas: ETIQUETAS_SCHEMA.optional(),
 });
 
 /** Builds the shared list/export `where`. Reads are global (PR 3): no
@@ -181,13 +181,9 @@ export async function enrichClients(
       select: { id: true, titulo: true, fecha_entrega: true, cliente_id: true },
       take: ids.length,
     }),
-    // Mismo cálculo que el panel de salud (/clients/health): la última entrada de
-    // bitácora por cliente, sin filtros extra, para que ambos coincidan.
-    db.bitacoraEntrada.groupBy({
-      by: ["cliente_id"],
-      where: { cliente_id: { in: ids } },
-      _max: { created_at: true },
-    }),
+    // Mismo cálculo que el panel de salud (/clients/health) y la regla V8
+    // «alertar N días sin contacto»: helper compartido en sin-gestion.ts.
+    ultimoContactoPorCliente(ids),
   ]);
 
   const valorByClient = new Map(sums.map((s) => [s.cliente_id, Number(s._sum.valor_estimado_cop ?? 0)]));
@@ -204,18 +200,17 @@ export async function enrichClients(
     }
   }
 
-  const ultimaByClient = new Map(ultimas.map((u) => [u.cliente_id, u._max.created_at ?? null]));
   const hoy = todayInBogota();
 
   return rows.map((r) => {
-    const ultimo = ultimaByClient.get(r.id) ?? null;
+    const ultimo = ultimas.get(r.id) ?? null;
     return {
       id: r.id,
       valor_potencial: valorByClient.get(r.id) ?? 0,
       compromisos_abiertos: countByClient.get(r.id) ?? 0,
       next_compromiso: nextByClient.get(r.id) ?? null,
       ultimo_contacto: ultimo,
-      dias_sin_gestion: ultimo === null ? null : Math.max(0, toDayNumber(hoy) - toDayNumber(todayInBogota(ultimo))),
+      dias_sin_gestion: diasSinGestion(ultimo, hoy),
     };
   });
 }
@@ -399,6 +394,9 @@ export const POST = withApiErrorHandling(
     if (!responsable) {
       return apiError("El responsable no existe o está inactivo.", 400, "VALIDATION_ERROR");
     }
+    if (parsed.data.departamento !== undefined && !(await departamentoEnCatalogo(parsed.data.departamento))) {
+      return apiError(DEPARTAMENTO_NO_VALIDO, 400, "VALIDATION_ERROR");
+    }
 
     const cliente = await db.cliente.create({
       data: {
@@ -408,6 +406,7 @@ export const POST = withApiErrorHandling(
         empresa: parsed.data.empresa,
         tamano_org: parsed.data.tamano_org,
         ubicacion: parsed.data.ubicacion,
+        departamento: parsed.data.departamento,
         canal_contacto_inicial: parsed.data.canal_contacto_inicial,
         fecha_primer_contacto: parsed.data.fecha_primer_contacto
           ? parseDate(parsed.data.fecha_primer_contacto)

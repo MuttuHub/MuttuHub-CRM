@@ -11,6 +11,8 @@
  * a year's sequence row survives while any project of that year survives, and a
  * dry run issues zero mutating calls.
  */
+import { readFileSync } from "node:fs"
+
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("../prisma/require-local-db", () => ({}))
@@ -206,6 +208,18 @@ describe("applyDemoReset", () => {
           return { count: 4 }
         },
       },
+      tarea: {
+        updateMany: async (args: unknown) => {
+          calls.push({ op: "tareas.unlink", args })
+          return { count: 1 }
+        },
+      },
+      bitacoraEntrada: {
+        updateMany: async (args: unknown) => {
+          calls.push({ op: "bitacora.unlink", args })
+          return { count: 1 }
+        },
+      },
       proyecto: {
         deleteMany: async (args: unknown) => {
           calls.push({ op: "proyectos", args })
@@ -245,6 +259,8 @@ describe("applyDemoReset", () => {
       ...DEMO_CHILD_TABLES,
       "municipios",
       "lineas",
+      "tareas.unlink",
+      "bitacora.unlink",
       "proyectos",
       "oportunidad.update",
       "secuencias",
@@ -254,7 +270,18 @@ describe("applyDemoReset", () => {
     for (const call of calls.slice(0, DEMO_CHILD_TABLES.length + 2)) {
       expect(call.args).toEqual({ where: { proyecto_id: { in: ["p1", "p2"] } } })
     }
-    const tail = DEMO_CHILD_TABLES.length + 2
+    // V2: a converted demo opportunity's tasks point at its project (tareas.proyecto_id, FK NO ACTION), so they are
+    // unlinked before the project row is deleted; the tasks themselves stay.
+    expect(calls[DEMO_CHILD_TABLES.length + 2].args).toEqual({
+      where: { proyecto_id: { in: ["p1", "p2"] } },
+      data: { proyecto_id: null },
+    })
+    // T8: a bitácora entry can name a demo project (bitacora_entradas.proyecto_id, FK NO ACTION); the entry stays.
+    expect(calls[DEMO_CHILD_TABLES.length + 3].args).toEqual({
+      where: { proyecto_id: { in: ["p1", "p2"] } },
+      data: { proyecto_id: null },
+    })
+    const tail = DEMO_CHILD_TABLES.length + 4
     expect(calls[tail].args).toEqual({ where: { id: { in: ["p1", "p2"] } } })
     expect(calls[tail + 1].args).toEqual({
       where: { id: "o1" },
@@ -286,6 +313,8 @@ describe("applyDemoReset", () => {
       ...childDelegates([]),
       proyectoMunicipio: { deleteMany: async () => ({ count: 0 }) },
       proyectoLinea: { deleteMany: async () => ({ count: 0 }) },
+      tarea: { updateMany: async () => ({ count: 0 }) },
+      bitacoraEntrada: { updateMany: async () => ({ count: 0 }) },
       proyecto: { deleteMany: async () => ({ count: 0 }) },
       oportunidad: {
         update: async (args: unknown) => {
@@ -388,5 +417,36 @@ describe("runDemoReset", () => {
 
     expect(result.mode).toBe("help")
     expect(output.join("\n")).toContain("--apply")
+  })
+})
+
+// Two FKs to `proyectos` (tareas.proyecto_id in V2, proyecto_rubros_deshabilitados in B6) broke the reset because
+// nobody added them here. Every RESTRICT / NO ACTION FK to Proyecto in the schema must be emptied by the reset or be
+// excluded below for a stated reason, so the next one fails this test instead of a demo.
+describe("DEMO_CHILD_TABLES covers every blocking FK to proyectos", () => {
+  const HANDLED_APART: Record<string, string> = {
+    proyectoLinea: "deleted explicitly before the projects",
+    proyectoMunicipio: "deleted explicitly before the projects",
+    tarea: "its proyecto_id is cleared before the projects (the task stays)",
+    bitacoraEntrada: "its proyecto_id is cleared before the projects (the entry stays)",
+    versionProyecto: "append-only and only exists after BORRADOR",
+    solicitudModificacion: "only exists after the baseline (never on a BORRADOR project)",
+    reporteActividad: "progress reports are only written on EN_EJECUCION projects",
+  }
+
+  it("lists or explicitly excludes each model whose FK to Proyecto does not cascade", () => {
+    const schema = readFileSync("prisma/schema.prisma", "utf8")
+    const blocking: string[] = []
+    for (const [, model, body] of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
+      for (const line of body.split("\n")) {
+        if (!/^\s+\w+\s+Proyecto\??\s+@relation\(/.test(line) || !line.includes("fields:")) continue
+        const onDelete = /onDelete:\s*(\w+)/.exec(line)?.[1]
+        if (onDelete === "Cascade" || onDelete === "SetNull") continue
+        blocking.push(model.charAt(0).toLowerCase() + model.slice(1))
+      }
+    }
+    const handled = new Set<string>([...DEMO_CHILD_TABLES, ...Object.keys(HANDLED_APART)])
+    expect([...new Set(blocking)].filter((m) => !handled.has(m))).toEqual([])
+    expect(blocking.length).toBeGreaterThan(10)
   })
 })

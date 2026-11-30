@@ -19,6 +19,7 @@ import "@/lib/openapi/paths/dashboard-admin";
 import "@/lib/openapi/paths/rubros";
 import "@/lib/openapi/paths/strategic-lines";
 import "@/lib/openapi/paths/municipalities";
+import "@/lib/openapi/paths/departamentos";
 import "@/lib/openapi/paths/projects";
 import "@/lib/openapi/paths/project-structure";
 import "@/lib/openapi/paths/project-execution";
@@ -37,6 +38,8 @@ import "@/lib/openapi/paths/project-curve";
 import "@/lib/openapi/paths/settings-semaforo-v2";
 import "@/lib/openapi/paths/settings-automatizaciones";
 import "@/lib/openapi/paths/reports-weekly";
+import "@/lib/openapi/paths/reports-tag";
+import "@/lib/openapi/paths/reports-project";
 
 export function buildOpenApiDocument() {
   const generator = new OpenApiGeneratorV31(registry.definitions);

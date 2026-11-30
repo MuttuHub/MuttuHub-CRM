@@ -417,6 +417,11 @@ describe("buildOpenApiDocument", () => {
     const schema = JSON.stringify(buildOpenApiDocument().components?.schemas)
     expect(schema).toContain("TipoInteraccion")
     expect(schema).toContain("proximo_paso")
+    // T8 (S16): the entry names the project the interaction was about.
+    const entrada = buildOpenApiDocument().components?.schemas?.BitacoraEntrada as { properties?: object }
+    expect(Object.keys(entrada.properties ?? {})).toContain("proyecto_id")
+    const body = JSON.stringify(paths["/api/v1/clients/{id}/log"]?.post?.requestBody)
+    expect(body).toContain("proyecto_id")
   })
   it("registers the C4a global contacts feed and the extended Contacto schema", () => {
     const paths = buildOpenApiDocument().paths ?? {}
@@ -460,6 +465,66 @@ describe("buildOpenApiDocument", () => {
     const schema = JSON.stringify(buildOpenApiDocument().components?.schemas)
     for (const campo of ["SaludCliente", "SaludCartera", "subscores", "motivo", "promedio", "sin_datos"]) {
       expect(schema, campo).toContain(campo)
+    }
+  })
+
+  it("S12 (T6b): the project client is nullable where it is printed, and the rows carry aliados_count", () => {
+    const doc = buildOpenApiDocument()
+    type Obj = { properties?: Record<string, Obj>; items?: Obj; type?: unknown; anyOf?: Obj[]; oneOf?: Obj[] }
+    const schemas = (doc.components?.schemas ?? {}) as Record<string, Obj>
+    const admiteNull = (s: Obj | undefined) => JSON.stringify(s?.type ?? s?.anyOf ?? s?.oneOf ?? null).includes("null")
+
+    expect(schemas.ProjectItemV2.properties?.aliados_count).toBeDefined()
+
+    const portafolio = schemas.PortafolioProyectos.properties?.proyectos.items?.properties
+    expect(admiteNull(portafolio?.cliente)).toBe(true)
+    expect(portafolio?.aliados_count).toBeDefined()
+
+    const semanal = schemas.ReporteSemanal.properties?.portafolio.properties
+    expect(admiteNull(semanal?.proyectos.items?.properties?.cliente)).toBe(true)
+    expect(semanal?.proyectos.items?.properties?.aliados_count).toBeDefined()
+    expect(admiteNull(semanal?.por_cliente.items?.properties?.cliente.properties?.id)).toBe(true)
+
+    const enEjecucion = schemas.DashboardMySummaryResponse.properties?.proyectos_en_ejecucion.properties?.items.items?.properties
+    expect(admiteNull(enEjecucion?.cliente_id)).toBe(true)
+    expect(enEjecucion?.aliados_count).toBeDefined()
+  })
+
+  it("registers the T9a project report with its query and response sections (S15–S17)", () => {
+    const doc = buildOpenApiDocument()
+    const op = doc.paths?.["/api/v1/reports/project"]?.get
+    expect(op).toBeDefined()
+    expect(Object.keys(op?.responses ?? {})).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]))
+    const schema = doc.components?.schemas?.ReporteProyecto as { properties?: Record<string, unknown> } | undefined
+    expect(Object.keys(schema?.properties ?? {})).toEqual(["corte", "resumen", "aliados", "oportunidades", "bitacora", "tareas"])
+  })
+
+  it("registers the T9b project report Excel export with its query and status codes (S17)", () => {
+    const op = buildOpenApiDocument().paths?.["/api/v1/reports/project/export"]?.get
+    expect(op).toBeDefined()
+    expect(Object.keys(op?.responses ?? {})).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]))
+    expect(Object.keys(op?.responses?.["200"]?.content ?? {})).toEqual([
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ])
+    const query = (op?.parameters ?? []).map((p) => ("name" in p ? p.name : ""))
+    expect(query).toEqual(expect.arrayContaining(["proyecto_id", "formato"]))
+  })
+  // S18 (T12/T13): optional tags on opportunities and bitácora entries, in the
+  // response components and in the create/update request bodies.
+  it("documents the optional etiquetas of opportunities and bitácora entries", () => {
+    const doc = buildOpenApiDocument()
+    const schemas = doc.components?.schemas ?? {}
+    for (const name of ["Oportunidad", "BitacoraEntrada"]) {
+      const props = (schemas[name] as { properties?: Record<string, unknown> }).properties ?? {}
+      expect(Object.keys(props)).toContain("etiquetas")
+    }
+    const paths = doc.paths ?? {}
+    for (const body of [
+      paths["/api/v1/clients/{id}/opportunities"]?.post?.requestBody,
+      paths["/api/v1/clients/{id}/opportunities/{opportunityId}"]?.patch?.requestBody,
+      paths["/api/v1/clients/{id}/log"]?.post?.requestBody,
+    ]) {
+      expect(JSON.stringify(body)).toContain("etiquetas")
     }
   })
 })

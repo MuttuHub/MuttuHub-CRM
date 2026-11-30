@@ -45,7 +45,7 @@ export type DemoProjectRow = {
   id: string
   codigo: string
   nombre: string
-  cliente_id: string
+  cliente_id: string | null
   oportunidad_id: string | null
   estado: EstadoProyecto
   origen: OrigenProyecto | null
@@ -100,6 +100,7 @@ export const DEMO_CHILD_TABLES = [
   "programacionPeriodo",
   "gasto",
   "lineaPresupuestal",
+  "proyectoRubroDeshabilitado",
   "avanceEntregable",
   "registroBeneficiario",
   "entregable",
@@ -108,6 +109,7 @@ export const DEMO_CHILD_TABLES = [
   "actividad",
   "objetivo",
   "proyectoMiembro",
+  "proyectoCliente",
 ] as const
 
 export type DemoChildTable = (typeof DEMO_CHILD_TABLES)[number]
@@ -137,6 +139,18 @@ export type DemoResetClient = {
   }
   proyectoLinea: {
     deleteMany(args: { where: { proyecto_id: { in: string[] } } }): Promise<{ count: number }>
+  }
+  tarea: {
+    updateMany(args: {
+      where: { proyecto_id: { in: string[] } }
+      data: { proyecto_id: null }
+    }): Promise<{ count: number }>
+  }
+  bitacoraEntrada: {
+    updateMany(args: {
+      where: { proyecto_id: { in: string[] } }
+      data: { proyecto_id: null }
+    }): Promise<{ count: number }>
   }
   proyecto: {
     deleteMany(args: { where: { id: { in: string[] } } }): Promise<{ count: number }>
@@ -274,6 +288,11 @@ export async function applyDemoReset(
   const lineas = await tx.proyectoLinea.deleteMany({
     where: { proyecto_id: { in: proyectoIds } },
   })
+  // V2: tasks of a converted opportunity point at its project (tareas.proyecto_id, FK NO ACTION). The tasks stay;
+  // only their project link goes, before the project row is deleted.
+  await tx.tarea.updateMany({ where: { proyecto_id: { in: proyectoIds } }, data: { proyecto_id: null } })
+  // T8: a bitácora entry can name a demo project (bitacora_entradas.proyecto_id, FK NO ACTION); the entry stays.
+  await tx.bitacoraEntrada.updateMany({ where: { proyecto_id: { in: proyectoIds } }, data: { proyecto_id: null } })
   const proyectos = await tx.proyecto.deleteMany({ where: { id: { in: proyectoIds } } })
 
   let oportunidades = 0

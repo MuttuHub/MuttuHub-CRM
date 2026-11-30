@@ -95,6 +95,11 @@ export type ClientListResponse = {
 };
 
 export type ClientDetail = ClientListRow & {
+  /**
+   * V5 (S3): departamento from the municipios catalogue; null = «sin departamento». Sent by the
+   * detail/create/update responses (not by the list); optional so older fixtures stay valid.
+   */
+  departamento?: string | null;
   tamano_org: string | null;
   canal_contacto_inicial: string | null;
   fecha_primer_contacto: string | null;
@@ -150,11 +155,21 @@ type AutomatizacionesCategorias = {
   proximos: boolean;
 };
 
+/** V8: una regla de aviso — interruptor y umbral en días. */
+export type ReglaAutomatizacion = {
+  activo: boolean;
+  dias: number;
+};
+
 /** v7 C7a: configuración del seguimiento automático que lee el cron diario. */
 export type Automatizaciones = {
   resumen_diario: boolean;
   dias_por_vencer: number;
   categorias: AutomatizacionesCategorias;
+  /** V8: «Recordar compromisos N días antes». */
+  recordar_compromisos: ReglaAutomatizacion;
+  /** V8: «Alertar N días sin contacto». */
+  alertar_sin_contacto: ReglaAutomatizacion;
 };
 
 /** v7 C7a: cuerpo del PUT — actualización parcial de `Automatizaciones`. */
@@ -162,6 +177,8 @@ export type AutomatizacionesInput = {
   resumen_diario?: boolean;
   dias_por_vencer?: number;
   categorias?: Partial<AutomatizacionesCategorias>;
+  recordar_compromisos?: Partial<ReglaAutomatizacion>;
+  alertar_sin_contacto?: Partial<ReglaAutomatizacion>;
 };
 
 export type Oportunidad = {
@@ -185,6 +202,11 @@ export type Oportunidad = {
   fecha_envio_propuesta: string | null;
   /** @deprecated D8 — superseded by `fase` + `Tarea.oportunidad_id`. */
   proyectos_relacionados: string | null;
+  /**
+   * S18: optional tags from the `task_tags` catalog. The server always sends
+   * them (`[]` by default); optional here so existing fixtures keep compiling.
+   */
+  etiquetas?: string[];
   created_at: string;
 };
 
@@ -203,6 +225,10 @@ export type BitacoraEntrada = {
   tipo?: TipoInteraccion;
   /** v7 C3a: optional next step agreed in the interaction. */
   proximo_paso?: string | null;
+  /** T8 (S16): optional project the interaction was about (a project where the client is an ally). */
+  proyecto_id?: string | null;
+  /** S18: optional tags (`[]` by default); optional here so existing fixtures keep compiling. */
+  etiquetas?: string[];
   created_at: string;
 };
 
@@ -218,6 +244,8 @@ export type InteractionFeedItem = {
   texto: string;
   tipo: TipoInteraccion;
   proximo_paso: string | null;
+  /** S18: the entry's optional tags; rendered only when present and non-empty. */
+  etiquetas?: string[];
   created_at: string;
 };
 
@@ -256,6 +284,40 @@ export type SaludCartera = {
   promedio: number | null;
 };
 
+/** V5 (S3): one official departamento (GET /api/v1/departamentos). */
+export type DepartamentoItem = {
+  departamento: string;
+  /** DANE departamento code when the catalogue's municipios agree on it. */
+  codigo: string | null;
+};
+
+/** V5 (S3): a client inside a map group (GET /api/v1/clients/map). */
+export type MapaCliente = {
+  id: string;
+  nombre: string;
+  estado: EstadoCliente;
+  departamento: string | null;
+  ubicacion: string | null;
+  responsable_nombre: string;
+  proyectos: number;
+};
+
+type MapaGrupo = { aliados: number; proyectos: number; clientes: MapaCliente[] };
+
+export type MapaDepartamento = MapaGrupo & DepartamentoItem;
+
+/** V5 (S3): payload of GET /api/v1/clients/map. */
+export type MapaAliadosData = {
+  departamentos: MapaDepartamento[];
+  sin_departamento: MapaGrupo;
+  total: number;
+  con_departamento: number;
+  max_aliados: number;
+};
+
+/** V5 (S3): the map's filters, the same query params as the clients list. */
+export type MapaFilters = { estado?: string; responsable?: string };
+
 /** v7 C5a: payload de GET /api/v1/clients/health. */
 export type SaludCarteraData = {
   clientes: SaludClienteRow[];
@@ -274,6 +336,8 @@ export type TaskItem = {
   oportunidad_id: string | null;
   oportunidad_nombre: string | null;
   oportunidad_fase: FaseOportunidad | null;
+  /** V2: the task's own project link (set on conversion or on creation); null when it has none. Optional so fixtures need not set it. */
+  proyecto_id?: string | null;
   /** D3: el proyecto en que se convirtió la oportunidad de la tarea; null si no hay (o se eliminó). Opcional en el tipo para no obligar a todos los fixtures. */
   proyecto?: { id: string; codigo: string } | null;
   estado: EstadoTarea;
@@ -342,6 +406,10 @@ export const clientQueryKeys = {
   interactions: (filters: InteractionFilters) => ["interactions", "list", filters] as const,
   contactsFeed: (filters: ContactoFilters) => ["contacts", "list", filters] as const,
   saludCartera: () => ["clients", "salud"] as const,
+  mapa: (filters: MapaFilters) => ["clients", "map", filters] as const,
+  /** Prefix of every map query: client writes invalidate it, whatever the filters (V5). */
+  mapaAll: () => ["clients", "map"] as const,
+  departamentos: () => ["catalogs", "departamentos"] as const,
   users: () => ["catalogs", "users"] as const,
 };
 
@@ -519,6 +587,32 @@ export function useSaludCartera(): UseQueryResult<SaludCarteraData> {
   });
 }
 
+/** V5 (S3): the official departamentos, for the client form's select. */
+export function useDepartamentos(): UseQueryResult<DepartamentoItem[]> {
+  return useQuery({
+    queryKey: clientQueryKeys.departamentos(),
+    queryFn: async () => {
+      const res = await apiGet<{ departamentos: DepartamentoItem[] }>("/api/v1/departamentos");
+      return res.departamentos;
+    },
+  });
+}
+
+/** V5 (S3): the coverage map by departamento, aggregated and filtered on the server. */
+export function useMapaAliados(filters: MapaFilters): UseQueryResult<MapaAliadosData> {
+  return useQuery({
+    queryKey: clientQueryKeys.mapa(filters),
+    queryFn: async () => {
+      const sp = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) {
+        if (value) sp.set(key, value);
+      }
+      const res = await apiGet<{ data: MapaAliadosData }>(`/api/v1/clients/map?${sp.toString()}`);
+      return res.data;
+    },
+  });
+}
+
 /**
  * v7 alignment C7a: the Automatizaciones settings (admin-only on the server).
  * Reads the daily-summary configuration that the cron consumes.
@@ -573,6 +667,8 @@ export type ClientInput = {
   empresa?: string | null;
   tamano_org?: string | null;
   ubicacion?: string | null;
+  // V5 (S3): a catalogue departamento; null clears it (PATCH).
+  departamento?: string | null;
   canal_contacto_inicial?: string | null;
   fecha_primer_contacto?: string | null;
   prioridad?: PrioridadCliente | null;
@@ -596,6 +692,7 @@ export function useCreateClient(): UseMutationResult<{ cliente: ClientDetail }, 
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: clientQueryKeys.list({}) });
+      void qc.invalidateQueries({ queryKey: clientQueryKeys.mapaAll() });
       toast.success("Cliente creado.");
     },
   });
@@ -618,6 +715,7 @@ export function useUpdateClient(id: string): UseMutationResult<
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: clientQueryKeys.detail(id) });
       void qc.invalidateQueries({ queryKey: clientQueryKeys.list({}) });
+      void qc.invalidateQueries({ queryKey: clientQueryKeys.mapaAll() });
       toast.success("Cliente actualizado.");
     },
   });
@@ -635,6 +733,7 @@ export function useDeleteClient(id: string): UseMutationResult<ApiVoid, string, 
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: clientQueryKeys.list({}) });
+      void qc.invalidateQueries({ queryKey: clientQueryKeys.mapaAll() });
       void qc.invalidateQueries({ queryKey: clientQueryKeys.detail(id) });
       void qc.invalidateQueries({ queryKey: ["nav", "counts"] });
       toast.success("Cliente desactivado.");
@@ -739,6 +838,8 @@ export type OportunidadInput = {
   estado?: EstadoOportunidad;
   fecha_ultima_gestion?: string | null;
   proyectos_relacionados?: string | null;
+  /** S18: optional tags; `[]` clears them on edit. */
+  etiquetas?: string[];
 };
 
 export function useCreateOportunidad(clientId: string): UseMutationResult<
@@ -964,11 +1065,19 @@ export function useDeleteTarea(clientId: string, taskId: string): UseMutationRes
 export function useAddLogEntry(clientId: string): UseMutationResult<
   { entrada: BitacoraEntrada },
   string,
-  { texto: string; oportunidad_id?: string | null; tipo?: TipoInteraccion; proximo_paso?: string | null }
+  {
+    texto: string;
+    oportunidad_id?: string | null;
+    tipo?: TipoInteraccion;
+    proximo_paso?: string | null;
+    proyecto_id?: string | null;
+    /** S18: optional tags; omitted from the body when undefined. */
+    etiquetas?: string[];
+  }
 > {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ texto, oportunidad_id, tipo, proximo_paso }) => {
+    mutationFn: async ({ texto, oportunidad_id, tipo, proximo_paso, proyecto_id, etiquetas }) => {
       try {
         return await apiPost<{ entrada: BitacoraEntrada }>(
           `/api/v1/clients/${clientId}/log`,
@@ -977,6 +1086,8 @@ export function useAddLogEntry(clientId: string): UseMutationResult<
             ...(oportunidad_id !== undefined ? { oportunidad_id } : {}),
             ...(tipo !== undefined ? { tipo } : {}),
             ...(proximo_paso !== undefined ? { proximo_paso } : {}),
+            ...(proyecto_id !== undefined ? { proyecto_id } : {}),
+            ...(etiquetas !== undefined ? { etiquetas } : {}),
           },
         );
       } catch (err) {

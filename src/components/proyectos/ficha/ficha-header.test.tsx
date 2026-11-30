@@ -114,6 +114,16 @@ describe("FichaHeader", () => {
     expect(screen.getByTestId("ficha-header-cliente")).toHaveTextContent("Responsable: Sin asignar")
   })
 
+  it("shows «Posición propia · 1 aliado» instead of a client on a posición propia project (S12, L20)", () => {
+    mockApi()
+
+    renderHeader({ proyecto: { ...PROYECTO, origen: "POSICION_PROPIA", cliente: null, aliados_count: 1 } })
+
+    expect(screen.getByTestId("ficha-header-cliente")).toHaveTextContent(
+      "Posición propia · 1 aliado · Responsable: Laura Jiménez",
+    )
+  })
+
   it("keeps the semáforo chips by default and leaves them out when asked (the Resumen shows the figures)", async () => {
     mockApi()
 
@@ -208,6 +218,16 @@ describe("FichaHeader", () => {
   })
 
   // T10 C3/C5: «Registrar gasto», then «Registrar avance» (primary), then «⋯».
+  it("links «Reporte» to the project report in Reportes (S17)", () => {
+    mockApi()
+
+    renderHeader({ proyecto: { ...PROYECTO, id: "p 1" } })
+
+    const reporte = within(screen.getByTestId("ficha-header")).getByRole("link", { name: "Reporte" })
+    expect(reporte).toHaveAttribute("href", "/reportes?tab=proyecto&proyecto=p%201")
+    expect(reporte).not.toHaveAttribute("target")
+  })
+
   it("orders the desktop actions as gasto, avance, more actions, with no visible «Cambiar estado»", async () => {
     mockApi()
     const user = userEvent.setup()
