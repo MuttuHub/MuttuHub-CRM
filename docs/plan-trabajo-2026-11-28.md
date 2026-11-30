@@ -9,10 +9,10 @@ pendientes y limpiar el repositorio.
 - [ ] Prueba rápida en producción (§1.1): proyecto de posición propia con un aliado,
       su reporte y Excel; etiquetar una oportunidad y una entrada de bitácora y verlas
       en el reporte por etiqueta.
-- [ ] Decidir si la regla 2 de V8 («30 días sin contacto») queda apagada antes de la
+- [x] Decidir si la regla 2 de V8 («30 días sin contacto») queda apagada antes de la
       próxima corrida del cron de las 8:00 (§1.4).
-- [ ] Decidir qué hacer con la migración fantasma
-      `20260918153200_tablero_seguimiento_social` (§1.6).
+- [x] Decidir qué hacer con la migración fantasma
+      `20260918153200_tablero_seguimiento_social` (§1.6): se documenta y no se toca (2026-11-30).
 
 ## Bloque 2 — PR #227 con el ritual de migración (≈1,5 h)
 
