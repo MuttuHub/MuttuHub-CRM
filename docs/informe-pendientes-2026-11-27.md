@@ -21,7 +21,7 @@ de git y no se comprobó en la app.
 | 1.3 | Decidir retención y borrar dumps con datos reales en `~/muttu-backups/` (7 entradas, desde 2026-10-18) | `odd/tasks/lanzamiento-v2-pendientes-viernes.md:48`, `docs/runbook-lanzamiento-v2.md:648` |
 | 1.4 | Decidir si la regla 2 de V8 («30 días sin contacto») arranca apagada en producción, para evitar la ráfaga de correos de la primera corrida | `docs/pendientes.md:32`, `odd/tasks/producto-pendientes-2026-11.md:155` |
 | 1.5 | Mergear #227 con el ritual de migración: local → copia de producción → producción → merge | `odd/tasks/pendientes-2026-11-24.md:31,42,50` |
-| 1.6 | Migración fantasma en producción `20260918153200_tablero_seguimiento_social` (registrada en prod, no en el repo): decidir si se documenta o se limpia | sesión 2026-11-27 |
+| 1.6 | Migración fantasma en producción `20260918153200_tablero_seguimiento_social` (registrada en prod, no en el repo). **Decidido 2026-11-30: se documenta y no se toca.** Viene de `6e4c6c87` (2026-09-18, módulo de proyectos v1), que nunca entró a `main` y solo vive en tags `archive/*`; `migrate diff` vacío en prod el 2026-11-27, así que el esquema coincide con el repo. La advertencia de `migrate status` es esperada (`docs/runbook-lanzamiento-v2.md:36`) | sesión 2026-11-27, decisión 2026-11-30 |
 
 ## 2. Producto / funcionalidad
 

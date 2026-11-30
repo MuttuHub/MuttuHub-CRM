@@ -1017,7 +1017,8 @@ test.describe("AJ-10 «Posible retraso»", () => {
       tercero_numero_id: `902${String(RUN).slice(-6)}`,
       numero_documento: doc,
       descripcion: `Gasto AJ-10 ${doc}`,
-      subtotal: String(valor),
+      // `valor` comes from a date-dependent plan times a ratio: send cents, the API rejects more than two decimals.
+      subtotal: valor.toFixed(2),
       iva: "0",
       soportes: [{ url_externa: "https://example.com/retraso.pdf", nombre: `Soporte ${doc}` }],
     });
@@ -1710,7 +1711,15 @@ test.describe("«Debe quedar» de la plantilla y la línea base", () => {
       const valores = (await t1.getByRole("textbox").evaluateAll((es) => es.map((e) => (e as HTMLInputElement).value))).filter((v) => v !== "");
       expect(valores.length).toBe(mesesEntre(FECHA_INICIO, FECHA_FIN).length);
       const montos = valores.map((v) => montoDe(v));
-      expect(Math.max(...montos) - Math.min(...montos)).toBeLessThanOrEqual(1);
+      // Whole pesos per month and the rounding remainder on the last one (programacion-propuesta.ts): the first
+      // months are equal and the last absorbs fewer pesos than there are months. How many months the 20 weeks span
+      // depends on today's date.
+      const [primero] = montos;
+      expect(montos.slice(0, -1).every((m) => m === primero)).toBe(true);
+      const sobrante = montos[montos.length - 1]! - primero!;
+      expect(sobrante).toBeGreaterThanOrEqual(0);
+      expect(sobrante).toBeLessThan(montos.length);
+      expect(montos.reduce((a, b) => a + b, 0)).toBe(2_000_000);
       const grupo = page.getByTestId("programacion-grupo").filter({ hasText: "T1" }).getByRole("button");
       await expect(grupo).toHaveAttribute("aria-expanded", "true");
       await grupo.click();
