@@ -1,5 +1,5 @@
 // DEMO DATA — replaced by API in milestone 6
-// Mirrors the approved Muttu Hub mockup (docs/muttu-hub-v2.html).
+// Mirrors the approved Muttu Hub mockup (docs/archive/muttu-hub-v2.html).
 
 export type Tone =
   | "neutro"

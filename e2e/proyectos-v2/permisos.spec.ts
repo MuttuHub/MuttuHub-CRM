@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { login, portfolioRows } from "./helpers";
 
-// Role matrix of 2026-10-19 (odd/tasks/permisos-proyectos-por-rol.md):
+// Role matrix of 2026-10-19 (odd/archive/permisos-proyectos-por-rol.md):
 //   - any role creates a project;
 //   - Coordinador and Colaborador read and write only where they are team members;
 //   - Administración and Gerencia keep approvals and expense validation;
