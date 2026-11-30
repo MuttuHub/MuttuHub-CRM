@@ -25,7 +25,7 @@ Load when the user asks to save, record or close progress («guarda el progreso�
 | What happened | Record it in |
 |---|---|
 | Work on a feature with `odd/tasks/<feature>.md` | Append a `## Log` entry `L#` (date, evidence, next step); update its `## Tasks` rows; upsert Engram `odd/<feature>/tasks` |
-| A plan item changed status, or new items arrived (PO document) | `docs/archive/plan-trabajo-restante.md` (row status or a new subsection) |
+| A plan item changed status, or new items arrived (PO document) | `docs/pendientes.md` (add the new item, or delete it once closed and leave the evidence in its source document) |
 | User or PO decisions | Engram `decision` with a stable `topic_key`, plus the feature document or plan |
 | Merge, deploy or production migration | Engram `config` memory plus the feature document `## Log` |
 | User-facing behavior changed but the guides were not updated | `docs/guia-uso-proyectos-v2.md` |
@@ -48,5 +48,5 @@ Return in the user's language:
 ## References
 
 - `odd/tasks/` — feature documents (Specs, Tasks, Log).
-- `docs/archive/plan-trabajo-restante.md` — plan and item status.
+- `docs/pendientes.md` — the single living pending list.
 - `docs/runbook-lanzamiento-v2.md` — production procedure to cite for migrations.
