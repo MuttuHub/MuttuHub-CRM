@@ -1017,7 +1017,8 @@ test.describe("AJ-10 «Posible retraso»", () => {
       tercero_numero_id: `902${String(RUN).slice(-6)}`,
       numero_documento: doc,
       descripcion: `Gasto AJ-10 ${doc}`,
-      subtotal: String(valor),
+      // `valor` comes from a date-dependent plan times a ratio: send cents, the API rejects more than two decimals.
+      subtotal: valor.toFixed(2),
       iva: "0",
       soportes: [{ url_externa: "https://example.com/retraso.pdf", nombre: `Soporte ${doc}` }],
     });
