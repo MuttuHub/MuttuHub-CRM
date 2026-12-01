@@ -764,3 +764,74 @@ describe("client departamento (V5)", () => {
     expect(vi.mocked(db.cliente.findMany).mock.calls[0][0]?.select).not.toHaveProperty("departamento");
   });
 });
+
+// odd/tasks/cliente-municipio.md (S2): an optional municipio of the catalogue, inside the client's departamento.
+describe("client municipio (cliente-municipio S2)", () => {
+  const created = {
+    ...baseClientRow,
+    tamano_org: null,
+    canal_contacto_inicial: null,
+    fecha_primer_contacto: null,
+    prioridades_identificadas: null,
+    riesgos_barreras: null,
+    resumen_relacion: null,
+    created_at: new Date("2026-01-01"),
+  };
+
+  /** Catalogue stub: «Atlántico» exists; municipio m-bq is active in Atlántico, m-sus suspended there. */
+  function catalogo() {
+    vi.mocked(db.municipio.findFirst).mockImplementation((async (args: { where: Record<string, unknown> }) => {
+      const where = args.where;
+      if (where.id === undefined) return where.departamento === "Atlántico" ? { id: "m-bq" } : null;
+      if (where.departamento !== "Atlántico") return null;
+      if (where.id === "m-bq") return { id: "m-bq", activo: true };
+      if (where.id === "m-sus") return { id: "m-sus", activo: false };
+      return null;
+    }) as never);
+  }
+
+  const body = (extra: Record<string, unknown>) =>
+    postRequest({ nombre: "Acme", tipo_cliente: "EMPRESA_PRIVADA", responsable_id: "colab-1", ...extra });
+
+  beforeEach(() => {
+    authAs(gerencia);
+    vi.mocked(db.usuario.findFirst).mockResolvedValue({ id: "colab-1", nombre: "Colab Uno" } as never);
+    catalogo();
+  });
+
+  it("POST saves an active municipio of the departamento and returns it", async () => {
+    vi.mocked(db.cliente.create).mockResolvedValue({ ...created, departamento: "Atlántico", municipio_id: "m-bq" } as never);
+
+    const res = await POST(body({ departamento: "Atlántico", municipio_id: "m-bq" }));
+
+    expect(res.status).toBe(201);
+    const args = vi.mocked(db.cliente.create).mock.calls[0][0];
+    expect(args.data.municipio_id).toBe("m-bq");
+    expect(args.select).toMatchObject({ municipio_id: true });
+    expect((await res.json()).cliente.municipio_id).toBe("m-bq");
+  });
+
+  it.each([
+    ["of another departamento", { departamento: "Atlántico", municipio_id: "m-otro" }],
+    ["suspended", { departamento: "Atlántico", municipio_id: "m-sus" }],
+    ["without departamento", { municipio_id: "m-bq" }],
+  ])("POST rejects a municipio %s with 400 VALIDATION_ERROR", async (_label, extra) => {
+    const res = await POST(body(extra));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "VALIDATION_ERROR",
+      error: "El municipio no está en el catálogo o no pertenece al departamento del cliente.",
+    });
+    expect(db.cliente.create).not.toHaveBeenCalled();
+  });
+
+  it("POST without municipio keeps creating the client as before", async () => {
+    vi.mocked(db.cliente.create).mockResolvedValue({ ...created, departamento: "Atlántico" } as never);
+
+    const res = await POST(body({ departamento: "Atlántico" }));
+
+    expect(res.status).toBe(201);
+    expect(vi.mocked(db.cliente.create).mock.calls[0][0].data.municipio_id).toBeUndefined();
+  });
+});

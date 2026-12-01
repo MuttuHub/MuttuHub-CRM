@@ -204,9 +204,14 @@ model Cliente {
   ubicacion                 String?
   // V5 (PO-14, «Campo departamento»): optional departamento for the coverage map. It can only
   // hold a value present in `municipios.departamento` (the trigger
-  // `clientes_departamento_en_catalogo`, see the migration); NULL means «sin departamento» and is
-  // never guessed from the free-text `ubicacion`.
+  // `clientes_departamento_en_catalogo`, see the migration); NULL means «sin departamento». The app
+  // never derives it from the free-text `ubicacion`; only the one-time backfill of migration
+  // 20261201120000_cliente_municipio filled it from an unambiguous municipio name.
   departamento              String?
+  // odd/tasks/cliente-municipio.md (S2): optional municipio of the catalogue. The trigger
+  // `clientes_municipio_en_departamento` refuses a municipio whose departamento is not this
+  // client's departamento. `ubicacion` stays as free text (address, barrio).
+  municipio_id              String?
   canal_contacto_inicial    String?
   fecha_primer_contacto     DateTime?
   prioridad                 PrioridadCliente?
@@ -222,6 +227,7 @@ model Cliente {
   deleted_at                DateTime?
 
   responsable   Usuario            @relation(fields: [responsable_id], references: [id])
+  municipio     Municipio?         @relation(fields: [municipio_id], references: [id], onDelete: Restrict)
   contactos     Contacto[]
   oportunidades Oportunidad[]
   tareas        Tarea[]
@@ -233,6 +239,7 @@ model Cliente {
   carpeta       Carpeta?
   notificaciones Notificacion[]
 
+  @@index([municipio_id])
   @@map("clientes")
 }
 
@@ -790,6 +797,7 @@ model Municipio {
 
   @@unique([nombre, departamento])
   proyectos ProyectoMunicipio[]
+  clientes  Cliente[]
   @@map("municipios")
 }
 

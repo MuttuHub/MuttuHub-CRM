@@ -100,6 +100,10 @@ export type ClientDetail = ClientListRow & {
    * detail/create/update responses (not by the list); optional so older fixtures stay valid.
    */
   departamento?: string | null;
+  /** cliente-municipio S2: a catalogue municipio inside `departamento`; null = sin municipio. */
+  municipio_id?: string | null;
+  /** The stored municipio's name, also after a suspension (detail responses only). */
+  municipio?: { id: string; nombre: string } | null;
   tamano_org: string | null;
   canal_contacto_inicial: string | null;
   fecha_primer_contacto: string | null;
@@ -669,6 +673,8 @@ export type ClientInput = {
   ubicacion?: string | null;
   // V5 (S3): a catalogue departamento; null clears it (PATCH).
   departamento?: string | null;
+  // cliente-municipio S2: a municipio of that departamento; null clears it (PATCH).
+  municipio_id?: string | null;
   canal_contacto_inicial?: string | null;
   fecha_primer_contacto?: string | null;
   prioridad?: PrioridadCliente | null;

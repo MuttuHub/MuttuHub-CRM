@@ -1,6 +1,6 @@
 // V5 (S3, decision L8): the pure half of the departamento map. The catalogue of official
 // departamentos comes from the municipios rows, and the aggregation counts only clients that carry a
-// departamento; the rest go to «sin departamento», never guessed from `ubicacion`.
+// departamento; the rest go to «sin departamento». The map never reads `ubicacion`.
 
 import { describe, expect, it } from "vitest";
 import { agregarPorDepartamento, catalogoDepartamentos, type MapaClienteFila } from "./mapa-aliados";

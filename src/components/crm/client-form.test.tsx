@@ -4,7 +4,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ClientDetail } from "@/hooks/crm"
 import { ClientFormDialog, NewClientButton } from "./client-form"
 
-const { createMutation, updateMutation, documentsQuery, useDocumentsMock, taskTagsQuery, departamentosQuery } = vi.hoisted(() => ({
+const {
+  createMutation,
+  updateMutation,
+  documentsQuery,
+  useDocumentsMock,
+  taskTagsQuery,
+  departamentosQuery,
+  municipiosQuery,
+} = vi.hoisted(() => ({
+  // cliente-municipio S1: the active municipios (GET /api/v1/municipalities).
+  municipiosQuery: {
+    data: [
+      { id: "m-med", nombre: "Medellín", departamento: "Antioquia" },
+      { id: "m-env", nombre: "Envigado", departamento: "Antioquia" },
+      { id: "m-mzl", nombre: "Manizales", departamento: "Caldas" },
+    ] as { id: string; nombre: string; departamento: string }[] | undefined,
+  },
   // V5: the official departamentos (GET /api/v1/departamentos).
   departamentosQuery: {
     data: [
@@ -25,6 +41,10 @@ vi.mock("@/hooks/crm", () => ({
   useCreateClient: () => createMutation,
   useUpdateClient: () => updateMutation,
   useDepartamentos: () => departamentosQuery,
+}))
+
+vi.mock("@/hooks/projects", () => ({
+  useMunicipalities: () => municipiosQuery,
 }))
 
 vi.mock("@/hooks/admin", () => ({
@@ -453,5 +473,89 @@ describe("ClientFormDialog — departamento (V5)", () => {
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }))
 
     expect(updateMutation.mutateAsync.mock.calls[0][0]).not.toHaveProperty("departamento")
+  })
+})
+
+// odd/tasks/cliente-municipio.md (S1): the municipio select depends on the chosen departamento.
+describe("ClientFormDialog — municipio (cliente-municipio S1)", () => {
+  function departamentoTrigger() {
+    return screen.getByRole("combobox", { name: "Departamento" })
+  }
+  function municipioTrigger() {
+    return screen.getByRole("combobox", { name: "Municipio" })
+  }
+  async function openEdit(cliente: ClientDetail) {
+    const { rerender } = render(
+      <ClientFormDialog open={false} cliente={cliente} users={USERS} onOpenChange={vi.fn()} onSaved={vi.fn()} />,
+    )
+    rerender(<ClientFormDialog open cliente={cliente} users={USERS} onOpenChange={vi.fn()} onSaved={vi.fn()} />)
+  }
+
+  beforeEach(() => {
+    createMutation.mutateAsync.mockReset()
+    createMutation.mutateAsync.mockResolvedValue({ cliente: {} })
+    updateMutation.mutateAsync.mockReset()
+    updateMutation.mutateAsync.mockResolvedValue({ cliente: {} })
+  })
+
+  it("is disabled until a departamento is chosen, then offers only that departamento's municipios", async () => {
+    const user = userEvent.setup()
+    render(<ClientFormDialog open onOpenChange={vi.fn()} users={USERS} onSaved={vi.fn()} />)
+    await user.type(screen.getByLabelText(/Nombre \*/), "Alcaldía de Prueba")
+    await pickResponsable(user)
+
+    expect(municipioTrigger()).toBeDisabled()
+    await user.click(departamentoTrigger())
+    await user.click(await screen.findByRole("option", { name: "Antioquia" }))
+    expect(municipioTrigger()).toBeEnabled()
+    await user.click(municipioTrigger())
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent)
+    expect(options).toEqual(["Sin municipio", "Envigado", "Medellín"])
+    await user.click(screen.getByRole("option", { name: "Medellín" }))
+    await user.click(screen.getByRole("button", { name: "Crear cliente" }))
+
+    expect(createMutation.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ departamento: "Antioquia", municipio_id: "m-med" }),
+    )
+  })
+
+  it("clears the municipio when the departamento changes and sends both on edit", async () => {
+    const user = userEvent.setup()
+    await openEdit({ ...CLIENTE, departamento: "Antioquia", municipio_id: "m-med" })
+
+    expect(municipioTrigger()).toHaveTextContent("Medellín")
+    await user.click(departamentoTrigger())
+    await user.click(await screen.findByRole("option", { name: "Caldas" }))
+    expect(municipioTrigger()).toHaveTextContent("Sin municipio")
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }))
+
+    expect(updateMutation.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ departamento: "Caldas", municipio_id: null }),
+    )
+  })
+
+  it("does not send municipio_id on edit when it did not change (previous payload)", async () => {
+    const user = userEvent.setup()
+    await openEdit({ ...CLIENTE, departamento: "Antioquia", municipio_id: "m-med" })
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }))
+
+    expect(updateMutation.mutateAsync.mock.calls[0][0]).not.toHaveProperty("municipio_id")
+  })
+
+  it("shows a stored municipio that is no longer active by its name", async () => {
+    await openEdit({
+      ...CLIENTE,
+      departamento: "Antioquia",
+      municipio_id: "m-sus",
+      municipio: { id: "m-sus", nombre: "Suspendido" },
+    })
+
+    expect(municipioTrigger()).toHaveTextContent("Suspendido")
+  })
+
+  it("keeps «Ubicación» as free text for the address", () => {
+    render(<ClientFormDialog open onOpenChange={vi.fn()} users={USERS} onSaved={vi.fn()} />)
+
+    expect(screen.getByLabelText("Ubicación")).toHaveAttribute("placeholder", "Dirección, barrio o sede")
   })
 })
