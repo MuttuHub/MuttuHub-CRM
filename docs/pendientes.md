@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-11-30 · `main` en `87aebd66`
+**Corte:** 2026-12-01 · `main` en `94a5580a`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -11,7 +11,7 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 
 | # | Qué | Estado en el código |
 |---|---|---|
-| 1.1 | Reimportar la plantilla sobre un proyecto existente: actualiza por código, conserva lo que la plantilla no trae y sobrescribe lo que cambió | `src/app/api/v1/projects/[id]/import/route.ts:127` todavía reemplaza |
+| 1.1 | Reimportar la plantilla sobre un proyecto existente: actualiza por código, conserva lo que la plantilla no trae y sobrescribe lo que cambió | `src/app/api/v1/projects/[id]/import/route.ts:127` todavía reemplaza. Decisión 2026-12-01: solo en BORRADOR, escribe directo («dale esta bien»); en ejecución el Excel armará una solicitud de modificación (ver 3.14) |
 | 1.2 | Cualquier miembro del proyecto puede adjuntar soportes de un gasto | `src/app/api/v1/projects/[id]/expenses/[expenseId]/attachments/route.ts:48` todavía exige `registrado_por_id` |
 | 1.3 | Etiqueta «OE1» para los objetivos | `src/components/proyectos/ficha/finanzas/por-actividad.tsx:245` todavía escribe `Objetivo ${codigo}` |
 | 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza) | no hay un formateador único |
@@ -24,9 +24,8 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 
 | # | Qué | Origen |
 |---|---|---|
-| 2.1 | Confirmar los umbrales del semáforo (10/20 pp, 10 %, 70 %) en Administración. Lo hace un ADMINISTRADOR en producción | informe §7 |
+| 2.1 | Confirmar los umbrales del semáforo (10/20 pp, 10 %, 70 %) y, en la misma pantalla, «Avance requiere medio» = Sí y «Modificación bloquea periodos pasados» = Sí (Q10 «si», Q11 «dale», 2026-12-01) en Administración. Lo hace un ADMINISTRADOR en producción | informe §7 |
 | 2.2 | Prueba rápida en producción de posición propia y etiquetas. El e2e de #244 la cubre en local y en CI, no en producción | `docs/plan-trabajo-2026-11-28.md:9` |
-| 2.3 | Retención de `~/muttu-backups/` (dumps con datos reales y el bundle de ramas locales del 2026-11-30) | informe §1.3 |
 | 2.4 | Probar una invitación real en producción (T0) | `odd/tasks/po-2026-11-10-proyectos.md:297` |
 | 2.5 | EV-08: la Gestora vuelve a registrar el gasto de $938.000 | informe §3.1 |
 
@@ -46,7 +45,9 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 3.10 | Advertencia de V2: una tarea ligada solo al proyecto pierde el proyecto al cambiar de oportunidad | `odd/tasks/producto-pendientes-2026-11.md:117` |
 | 3.11 | Diseño v6 sin cerrar (espera diseño): relleno y línea de corte del Gantt, barras de Metas, curva S agregada del portafolio | `odd/tasks/v2-projects-v6-sections.md:155,175` |
 | 3.12 | Ficha `[id]`: título y h1, caso amarillo/rojo en el seed, test con id no UUID (menor) | `odd/archive/v2-projects-ficha-page.md:125` |
-| 3.13 | Rama `feat/plantilla-transversal-sugerida`: 1 commit sin subir ni PR (sugiere el G.1 Transversal en la plantilla). Decidir si se termina | worktree `~/mh-wt/feat-plantilla-transversal` |
+| 3.13 | Plantilla: sugerir el G.1 Transversal. PR #249 abierto el 2026-12-01 (rebase sobre `main`, 157 tests de plantilla en verde); falta su CI tras #251 y el merge | PR #249 |
+| 3.14 | Feature nueva: en un proyecto en ejecución, subir la plantilla arma una solicitud de modificación (diferencias validadas, aprobación, versión nueva) en vez de escribir directo. Decidido 2026-12-01 («dale esta bien») | sesión 2026-12-01 |
+| 3.15 | Subejecución: ¿precio global o legalización del total (Q4, DP-03)? El usuario: «Debería ser la 2da opción», luego «dejemosla pendiente … para confirmar con laurina». Hoy «Ahorro» se muestra por actividad (`por-actividad.tsx:91`) y no existe «Saldo por devolver» del proyecto | `odd/tasks/v2-projects-sdd.md:3567` |
 
 ## 4. CRM
 
@@ -54,7 +55,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 |---|---|---|
 | 4.1 | C1b: reskin de Aliados (lista y detalle) | `odd/tasks/v7-alignment.md:21` |
 | 4.2 | V8: avisos del verificador (a)–(f). La regla 2 («30 días sin contacto») queda **encendida** en producción (decidido) | `odd/tasks/producto-pendientes-2026-11.md:98-104` |
-| 4.3 | V5: el selector queda vacío sin catálogo de municipios en producción; los renombres no se propagan; avisos A1–A4 | `odd/tasks/producto-pendientes-2026-11.md:143-150` |
+| 4.3 | V5: el catálogo de municipios está completo en producción (verificado por el usuario el 2026-12-01), el riesgo del selector vacío queda descartado. Sigue: los renombres no se propagan; avisos A1–A4. Municipio del cliente dependiente del departamento: PR #250 (rama `feat/cliente-municipio`, ensayo sobre la copia del 2026-11-30: 42/42 clientes vivos con «Ubicación» llenos). Antes de producción: ensayo sobre un dump fresco | `odd/tasks/cliente-municipio.md` |
 | 4.4 | `aria-disabled` en la tarjeta del kanban (bloquea el e2e `permisos-colaborador`) | `src/components/kanban/task-card.tsx:271` |
 | 4.5 | Backlog de UX de la reunión 2026-10-28 | `docs/archive/pendientes/mejoras-ux-reunion-2026-10-28.md` |
 
@@ -62,7 +63,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 
 | # | Qué | Origen |
 |---|---|---|
-| 5.1 | Disparador más frecuente que el cron de las 8:00 (PR-M3) y adaptador SMTP (D-M1). Sin decidir | `docs/archive/plan-trabajo-restante.md:31` |
+| 5.1 | Decidido 2026-12-01: los correos siguen con el cron diario de las 8:00 (lo urgente ya es inmediato dentro de la app); el adaptador SMTP (D-M1) solo si el DNS de 8.1 sigue bloqueado | `docs/archive/plan-trabajo-restante.md:31` |
 | 5.2 | Invariante del outbox contra la base local (U1) | `odd/archive/pendientes-2026-11-24.md:168` |
 
 ## 6. Calidad y tests
@@ -75,6 +76,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 6.4 | Sin asserts de geometría de la curva S | `odd/tasks/v2-projects-v6-sections.md:135` |
 | 6.5 | Verificación manual de T1, T3–T8, AJ-07 (caso de 6,7 pp), AJ-09 y AJ-10 (parte la cubre el e2e) | versión anterior de esta lista, filas 51-52 |
 | 6.6 | Borrar los clientes «sdd-invariant» de la base local | `odd/tasks/v2-ui-v6-base.md:207` |
+| 6.7 | `src/test/guard-utils.test.ts` «componentSources…» se pasa del timeout de 5 s cuando se corre la suite completa sobre `/mnt/c` (12,9 s); en CI pasa | sesión 2026-12-01 |
 
 ## 7. Limpieza de código
 
@@ -87,7 +89,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 
 | # | Qué | Depende de |
 |---|---|---|
-| 8.1 | A2: DNS de `muttu.co`, Resend y `EMAIL_FROM` | dueño del dominio |
+| 8.1 | A2: DNS de `muttu.co`, Resend y `EMAIL_FROM`. 2026-12-01: «lo revisamos despues, cuando el me de el acceso» (el jefe del usuario) | dueño del dominio |
 | 8.2 | A4: respaldos automáticos | plan de Supabase |
 | 8.3 | E4/E5: Railway | decisión de infraestructura |
 | 8.4 | B2/B4: prueba de la PO con sus archivos reales | PO |
@@ -100,4 +102,4 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 - Rubros REQ-CAT-02: el texto está en `project-presupuesto.tsx:338`; falta comprobar el 409.
 - A3: humo con un Coordinador y un Colaborador reales.
 - Notificaciones de semáforo rojo de proyecto (backlog futuro).
-- Preguntas del §7.4 del SDD (`odd/tasks/v2-projects-sdd.md:3558-3604`) que quedaron como valores por defecto sin confirmar con la PO: Q4 (modalidad contractual, DP-03), Q5, Q7–Q12, Q20, Q21, Q23. Las demás están respondidas o superadas.
+- Preguntas del §7.4 del SDD (`odd/tasks/v2-projects-sdd.md:3558-3604`). Respondidas el 2026-12-01: Q5 1:1 («por ahora solo sale de una oportunidad»), Q6 superada por AJ-02, Q7 excluir los no medidos («si»), Q8 mensual («mensual por ahora»), Q9 superada (producción usa `PRY-2026-001`), Q10 Sí, Q11 Sí, Q12 se mantienen («todos están bien»), Q13 catálogo completo cargado («están todos»). Q4 pasa a 3.15. Sin confirmar: Q20, Q21, Q23.
