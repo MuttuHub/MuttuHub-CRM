@@ -1223,11 +1223,13 @@ test.describe("«Debe quedar»", () => {
   test("S39 AJ-08 «advertencia si el ejecutado acumulado del rubro supera lo programado hasta ese periodo»", async ({ page }) => {
     await abrirFicha(page, "coordinador");
     await abrirFinanzas(page, "Gastos");
-    // A2.2 Suministros starts after this month: nothing is programmed up to now, so any expense passes it
-    // while staying far below the assigned value (no critical alert).
+    // A2.2 Suministros (weeks 15–18) starts 22–28 days after today, so at most 9 of its 28 days fall in the current
+    // month (the first days of a month): the programming up to now is at most 9/28 of the 6.500.000 assigned after
+    // S33's transfer (≈ 2.09 M). 3.000.000 always passes it on any day while staying below the assigned value
+    // (no critical alert). A 100.000 expense failed on 2026-12-01, the first day A2.2 fell in the current month.
     const form = await llenarGasto(page, {
       lineas: [{ objetivo: /O2/, actividad: /A2\.2/, rubro: /R13/ }],
-      subtotal: "100.000",
+      subtotal: "3.000.000",
       doc: `FV-PROG-${RUN}`,
       tercero: `Papelería E2E ${RUN}`,
     });
