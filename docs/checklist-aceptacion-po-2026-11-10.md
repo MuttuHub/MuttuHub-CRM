@@ -1,6 +1,6 @@
 # Checklist de aceptación — observaciones del PO del 2026-11-10
 
-Fuente: `docs/Hub-proyectos261110.docx` («Ajustes y evolución del módulo Proyectos — Observaciones de las
+Fuente: `docs/archive/Hub-proyectos261110.docx` («Ajustes y evolución del módulo Proyectos — Observaciones de las
 pruebas del 10 de noviembre de 2026 · v1.0»). Los criterios están transcriptos textualmente en
 `odd/tasks/po-2026-11-10-proyectos.md` (`## Specs`, S1–S12), que es la copia de trabajo de este documento.
 
@@ -17,7 +17,7 @@ Un criterio con `Estado: cubierto` significa que alguien corrió ese comando y l
 > `e2e/proyectos-v2/aceptacion-po-261110.spec.ts` (26 pruebas, una por criterio o por par de criterios), que corre
 > en el job `e2e` del CI. Esa verificación reemplaza los estados «por confirmar» y «parcial» de abajo y la tabla
 > «no verificable todavía» de la Parte 2; EV-08 sigue pendiente porque es una carga sobre datos de producción.
-> Detalle y hallazgos: `odd/tasks/e2e-aceptacion-po-261110.md`.
+> Detalle y hallazgos: `odd/archive/e2e-aceptacion-po-261110.md`.
 
 ---
 

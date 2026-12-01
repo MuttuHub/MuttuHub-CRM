@@ -1,6 +1,6 @@
 # Runbook de lanzamiento v2 a producción
 
-Locator del plan: `odd/tasks/lanzamiento-v2-fin-de-semana.md` (tarea R8, ejecución en R9).
+Locator del plan: `odd/archive/lanzamiento-v2-fin-de-semana.md` (tarea R8, ejecución en R9).
 
 Este documento lo ejecuta el operador (el usuario) paso a paso, acompañado por Claude en la terminal. Cada paso trae el
 comando exacto, lo que se espera ver y qué hacer si falla.
@@ -97,7 +97,7 @@ cuesta datos.
 - [ ] Nadie más está editando datos críticos. Si hace falta, avisa a los usuarios de la ventana.
 - [ ] Terminal WSL abierta en `/mnt/c/Users/Adrian/Documents/MuttuHub-CRM`, con Claude Code en esa misma carpeta.
 - [ ] Existe `~/.muttu-prod-url` (URI del **Session pooler** con la contraseña real) con permisos 600. Si no existe, créalo
-  como en `odd/tasks/lanzamiento-v2-pendientes-viernes.md` (paso 1 y 2): **en la terminal, no en el chat**.
+  como en `odd/archive/lanzamiento-v2-pendientes-viernes.md` (paso 1 y 2): **en la terminal, no en el chat**.
 - [ ] Docker Desktop está arriba (el CLI de Supabase lo usa por dentro para el dump).
 
 ## 3. Paso a paso del lanzamiento (R9)
@@ -406,7 +406,7 @@ encadenados» ya fue aceptada (G-1).
    ```
 
    **Si falla el push:** el problema conocido es el certificado de Fortinet en WSL. La alternativa documentada es empujar
-   desde Git de Windows (`docs/pasos-post-reunion-2026-10-14.md`).
+   desde Git de Windows (`docs/archive/pasos-post-reunion-2026-10-14.md`).
 
 ### 3.9 Deploy en Vercel
 
@@ -656,7 +656,7 @@ Avisa a Claude. Para retrotraer todo, se usa el respaldo (5.3).
   - **Supabase → Logs:** consultas lentas o errores de conexión (el pooler de transacciones, 6543, es el que usa la app).
   - **Retroalimentación de los usuarios:** un canal único para reportes; Claude los clasifica.
   - Revisa que **nadie** dependa de la ruta eliminada «Oportunidades/Mapa» dentro de Clientes.
-- [ ] **Anotar en `odd/tasks/lanzamiento-v2-fin-de-semana.md`** la hora real de cada paso, los resultados y los
+- [ ] **Anotar en `odd/archive/lanzamiento-v2-fin-de-semana.md`** la hora real de cada paso, los resultados y los
   incidentes (R9).
 - [ ] Qué se queda fuera del lanzamiento (resto de v7, cierre/suspensión de proyectos, importación de gastos por Excel)
   sigue en el plan para después.

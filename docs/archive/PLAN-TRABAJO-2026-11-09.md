@@ -1,13 +1,13 @@
 # Plan de trabajo — 2026-11-09
 
-Copia local de `docs/plan-trabajo-restante.md` §12 (rama `fix/proyectos-ficha-prototipo`). Plan de limpieza: `docs/plan-limpieza-codigo.md`.
+Copia local de `docs/archive/plan-trabajo-restante.md` §12 (rama `fix/proyectos-ficha-prototipo`). Plan de limpieza: `docs/plan-limpieza-codigo.md`.
 
 ### Corte del 2026-11-08 y plan del 2026-11-09
 
 ### Hecho en esta jornada
 
 Rama `fix/proyectos-ficha-prototipo` (sin push): T10 (lista de diferencias con el prototipo,
-`docs/ux-crm-2026-11/t10-diferencias-prototipo.md`), T14 (cabecera común C1–C12), T11 (Documentos sin los puntos
+`docs/archive/ux-crm-2026-11/t10-diferencias-prototipo.md`), T14 (cabecera común C1–C12), T11 (Documentos sin los puntos
 de API), T12 (seguimientos de T8/T9 y código muerto) y T15 (ajustes S de Resumen, Finanzas e Historial). Pruebas:
 `vitest --dir src` 399 archivos / 4767 pruebas, `tsc` 0, ESLint 0, e2e `proyectos-v2` 31/31. Revisión nativa en
 cinco tramos, los cinco aprobados y confirmados; 26 observaciones no bloqueantes (L13 de

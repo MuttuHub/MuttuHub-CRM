@@ -80,3 +80,6 @@ tmp/plantilla-demo/
 /playwright-report-verify/
 /test-results-ci/
 /playwright-report-ci/
+
+# Impeccable design tool (local config and cache)
+.impeccable/

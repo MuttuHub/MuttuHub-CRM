@@ -136,7 +136,7 @@ describe("buildDemoFlujoData", () => {
   })
 
   // D4: the board offers «Pasar a nuevo proyecto →» on a completed commercial task of a GANADA opportunity with no
-  // project; without one the demo cannot show that action (docs/plan-trabajo-restante.md:229).
+  // project; without one the demo cannot show that action (docs/archive/plan-trabajo-restante.md:229).
   it("leaves a completed commercial task on a free GANADA opportunity, so the board offers «Pasar a nuevo proyecto →»", () => {
     const libres = new Set(data.oportunidades.filter((o) => o.estado === "GANADA").map((o) => o.id))
     const acciones = data.tareas.map((t) => {

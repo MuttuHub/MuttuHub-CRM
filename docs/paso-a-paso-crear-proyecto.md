@@ -4,7 +4,7 @@ Guía para crear un proyecto en el módulo **Proyectos** y completar su informac
 Sirve para seguirla en la demo y para compartirla con quienes usarán el módulo. La creación ya no es un diálogo: es
 la página `/proyectos/nuevo`, con cinco pasos (**General**, **Metas**, **Cronograma**, **Presupuesto** y
 **Revisión**). Los textos entre comillas o en negrita son los que muestra la interfaz (verificados contra el código
-el 2026-10-14). Para el recorrido completo del módulo, ver `docs/guia-prueba-proyectos.md`.
+el 2026-10-14). Para el recorrido completo del módulo, ver `docs/archive/guia-prueba-proyectos.md`.
 
 ## 1. Prerrequisitos
 
@@ -142,7 +142,7 @@ página baja hasta él):
 - Camino B: "Selecciona el cliente." y "El nombre del proyecto es obligatorio."
 
 Los pasos 2 a 5 validan al guardar (plantilla, presupuesto y programación); sus mensajes están en
-`docs/guia-prueba-proyectos.md`. El paso 5 no revalida: **Aprobar línea base** responde con las precondiciones pendientes.
+`docs/archive/guia-prueba-proyectos.md`. El paso 5 no revalida: **Aprobar línea base** responde con las precondiciones pendientes.
 
 ## 6. Después de crear: completar los pasos y aprobar la línea base
 
@@ -186,7 +186,7 @@ Orden recomendado:
 - Crear el proyecto **consume** la oportunidad elegida: pasa a ejecución y deja de ser elegible. Para restaurar
   (**borra los datos locales**; solo Docker local), en este orden: `npm run db:migrate:reset:local -- --force`,
   `npm run db:seed:local`, `npm run db:demo:seed-projects:local -- --apply` y
-  `npm run db:demo:seed-flujo:local -- --apply`. Detalle en `odd/tasks/demo-proyectos-2026-10-14.md`.
+  `npm run db:demo:seed-flujo:local -- --apply`. Detalle en `odd/archive/demo-proyectos-2026-10-14.md`.
 - No corras la suite de pruebas mientras se ensaya o se demuestra: las pruebas de invariantes crean y borran un
   proyecto `sdd-invariant-*` en la base local.
 - Todo comando que toque la base debe usar `.env.local`, nunca el `.env` de la raíz.

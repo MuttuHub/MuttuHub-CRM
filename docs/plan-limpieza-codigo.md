@@ -40,14 +40,14 @@ comportamiento de la aplicación. Evidencia tomada de la rama `fix/proyectos-fic
 | **L3 · Formateadores únicos** | Crear `src/lib/format/fechas.ts` y `src/lib/format/numeros.ts` (fecha de calendario, instante, día-mes, mes corto, COP, porcentaje, entero) con pruebas; migrar los usos por módulo (proyectos, CRM, kanban, impresión), un PR por módulo | M | Ningún `Intl.*Format` fuera de `lib/format`; una regla de ESLint (`no-restricted-syntax`) lo impide |
 | **L4 · Partir `hooks/projects.ts`** | `src/hooks/projects/{keys,types,estructura,ejecucion,gastos,presupuesto,documentos,versiones,kpis,descargas}.ts` con un `index.ts` que reexporta todo, así ningún import cambia en el primer paso | M | Ningún archivo de hooks pasa de ~500 líneas; los imports siguen funcionando |
 | **L5 · Ordenar `components/proyectos`** | Mover los 58 archivos de la raíz a carpetas por sección (`ficha/*`, `portafolio/`, `estructura/`, `importar/`, `compartido/`); terminar de llevar `ProjectFinanciero`, `ProjectGastos` y `ProjectHistorial` dentro de `ficha/` | M | La raíz solo tiene `index`/compartidos; cada sección de la ficha vive en su carpeta |
-| **L6 · Documentos y pruebas** | Archivar `odd/tasks` cerrados en `odd/archive/`; un solo plan vigente (`docs/plan-trabajo-restante.md`); guías publicadas solo en un formato fuente (md) y el resto generado; sacar `voy-a-hacer-un-synthetic-rabin.md`; decidir por cada spec e2e fuera de CI si entra o se borra | S–M | `docs/` sin duplicados; los 15 specs o corren en CI o no existen |
+| **L6 · Documentos y pruebas** | Archivar `odd/tasks` cerrados en `odd/archive/`; un solo plan vigente (`docs/pendientes.md`); guías publicadas solo en un formato fuente (md) y el resto generado; sacar `voy-a-hacer-un-synthetic-rabin.md`; decidir por cada spec e2e fuera de CI si entra o se borra | S–M | `docs/` sin duplicados; los 15 specs o corren en CI o no existen |
 | **L7 · Convención de nombres** | Escribir la convención (por ejemplo: identificadores en inglés, términos de dominio en español sin traducir, permisos siempre `can*`) y aplicarla **solo a código nuevo** y a lo que se mueva en L5 | S | Convención en `AGENTS.md` y aplicada en las revisiones |
 | **L8 · Componentes grandes** | Partir los 18 `.tsx` de más de 500 líneas cuando una tarea los toque (container + presentacionales, como ya hace la ficha) | continuo | Cada componente tocado queda por debajo de ~400 líneas |
 
 **Orden sugerido:** L0 → L1 → L2 → L3 (proyectos primero) → L4 → L5 → L6, con L7 y L8 de forma continua. L0 a L2
 caben en uno o dos días; L3 a L5 son una semana repartida en PRs chicos.
 
-**Estado:** L0 cerrado el 2026-11-10 (detalle en §13 de `docs/plan-trabajo-restante.md`). L6, parte de documentos,
+**Estado:** L0 cerrado el 2026-11-10 (detalle en §13 de `docs/archive/plan-trabajo-restante.md`). L6, parte de documentos,
 avanzada el 2026-11-10: un solo plan vigente, planes duplicados e históricos en `docs/archive/` y
 `voy-a-hacer-un-synthetic-rabin.md` eliminado. Siguen abiertos: `odd/archive/`, guías en un solo formato y los specs
 e2e fuera de CI.

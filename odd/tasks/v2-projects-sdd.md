@@ -7,7 +7,7 @@
 | Status | **SDD RE-SCOPED FOR A DIRECT IMPLEMENTATION — nothing implemented yet**. No code, schema, migration or data changed by this document. |
 | Date | 2026-09-29 (re-scoped 2026-09-30) |
 | Author | Single SDD writer (delegated), for user `agutierrezreginodev` |
-| Backbone | `odd/tasks/v2-projects-and-clients-plan.md` (slice IDs S0–S10 and task IDs kept stable) |
+| Backbone | `odd/archive/v2-projects-and-clients-plan.md` (slice IDs S0–S10 and task IDs kept stable) |
 | PO sources | RF v2.0 Módulo Proyectos (2026-09-28) → scratchpad `rf.txt`; Estructura del detalle técnico y financiero v1.0 → scratchpad `est.txt`; RF Detalle de Cliente (2026-09-10) → scratchpad `clientes.txt` (scratchpad = `/tmp/claude-1000/-mnt-c-Users-Adrian-Documents-MuttuHub-CRM/271358b0-5ea7-45e9-96f6-1ae64377aa25/scratchpad/`; the originals are the `.docx` files in `~/Downloads`) |
 | Branch | `feat/projects-v2`, created from `main` (`11e9bc1`). The v1 Projects module was never shipped: `main` has no projects models or migrations and production has 0 rows in proyectos/metas/actividades. |
 | Artifact store | This file (openspec-style content in one ODD feature document). Engram mirror: topic `odd/v2-projects-sdd/tasks` (to be created by the orchestrator, not by this writer). |
@@ -65,7 +65,7 @@ is active there).
 ### 0.4 Revision
 2026-09-30 — re-scoped for a direct implementation; the v1 module was never shipped, so the coexistence
 apparatus (flag, expand/backfill/switch/contract, v1 test retirement, S9.6) was removed; ODD-01..ODD-04 in
-`odd/tasks/v2-projects-execution.md`.
+`odd/archive/v2-projects-execution.md`.
 
 2026-09-30 (second pass) — recalibrated the document against `main` @ `11e9bc1`. Two assumptions were still
 stale and are now corrected throughout: (1) the **projects tables do not exist** on `main` (no `Proyecto`,
@@ -107,7 +107,7 @@ direct path: there is no v1 data to convert.)
 Two findings discovered while writing this SDD that change the plan:
 1. **Hosting upload limit (UNVERIFIED, high impact).** The app is deployed on Vercel (VERIFIED `README.md:14`).
    Vercel functions document a ~4.5 MB request-body limit, and the remote bucket `muttu-docs` is configured at
-   10 MB (VERIFIED `docs/plan-supabase-manana.md:53`). Raising uploads to 25 MB through a route handler will not
+   10 MB (VERIFIED `docs/archive/plan-supabase-manana.md:53`). Raising uploads to 25 MB through a route handler will not
    work on production as-is → new tasks **S0.8** (verify) and **S0.9** (25 MB policy + direct-to-storage signed
    upload if confirmed).
 2. **Inconsistent current limits.** `src/lib/api/files.ts:9` = 10 MB (documents, project supports) while
@@ -1922,7 +1922,7 @@ documentation corrections**, not the openspec edit. Verified 2026-10-02: `git ch
 
 - **Goal (original wording):** record the 2026-09-29 USER-RESOLVED decisions and the PO answers when they arrive; mark the six v1
   openspec changes as superseded (no archive into main specs).
-- **Files:** `odd/tasks/v2-projects-and-clients-plan.md` (decision table already updated — add a "see SDD" link),
+- **Files:** `odd/archive/v2-projects-and-clients-plan.md` (decision table already updated — add a "see SDD" link),
   `openspec/changes/{proyecto-financiero-tab,proyecto-legalizacion-tab,proyecto-metas-tab,proyecto-soportes-tab,tablero-gerencial-unificado,admin-umbrales-editables}/proposal.md`
   (prepend a "Status: SUPERSEDED by odd/tasks/v2-projects-sdd.md (2026-09-29)" line). Note: `proyecto-financiero-tab`
   `proposal.md`/`design.md` are currently **untracked** (git status) — ask the user whether to commit them as-is
@@ -1994,7 +1994,7 @@ honour 25 MB — **D-04 is resolved to the signed direct upload of ADR-13**. Ful
 - **Goal:** turn R-02 into facts before raising limits (DP-10).
 - **Checks (read-only; no remote writes):** (1) Vercel function request-body limit for the current plan
   (docs/dashboard, by the user); (2) remote bucket `muttu-docs` `file_size_limit` (documented 10 MB,
-  `docs/plan-supabase-manana.md:53`) — the user reads it in the Supabase dashboard; (3) local
+  `docs/archive/plan-supabase-manana.md:53`) — the user reads it in the Supabase dashboard; (3) local
   `supabase/config.toml:118` = 50 MiB (VERIFIED); (4) API routes bypass `src/proxy.ts` (VERIFIED matcher excludes
   `api`, so `proxyClientMaxBodySize` does not apply — Next doc
   `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/proxyClientMaxBodySize.md`);
@@ -2214,7 +2214,7 @@ R-01 cell was corrected: the no-bypass refusal lives in the guarded entry points
 
 - **Goal:** keep the measured production state and the migration drift in the plan of record so no future
   promotion starts from a false model of production.
-- **Files:** this document (§6.5, §6.7, §6.8, §6.9) and `odd/tasks/v2-projects-execution.md`. Docs only.
+- **Files:** this document (§6.5, §6.7, §6.8, §6.9) and `odd/archive/v2-projects-execution.md`. Docs only.
 - **TDD:** n/a. **Acceptance:** §6.9 carries the measured numbers; R-16 and D-10 exist; §6.5 warns about the phantom
   migration and forbids `prisma migrate dev` against production.
 - **Deps:** none. **Gate:** the cleanup itself (D-10) is the user's and is explicitly **out of scope** here — this
@@ -3354,7 +3354,7 @@ never to a v1→v2 migration, which does not exist.
 | Date | Task | Route | Commit | Checks (observed) | RDD tier / outcome | Notes |
 |---|---|---|---|---|---|---|
 | 2026-09-29 | SDD | delegated writer | — (not committed) | — | — | This document created; no code changed |
-| 2026-09-30 | Re-scope for the direct path | orchestrator + delegated writer (partial) | — (same commit as this re-scope) | 5 coexistence-only tasks removed; `feature_projects_v2` / `PROJECTS_V2_OVERRIDE` / `src/lib/features.ts` / `REQ-FLAG` / S9.6 / v1-backfill references eliminated except in §0.4 and the §5.13 tombstone; task count 71 → 66; no source code touched | — | v1 module was never shipped; see `odd/tasks/v2-projects-execution.md` ODD-01..04 |
+| 2026-09-30 | Re-scope for the direct path | orchestrator + delegated writer (partial) | — (same commit as this re-scope) | 5 coexistence-only tasks removed; `feature_projects_v2` / `PROJECTS_V2_OVERRIDE` / `src/lib/features.ts` / `REQ-FLAG` / S9.6 / v1-backfill references eliminated except in §0.4 and the §5.13 tombstone; task count 71 → 66; no source code touched | — | v1 module was never shipped; see `odd/archive/v2-projects-execution.md` ODD-01..04 |
 | 2026-09-30 | Recalibration pass 2 against `main` | orchestrator | same commit | Verified with `git show main:prisma/schema.prisma`: all nine projects models are absent → "extended" markers removed and ADR-02 rewritten as design continuity, not reuse. Legacy-data requirements and decision rows rewritten or retired. `npx tsc` evidence on the primitives branch | — | §0.4 second pass |
 | 2026-09-30 | **DB-safety root cause fixed** | orchestrator | `96c4c5c` | `prisma/local-env.ts` + `prisma/require-local-db.ts` + 14 tests; `npx prisma migrate status` now reports `127.0.0.1:54322`; a remote target raises `NonLocalDatabaseError` without credentials; suite 116 files / 1041 tests green in 52 s (was 86 s, because the DB test now hits local Docker); `tsc` 0 errors | — | Absorbs the guard half of S0.6 and supersedes PR #55's seed guard; `db:*:local` scripts added |
 | 2026-09-30 | **S0.5 pure week and money libraries** | orchestrator (inline, TDD) | see the commit after `93eac47` | RED: both test files failed to resolve their modules. GREEN: **36 tests** (17 `weeks` + 19 `money`); `tsc` 0 errors; eslint clean; `rg -n "parseFloat|Number\(" src/lib/proyectos/money.ts` **empty**; no `@/lib/db` or `next/*` import | — | Deviations: `formatCOP` renders `"$ 59.500.000"` (space, matching Intl `es-CO`) computed in bigint; ES2017 target untouched so `BigInt(...)` replaces bigint literals; `dateToWeek` dropped (no caller) |
@@ -3692,14 +3692,14 @@ Reprogramación, Cronograma, Entregables), Semáforo técnico / financiero (Verd
 retraso, Ficha financiera, Corte, Tablero gerencial, Plantilla, Gerencia, Coordinador, "no confirmado".
 
 ### 8.5 References
-- Plan: `odd/tasks/v2-projects-and-clients-plan.md` (slices, mapping, decisions).
+- Plan: `odd/archive/v2-projects-and-clients-plan.md` (slices, mapping, decisions).
 - PO: RF v2.0 (`rf.txt`), Estructura v1.0 (`est.txt`), Detalle de Cliente (`clientes.txt`) — scratchpad paths §0.
 - Code (VERIFIED): `prisma/schema.prisma`, `src/lib/permissions.ts`, `src/lib/semaforo.ts`, `src/lib/catalogs.ts:163-170`,
   `src/lib/settings.ts`, `src/lib/api/{files,errors,handler,audit,projects,crm}.ts`, `src/app/api/v1/projects/**`,
   `src/app/api/v1/rubros/**`, `src/app/api/v1/settings/route.ts`, `src/app/api/v1/dashboard/projects/route.ts`,
   `src/app/api/v1/clients/[id]/opportunities/[opportunityId]/project/route.ts`, `src/app/api/v1/tasks/[id]/attachments/route.ts`,
   `src/proxy.ts`, `prisma/{load-local-env,local-env,seed}.ts`, `prisma/invariant.test.ts`, `scripts/seed-proyectos-demo.ts`,
-  `vitest.config.ts`, `package.json`, `supabase/config.toml`, `docs/plan-supabase-manana.md`, `docs/guia-demo.md`, `README.md`.
+  `vitest.config.ts`, `package.json`, `supabase/config.toml`, `docs/archive/plan-supabase-manana.md`, `docs/guia-demo.md`, `README.md`.
 - Next 16 docs: `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/proxyClientMaxBodySize.md`
   (proxy-only body buffering; API routes are outside the proxy matcher here).
 - Visual plan: `odd/tasks/v6-visual-alignment.md` (V2.5–V2.8, V2.11 ON HOLD).

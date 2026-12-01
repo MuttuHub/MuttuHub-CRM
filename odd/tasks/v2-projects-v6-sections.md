@@ -1,6 +1,6 @@
 # Muttu Hub v2 — S14 Projects sections brought to the v6 design (incl. the S-curve)
 
-Parent plans: `odd/tasks/v2-projects-sdd.md`, `odd/tasks/v2-ui-v6-base.md` (S13, done: tokens, primitives, surfaces, guards). Delivery chain: `odd/tasks/v2-projects-delivery-chain.md`.
+Parent plans: `odd/tasks/v2-projects-sdd.md`, `odd/tasks/v2-ui-v6-base.md` (S13, done: tokens, primitives, surfaces, guards). Delivery chain: `odd/archive/v2-projects-delivery-chain.md`.
 Branch: `feat/projects-v2`. Feature id: `v2-projects-v6-sections`. Engram mirror topic: `odd/v2-projects-v6-sections/tasks`.
 Design sources (the user's Claude Design exports, dark-only): `Muttu Hub v6.dc.html`, `Pantallas - Documento Proyectos.dc.html`, `Requerimientos vs pantallas.dc.html` in
 `/mnt/c/Users/Adrian/Downloads/Web app views creation/`. Rendered design shots (session scratchpad): `.../scratchpad/uicmp/design-07..19-*.png`; current app shots: `.../scratchpad/uiafter-u6c/`.

@@ -55,7 +55,7 @@ Nadie ha visto esto con ojos humanos en un navegador, solo tests y capturas auto
 
 Anota qué pantalla y qué viste si algo falla, y se lo pasas a Claude.
 
-Qué decirle a tu jefe como límites (detalle en `docs/guia-prueba-proyectos.md` §6): PDF no existe (solo Excel); no se puede cerrar ni cancelar un proyecto desde la interfaz; los umbrales de los semáforos están sin confirmar; todo está en local, no desplegado; el diseño no se ha comprobado en un teléfono real.
+Qué decirle a tu jefe como límites (detalle en `docs/archive/guia-prueba-proyectos.md` §6): PDF no existe (solo Excel); no se puede cerrar ni cancelar un proyecto desde la interfaz; los umbrales de los semáforos están sin confirmar; todo está en local, no desplegado; el diseño no se ha comprobado en un teléfono real.
 
 ## 4. Decisiones que están esperando respuesta
 
@@ -112,7 +112,7 @@ Notas: `db:migrate:reset:local` puede ejecutar el seed por su cuenta (comportami
 ## 7. Entrega: PRs encadenados
 
 - Estrategia elegida: **Feature Branch Chain** (una rama de integración con un PR "tracker" en borrador; cada unidad apunta a la anterior). Mezclar estrategias no está permitido.
-- El plan completo (21 unidades, commits por unidad, dependencias, archivos conflictivos y commits de arreglo por fusionar) está en `odd/tasks/v2-projects-delivery-chain.md`. El orden lo fuerzan las migraciones y es estrictamente serial.
+- El plan completo (21 unidades, commits por unidad, dependencias, archivos conflictivos y commits de arreglo por fusionar) está en `odd/archive/v2-projects-delivery-chain.md`. El orden lo fuerzan las migraciones y es estrictamente serial.
 - **No se ha creado ninguna rama de la cadena, ni push, ni PR.** Empezar es decisión tuya; Claude puede armar la cadena solo en local, unidad por unidad, con cherry-pick y verificando cada una.
 - Antes de publicar: un mantenedor debe aceptar `size:exception`, y conviene dejar la UI en un estado estable (después de U3).
 

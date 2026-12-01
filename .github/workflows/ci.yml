@@ -81,7 +81,7 @@ jobs:
           path: coverage/
           if-no-files-found: ignore
 
-  # L66 of odd/tasks/t14-gasto-por-actividad.md: until now the only place that
+  # L66 of odd/archive/t14-gasto-por-actividad.md: until now the only place that
   # compiled the app was the Build step inside `e2e`, so a PR could merge with
   # `unit` and `e2e` green and the deployment broken (the S11 incident of
   # 2026-11-15: 5205 tests green, Vercel preview dead). This job is that check on

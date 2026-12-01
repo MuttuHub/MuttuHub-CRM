@@ -217,13 +217,13 @@ Censo de casillas en `odd/tasks/`: **108 `[x]` / 77 `[ ]`**. Los 54 abiertos de 
 * `close-phase-1` → **`PASS_WITH_CONDITION`** (`verify-report.md:249`): *"resolve B1 (owner-of-data sign-off) and B2 (`tasks.md` checkbox update) before archiving"*. **Ambos blockers siguen abiertos.** El reporte es de altísima calidad: matriz de cumplimiento requisito→archivo:línea, tabla de sentinelas de regresión (`git diff origin/main -- src/app/api/v1/documents/route.test.ts` → vacío) y evidencia de ejecución.
 * `oportunidades-comerciales` → **`PASS WITH WARNINGS`** (`verify-report.md:171`), *"CRITICAL: None"*, 36/36 tasks, con 5 WARNINGs (uno de formato de evidencia TDD, uno de cobertura de UI en `entity-dialogs.test.tsx`, y el bloqueo del runtime nativo `sdd-attempt` por `changed_line_budget_exceeded`).
 
-**(c) El "ledger" — tres generaciones, y la principal está abandonada.** `odd/tasks/v2-projects-execution.md:3-4` lo dice por escrito:
+**(c) El "ledger" — tres generaciones, y la principal está abandonada.** `odd/archive/v2-projects-execution.md:3-4` lo dice por escrito:
 
 > *"**Nota (2026-10-12):** este ledger dejó de mantenerse el 2026-10-07 (S2.6). El estado actual (S0–S14 hechos, 268 commits sobre `6bee83f`, 0 publicados) vive en los ledger por slice `odd/tasks/v2-projects-s*-execution.md`"*
 
 La tercera generación es externa: temas Engram + el *"ledger nativo"* (`HANDOFF-contexto-sesion.md:35`: *"Intent asentado en ledger nativo (`sdd-attempt settle` → complete)"*).
 
-**El paso de verificación independiente es real, no retórico:** cada entrada de `Progress` publica conteos exactos de suite/tsc/guards; los `verify-report.md` de OpenSpec re-ejecutan los comandos y citan archivo:línea de forma verificable; y `odd/tasks/v2-projects-s26-membership.md:128` **registra su propia deuda de verificación**: *"**Still pending**: the native review of this slice (`baseRef = 771a541`) and its ledger row."* (Ese commit existe: `git cat-file -t 771a541` → `commit`.)
+**El paso de verificación independiente es real, no retórico:** cada entrada de `Progress` publica conteos exactos de suite/tsc/guards; los `verify-report.md` de OpenSpec re-ejecutan los comandos y citan archivo:línea de forma verificable; y `odd/archive/v2-projects-s26-membership.md:128` **registra su propia deuda de verificación**: *"**Still pending**: the native review of this slice (`baseRef = 771a541`) and its ledger row."* (Ese commit existe: `git cat-file -t 771a541` → `commit`.)
 
 ### 4.2 Deriva cuantificada
 
@@ -335,7 +335,7 @@ $ (tamaño de .git en disco) -> 19.241.698 bytes (6.879 archivos)
 |---|---|---|
 | 620.458 | `package-lock.json` | 5 revisiones (504–620 KB cada una) |
 | 619.915 / 604.568 / 602.528 / 522.193 / 504.072 | `package-lock.json` (histórico) | |
-| 504.072 | `docs/muttu-hub-v2.html` | entregable de diseño, 1 copia |
+| 504.072 | `docs/archive/muttu-hub-v2.html` | entregable de diseño, 1 copia |
 | 332.420 | `odd/tasks/v2-projects-sdd.md` | **35 commits lo tocaron**; ~15 copias históricas entre 281 KB y 332 KB |
 
 O sea: **la historia de git es pequeña (18 MiB)** y **nunca se commiteó output de build**. El peso está en el disco de trabajo y en el historial de un único markdown de 332 KB reescrito 35 veces.

@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { login, type Role } from "./helpers";
 
 // Acceptance of the PO document «Hub-proyectos261110» on screen: one test per «Se acepta si» criterion
-// (odd/tasks/e2e-aceptacion-po-261110.md, S1–S35). The spec builds its own project with exact numbers, so the
+// (odd/archive/e2e-aceptacion-po-261110.md, S1–S35). The spec builds its own project with exact numbers, so the
 // criteria's figures (4 of 30 weeks, $15.000.000 + $8.000.000, saldo $3.000.000, …) are the ones on screen.
 //
 // The clock is the real one (Bogotá), so the project is anchored on today: it starts on the Monday on or before

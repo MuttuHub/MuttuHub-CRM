@@ -1,6 +1,6 @@
 # Índice de documentación
 
-Qué documento manda para cada cosa, y cuáles quedaron como registro histórico. Actualizado el **2026-11-10**.
+Qué documento manda para cada cosa, y cuáles quedaron como registro histórico. Actualizado el **2026-11-30**.
 
 Leyenda: **Vigente** (describe el estado actual) · **Referencia** (sigue siendo útil, no es normativo) ·
 **Histórico** (registro de una etapa cerrada; no actualizar) · **Feature** (plan de trabajo en `odd/tasks`).
@@ -10,69 +10,69 @@ Leyenda: **Vigente** (describe el estado actual) · **Referencia** (sigue siendo
 | Documento | Estado | Para qué |
 |---|---|---|
 | [`../README.md`](../README.md) | **Vigente** | Stack, módulos, permisos, puesta en marcha, variables, pruebas y despliegue |
+| [`pendientes.md`](pendientes.md) | **Vigente** | **Única lista viva de pendientes.** Ahí se cargan los requerimientos nuevos y de ahí se borran los cerrados |
 | [`despliegue-y-portabilidad.md`](despliegue-y-portabilidad.md) | **Vigente** | Servicios, acoplamientos a Supabase y plan de migración (Railway Pro) |
-| [`plan-trabajo-restante.md`](plan-trabajo-restante.md) | **Vigente** | **Fuente única de lo pendiente.** La sección 0 dice qué queda abierto; ahí se cargan los requerimientos nuevos |
-| [`plan-limpieza-codigo.md`](plan-limpieza-codigo.md) | **Vigente** | Fases L0–L8 de limpieza de código (anexo técnico del plan) |
-| [`guia-uso-proyectos-v2.md`](guia-uso-proyectos-v2.md) · [`.html`](guia-uso-proyectos-v2.html) · [`.pdf`](guia-uso-proyectos-v2.pdf) | **Vigente** | Guía de usuario del módulo de Proyectos + anexo de validación para la PO |
+| [`plan-limpieza-codigo.md`](plan-limpieza-codigo.md) | **Vigente** | Fases L0–L8 de limpieza de código |
+| [`guia-uso-proyectos-v2.md`](guia-uso-proyectos-v2.md) · [`.html`](guia-uso-proyectos-v2.html) · [`.pdf`](guia-uso-proyectos-v2.pdf) | **Vigente** | Guía de usuario del módulo de Proyectos y anexo de validación para la PO (el .html está desactualizado respecto al .md) |
+| [`proceso-proyectos-desde-cero.md`](proceso-proyectos-desde-cero.md) · [`.html`](proceso-proyectos-desde-cero.html) · [`.pdf`](proceso-proyectos-desde-cero.pdf) | **Vigente** | El proceso completo de un proyecto, de la oportunidad al cierre |
+
+## Pendientes y decisiones
+
+| Documento | Estado | Para qué |
+|---|---|---|
+| [`informe-pendientes-2026-11-27.md`](informe-pendientes-2026-11-27.md) | **Referencia** | Foto de lo pendiente al 2026-11-27 y respuestas de la PO del 2026-11-30 (§7) |
+| [`plan-trabajo-2026-11-28.md`](plan-trabajo-2026-11-28.md) | **Referencia** | Plan por bloques que siguió al informe |
+| [`checklist-aceptacion-po-2026-11-10.md`](checklist-aceptacion-po-2026-11-10.md) | **Referencia** | Criterios de aceptación de la PO; se archiva al cerrar EV-08 |
 
 ## Producto y requisitos
 
 | Documento | Estado | Para qué |
 |---|---|---|
 | [`Muttu_Hub_PRD_v2.md`](Muttu_Hub_PRD_v2.md) | **Referencia** | PRD de la plataforma (no cubre el módulo de Proyectos) |
-| [`plan-accion-requerimientos-v7.md`](plan-accion-requerimientos-v7.md) | **Referencia** | Requerimientos del prototipo v7; ejecutado en parte |
-| [`../odd/tasks/v7-gap-analysis.md`](../odd/tasks/v7-gap-analysis.md) | **Referencia** | Brechas v6 → v7 por pantalla |
-| [`brief-video-direccion.md`](brief-video-direccion.md) | **Referencia** | Guion y criterios del video de dirección |
+| [`brief-video-direccion.md`](brief-video-direccion.md) | **Referencia** | Guion, identidad y funciones para el video de dirección |
+| [`proposals/`](proposals/) | **Referencia** | Propuestas sin implementar |
 
 ## Operación
 
 | Documento | Estado | Para qué |
 |---|---|---|
-| [`runbook-lanzamiento-v2.md`](runbook-lanzamiento-v2.md) | **Histórico ejecutado** | Cómo se migró y desplegó v2 el 2026-10-19; sirve de plantilla para la próxima ventana |
-| [`../odd/tasks/lanzamiento-v2-fin-de-semana.md`](../odd/tasks/lanzamiento-v2-fin-de-semana.md) | **Histórico** | Plan, decisiones y evidencia del lanzamiento |
-| [`../odd/tasks/plan-emergencia-lanzamiento-v2.md`](../odd/tasks/plan-emergencia-lanzamiento-v2.md) | **Histórico** | Vuelta atrás de emergencia |
-| [`archive/analisis/`](archive/analisis/) | **Histórico** | Auditoría profunda del 2026-10-13 (commits, arquitectura, seguridad, pruebas) |
+| [`runbook-lanzamiento-v2.md`](runbook-lanzamiento-v2.md) | **Vigente** | Respaldo, ensayo sobre copia de producción, migración y vuelta atrás. Plantilla para cada migración |
+| [`archive/DIAGNOSTICO-SEED-CLOUD.md`](archive/DIAGNOSTICO-SEED-CLOUD.md) | **Histórico** | Incidente del seed en producción (2026-09-22); motivo del guard anti-producción |
 
-## Demos, guías y material de apoyo
+## Guías y material de apoyo
 
 | Documento | Estado | Para qué |
 |---|---|---|
+| [`guias/`](guias/) | **Vigente** | Guías de carga de proyectos (general, CedeTextil, Vía Perimetral) y la plantilla de CedeTextil para llenar |
 | [`guia-demo.md`](guia-demo.md) | **Referencia** | Grabar una demo local con datos sembrados |
-| [`libreto-demo-proyectos-2026-10-14.md`](libreto-demo-proyectos-2026-10-14.md) | **Histórico** | Libreto de la demo de Proyectos |
-| [`paso-a-paso-crear-proyecto.md`](paso-a-paso-crear-proyecto.md) | **Referencia** | Detalle del asistente de creación; la guía vigente lo resume |
-| [`guia-prueba-proyectos.md`](guia-prueba-proyectos.md) | **Histórico** | Guía de prueba de las slices S0–S14 |
+| [`paso-a-paso-crear-proyecto.md`](paso-a-paso-crear-proyecto.md) | **Referencia** | Detalle del asistente de creación |
 | [`patrones-responsive.md`](patrones-responsive.md) | **Referencia** | Patrones de layout y breakpoints |
-| [`pasos-post-reunion-2026-10-14.md`](pasos-post-reunion-2026-10-14.md) | **Histórico** | Acuerdos tras la reunión con el cliente |
 
-## Históricos de etapas cerradas
+## Archivo
 
-| Documento | Estado |
-|---|---|
-| [`cierre-fase-1-tablero-global.md`](cierre-fase-1-tablero-global.md) | **Histórico** |
-| [`cierre-plan-40-20.md`](cierre-plan-40-20.md) | **Histórico** |
-| [`plan-supabase-manana.md`](plan-supabase-manana.md) | **Histórico** |
-| [`archive/pendientes/`](archive/pendientes/) | **Histórico** (deuda y mejoras de fases anteriores; lo vigente está en `plan-trabajo-restante.md`) |
-| [`archive/pendientes-v7.md`](archive/pendientes-v7.md) | **Histórico** (inventario v7 al 2026-10-19, absorbido por `plan-trabajo-restante.md`) |
-| [`archive/pasos-siguientes.md`](archive/pasos-siguientes.md) | **Histórico** |
-| [`archive/PLAN-TRABAJO-2026-11-08.md`](archive/PLAN-TRABAJO-2026-11-08.md) · [`-09`](archive/PLAN-TRABAJO-2026-11-09.md) | **Histórico** (planes diarios; su contenido está en las secciones 11–12 del plan) |
-| [`archive/DIAGNOSTICO-SEED-CLOUD.md`](archive/DIAGNOSTICO-SEED-CLOUD.md) | **Histórico** (incidente del seed en producción, 2026-09-22; motivo del guard anti-producción) |
-| [`proposals/`](proposals/) | **Histórico** |
+Todo lo de [`archive/`](archive/) es **histórico**: planes vencidos, etapas cerradas, el backlog anterior
+(`archive/plan-trabajo-restante.md`), las guías de prueba de cada sprint, el prototipo `muttu-hub-v2.html`, las
+capturas y prototipos de `ux-crm-2026-11/`, los `.docx` de requerimientos de la PO y la auditoría de
+`archive/analisis/`. No se actualizan; si algo de ahí sigue abierto, está en [`pendientes.md`](pendientes.md).
 
 ## Trabajo en curso (`odd/tasks`)
 
 Cada feature tiene su documento con `## Specs` (numeradas `S#`), `## Tasks` y `## Log`. El estado se lee en las
-casillas de cada tarea, no aquí.
+casillas de cada tarea, no aquí. Los documentos de features cerradas están en [`../odd/archive/`](../odd/archive/).
 
 | Documento | Tema |
 |---|---|
-| [`../odd/tasks/permisos-proyectos-por-rol.md`](../odd/tasks/permisos-proyectos-por-rol.md) | Matriz de permisos del 2026-10-19 (implementada) |
-| [`../odd/tasks/documentacion-vigente-y-portabilidad.md`](../odd/tasks/documentacion-vigente-y-portabilidad.md) | Esta actualización documental |
-| [`../odd/tasks/e2e-proyectos-v2.md`](../odd/tasks/e2e-proyectos-v2.md) | Suite e2e de Proyectos |
-| [`../odd/tasks/subir-documentos-proyecto.md`](../odd/tasks/subir-documentos-proyecto.md) | DOC1 |
-| [`../odd/tasks/ux-audit-2026-10-19.md`](../odd/tasks/ux-audit-2026-10-19.md) | **Vigente**: re-auditoría UX con estado por hallazgo |
-| [`../odd/tasks/ux-audit-report-2026-09-23.md`](../odd/tasks/ux-audit-report-2026-09-23.md) | Auditoría UX/UI original (histórico) |
+| [`../odd/tasks/proyectos-redisenio-ui.md`](../odd/tasks/proyectos-redisenio-ui.md) | Rediseño de la ficha de proyecto (T13, T15, advertencias abiertas) |
+| [`../odd/tasks/po-2026-11-10-proyectos.md`](../odd/tasks/po-2026-11-10-proyectos.md) | Requerimientos de la PO del 2026-11-10 |
+| [`../odd/tasks/producto-pendientes-2026-11.md`](../odd/tasks/producto-pendientes-2026-11.md) | B6, V2, V5 y V8 (avisos abiertos) |
+| [`../odd/tasks/e2e-proyectos-v2.md`](../odd/tasks/e2e-proyectos-v2.md) | Suite e2e de Proyectos y specs fuera de CI |
+| [`../odd/tasks/reportes-etiqueta-y-posicion-propia.md`](../odd/tasks/reportes-etiqueta-y-posicion-propia.md) | Posición propia y reportes por etiqueta (espera la prueba en producción) |
+| [`../odd/tasks/v7-alignment.md`](../odd/tasks/v7-alignment.md) | Alineación con el prototipo v7 (queda C1b) |
+| [`../odd/tasks/v2-projects-v6-sections.md`](../odd/tasks/v2-projects-v6-sections.md) · [`v2-ui-v6-base.md`](../odd/tasks/v2-ui-v6-base.md) | Diseño v6 (lo abierto espera diseño) |
+| [`../odd/tasks/v2-projects-sdd.md`](../odd/tasks/v2-projects-sdd.md) | Diseño técnico del módulo de Proyectos v2 |
+| [`../odd/tasks/cedetextil-reemplazo.md`](../odd/tasks/cedetextil-reemplazo.md) · [`prueba-manual-proyectos-v2.md`](../odd/tasks/prueba-manual-proyectos-v2.md) | Carga de CedeTextil y prueba manual |
 
 ## Artefactos que no son documentación
 
-`muttu-hub-v2.html` (prototipo de diseño), `../manual-usuario.html`, `../guia-acceso.html` y los dos PDF de la raíz son
-material de comunicación anterior. Se conservan hasta decidir su limpieza (ver `archive/pendientes-v7.md`, Q5).
+`../manual-usuario.html`, `../guia-acceso.html` y los dos PDF de la raíz son material de comunicación anterior. Se
+conservan hasta decidir su limpieza.

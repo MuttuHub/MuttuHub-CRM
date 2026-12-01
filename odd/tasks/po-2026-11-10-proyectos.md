@@ -1,6 +1,6 @@
 ### T10 — Modelo y claves (L)
 
-Diseño completo en `odd/tasks/po-2026-11-10-parte-2-diseno.md`. Decisiones `D6`–`D10`. Es la rebanada fundacional: si
+Diseño completo en `odd/archive/po-2026-11-10-parte-2-diseno.md`. Decisiones `D6`–`D10`. Es la rebanada fundacional: si
 sale mal, `T11`–`T15` la pagan cinco veces.
 
 - **Esquema (M1–M4).** `lineas_presupuestales.actividad_id` (nullable, FK compuesta `[actividad_id, proyecto_id]`) y la
@@ -41,7 +41,7 @@ propuesta y reprogramación entre meses (`S7`, `S8`) · `T14` gasto por activida
 
 # Plan PO 2026-11-10 — Ajustes de Proyectos (Parte 1) y presupuesto por actividad (Parte 2)
 
-Fuente: `docs/Hub-proyectos261110.docx` («Ajustes y evolución del módulo Proyectos», observaciones de las pruebas del 10 de noviembre de 2026). Rama de trabajo: una por tarea desde `main`.
+Fuente: `docs/archive/Hub-proyectos261110.docx` («Ajustes y evolución del módulo Proyectos», observaciones de las pruebas del 10 de noviembre de 2026). Rama de trabajo: una por tarea desde `main`.
 **Prioridad del documento** (columna «Prioridad» del resumen de la PO, textual): AJ-07 **Alta** · AJ-08 **Alta** · AJ-09 **Alta** · AJ-10 **Media** · EV-01 a EV-08 **«Nuevo alcance»** (es la categoría del pedido, no un nivel de prioridad).
 Entrega: un PR por tarea, CI verde (`unit` + `e2e`) antes de mergear. Runner: `npx vitest run src scripts` (unit/API),
 `npx vitest run prisma/<archivo>` (invariantes, base local), `npx playwright test --config playwright.ci.config.ts` (e2e).
@@ -303,7 +303,7 @@ sesión de agente por tarea) salvo que la tarjeta diga otra cosa.
 | T6 | S2 | Gestor edita/anula con motivo y auditoría; varios archivos y enlaces por gasto; plantilla exige enlace | M | T4, D3 | 1 si toca datos | Hecha: PR #175, `1e6410b` en `main` (`843842b`…`57b2f17`); verificación manual de AJ-07 en local pendiente |
 | T7 | S2 | (Propuesto) Resumen de cambios del periodo en la ficha financiera | S | T6, D4 | — | Hecha: PR #206, `3bbbfbc` en `main` (entró con la integración de T14); verificación manual en local pendiente |
 | T8 | S4 | Alerta «Posible retraso» visible en ficha y Tablero gerencial (la lógica ya existe) | S | — | — | Hecha: PR #170, `261e995` en `main`; verificación manual en local pendiente |
-| T9 | S5–S12 | **Diseño y estimación de la Parte 2** (sin código): modelo de datos, migraciones, plantillas, recarga de CedeTextil | M | D5 | — | Hecha: `odd/tasks/po-2026-11-10-parte-2-diseno.md`; 5 preguntas abiertas para la PO (L21) |
+| T9 | S5–S12 | **Diseño y estimación de la Parte 2** (sin código): modelo de datos, migraciones, plantillas, recarga de CedeTextil | M | D5 | — | Hecha: `odd/archive/po-2026-11-10-parte-2-diseno.md`; 5 preguntas abiertas para la PO (L21) |
 | T10–T15 | S5–S12 | Rebanadas de la Parte 2, definidas por T9 (orientativas abajo) | L en total | T9 | 1 | T10–T14 en `main` (2026-11-14/15: #181–#194, T14 en #206 `3bbbfbc` y T14.5/S11 en #207 `7ba0d2f`); T15 pendiente: necesita volcado de producción |
 
 ### Orden y calendario sugerido
@@ -463,7 +463,7 @@ S11) · T15 recarga de CedeTextil en producción con ensayo (S12).
 - **L2 (2026-11-10):** mapa del código hecho sobre `main` `120c8a9` (explorador de solo lectura) y verificado a mano:
   `curva.ts:135` no pasa `reportes` a `calcularTecnico` (causa de AJ-07); `alertaRetraso` ya existe (AJ-10 es
   cableado); no hay roles por proyecto ni rol «Gerente» (equivale a `GERENCIA`). Limpieza de la base de código cerrada
-  el mismo día (sección 0 de `docs/plan-trabajo-restante.md`).
+  el mismo día (sección 0 de `docs/archive/plan-trabajo-restante.md`).
 - **L3 (2026-11-10, T1):** commit `84aa280` en `fix/aj-07-curva-lee-reportes`, ruta inline. `calcularCurva` y
   `cargarAtencion` cargan los reportes con `cargarReportesPorActividad` (`src/lib/api/tecnico.ts`), el mismo loader
   que ahora usa `loadTecnicoStatus`. Corrección a la tarjeta: `calcularTecnico` calcula `progreso` **sin** `hasta`
@@ -685,7 +685,7 @@ S11) · T15 recarga de CedeTextil en producción con ensayo (S12).
   `modificaciones.test.ts:139` (mi bandera de «discrepancia de regla» salió de leer sólo el armador del cliente).
   **Pendiente real de la Parte 1:** la verificación manual de AJ-07 (el ejemplo de 6,7 puntos y la igualdad
   tarjeta/curva/tabla). **Siguiente:** T7 y el diseño de la Parte 2 (`T9`).
-- **L21 (2026-11-12, T9 hecha):** diseño y estimación de la Parte 2 en `odd/tasks/po-2026-11-10-parte-2-diseno.md`,
+- **L21 (2026-11-12, T9 hecha):** diseño y estimación de la Parte 2 en `odd/archive/po-2026-11-10-parte-2-diseno.md`,
   sin código. Decisión de fondo: la Parte 2 entra **de forma aditiva y compatible en las dos direcciones** —
   `actividad_id` nullable en líneas y gastos, unicidad `[proyecto_id, actividad_id, rubro_id]` con índice parcial
   para las líneas heredadas, y un `codigo_linea` (`R12` viejo, `1.1|R12` nuevo) que reemplaza al código de rubro en
@@ -707,7 +707,7 @@ S11) · T15 recarga de CedeTextil en producción con ensayo (S12).
   queda cerrada en L21 §5. Consecuencia sobre el modelo: `T10` sigue en `L`, se agrega la tabla `gasto_reparto` y
   **cambia el umbral de duplicados de T5**: dos filas con el mismo tercero y documento pasan a ser una factura
   distribuida, no un duplicado.
-- **L23 (2026-11-13, T12 · Carril B de `odd/tasks/plan-2026-11-13-dos-agentes.md`):** pedido del usuario, textual:
+- **L23 (2026-11-13, T12 · Carril B de `odd/archive/plan-2026-11-13-dos-agentes.md`):** pedido del usuario, textual:
   «vamos con el plan para deepseek». `T10` ya estaba en `main` (`0e0de6a`, PR #181) y los PRs #178, #179 y #165
   mergeados, así que el carril arrancó sobre `main` limpio en un worktree propio
   (`feat/t12-actividad-transversal`), no en el directorio compartido con el otro carril.
