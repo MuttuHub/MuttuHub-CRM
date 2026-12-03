@@ -22,8 +22,8 @@ Branch: `feat/reimportar-plantilla` (from main fceea8c4) · Delivery: ask-on-ris
 |---|---|---|---|---|
 | T1 | S2, S7 | inline | done | RED: module missing; GREEN fusion.test.ts 8/8 |
 | T2 | S3, S4 | inline | done | RED 9/10 failed; GREEN validate-reimport 10/10, validate+mapear 112/112 |
-| T3 | S2, S3, S6, S8, S9, S10 | inline | pending | |
-| T4 | S5 | inline | pending | |
+| T3 | S2, S3, S6, S8, S9, S10 | delegated (writer A) | in progress | |
+| T4 | S5 | delegated (writer B) | in progress | |
 | T5 | S1 | inline | pending | |
 
 T1: pure merge (plan × live rows → updates / creates / kept). T2: validation on the merged structure. T3: upsert writer + live-DB invariants. T4: preview API, dialog, OpenAPI, user guide. T5: e2e re-import round trip.
@@ -34,3 +34,10 @@ T1: pure merge (plan × live rows → updates / creates / kept). T2: validation 
 - **L2** (2026-12-03) map: the writer is `importarPlantilla` (`src/lib/api/plantilla-import.ts:540-776`); replace = `borrarEstructura` soft-delete (:563-564) + `crearEstructura`; budget lines matched by `activityCode|rubro_id`, absent ones hard-deleted (409 if they have gastos); preview `contarReemplazo` (:155-164); dialog `src/components/proyectos/import-dialog.tsx` («Se reemplazará…»). V-06/V-08/V-10 (`validate.ts:616,837,916`) assume the workbook is the whole structure. The template no longer exports entregable tipo de medio / indicador unidad (`columns.ts:77-79`). Tests pinning replace: `plantilla-import.test.ts:124,203`, `prisma/plantilla-import.invariant.test.ts:597`, `import-dialog.test.tsx:259`. BORRADOR cannot have gastos/avances (execution writes need EN_EJECUCION). Risk: item 1 (rewrites how stored structure rows change on import).
 - **L3** (2026-12-03) T1: `src/lib/proyectos/plantilla/fusion.ts` `fusionarEstructura(plan, viva, nuevoId)` → per table `crear` / `actualizar` (only real changes, with antes/despues) / `sinCambios` / `conservados`, plus merged code→id maps. A matched objective keeps its order, new ones go after the last; amounts compared as numbers; empty «tipo de medio» / indicador «unidad» keep the live value (S7). S8 moves to T3 (the writer sums the final lines).
 - **L4** (2026-12-03) T2: `ContextoValidacion.existente?: EstructuraExistente` (absent on a first import: every rule unchanged). V-06 resolves against Excel ∪ project codes («… ni en el proyecto»); V-07 checks kept activities against the dates; V-08/V-10 count kept rows and report a kept activity/objective left empty (fila null); V-12/W-02 add the kept lines (and legacy lines) to the sum. S3 via `completarProyecto(parsed, existente)`: empty Proyecto cells are filled from the project before the rules and the plan run.
+- **L5** (2026-12-03) Contract shared by T3 (server) and T4 (preview UI), fixed before both start:
+  - Preview (`modo=validar`): `{ importado: false, valido: true, resumen, fusion, advertencias }`. `fusion` replaces `reemplaza`.
+  - Apply: `{ importado: true, lote_id, resumen, fusion, advertencias }`.
+  - `fusion = { objetivos, actividades, entregables, indicadores, lineas }`, each `{ crear: number, actualizar: number, sin_cambios: number, conservados: number }` (counts; `conservados` = live rows the Excel does not mention, kept as they are). Lines are matched by activity code + rubro; legacy lines (no activity) are always `conservados`.
+  - Audit: the final summary row is `entidad: "proyecto", campo: "actualizacion_plantilla"`, `valor_nuevo` = the `fusion` counts (replaces `campo: "reemplazo"` for this import only; the PO structure import keeps «reemplazo»). UI label: «Actualización de plantilla».
+  - Route: `existente` is loaded only when the project already has live structure or budget lines; then `completarProyecto` runs before validation and the plan; without it the import behaves like a first import.
+  - Routes: T3 and T4 delegated in parallel (writer reason (a): two independent units with disjoint edit surfaces, each several files and 100+ lines; plus the context backstop).
