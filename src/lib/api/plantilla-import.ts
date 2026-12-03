@@ -6,12 +6,13 @@
 //
 //   - `cargarPlantillaInput` — the project's current state as a template input
 //     (download -> edit -> import is the edit loop);
-//   - `cargarContexto` / `contarReemplazo` — the catalogs the validators resolve
-//     against and what an import would replace;
+//   - `cargarContexto` / `cargarExistente` / `contarFusion` — the catalogs the validators
+//     resolve against, the project's live structure a re-import merges into, and what an
+//     import would create / update / keep (`contarReemplazo` stays for the PO structure import);
 //   - `inspeccionarZip` — the zip-bomb guard that runs before `exceljs` sees the bytes;
 //   - `importarPlantilla` — the atomic writer. It runs inside the caller's single
-//     transaction, mirrors the inline writes of the S3/S5 routes (same lock, same
-//     soft-delete policy, same budget-line diff as the budget PUT) and logs ONE audit lote.
+//     transaction, merges the plan into the live structure by code (same lock as the
+//     S3/S5 routes; odd/tasks/reimportar-plantilla.md) and logs ONE audit lote.
 //
 // The routes write inline and this module deliberately does not refactor them.
 
@@ -25,18 +26,29 @@ import {
   decimalFromCents,
   deshabilitadoEnProyecto,
   estaDeshabilitado,
+  fijarValorTotal,
   limpiarConfirmacion,
   lockProyectoBorrador,
   PROYECTO_NO_EXISTE,
 } from "@/lib/api/presupuesto";
 import { aliadosActivos, diffLineas, diffMunicipios } from "@/lib/api/projects";
-import { diferenciaValor, isoDate } from "@/lib/proyectos/proyecto-general";
-import { fromCents, sumCents, toCents } from "@/lib/proyectos/money";
+import { isoDate } from "@/lib/proyectos/proyecto-general";
+import { fromCents, sumCents, toCents, type Cents } from "@/lib/proyectos/money";
 import { programacionDelPlan } from "@/lib/proyectos/programacion-propuesta";
 import type { PlantillaInput } from "@/lib/proyectos/plantilla/generate";
 import type { PlanImportacion } from "@/lib/proyectos/plantilla/mapear";
-import type { ContextoValidacion } from "@/lib/proyectos/plantilla/validate";
-import { lineasTienenGastos } from "./lineas-con-gastos";
+import type { ContextoValidacion, EstructuraExistente } from "@/lib/proyectos/plantilla/validate";
+import {
+  claveCodigo,
+  fusionarEstructura,
+  type ActividadViva,
+  type EntregableVivo,
+  type EstructuraViva,
+  type Fusion,
+  type FusionTabla,
+  type IndicadorVivo,
+  type ObjetivoVivo,
+} from "@/lib/proyectos/plantilla/fusion";
 import { rechazoPorRubroDeshabilitado } from "./rubros-proyecto";
 import { ALIADOS_ACTIVOS_COUNT, etiquetaClienteProyecto } from "@/lib/proyectos/posicion-propia";
 
@@ -151,7 +163,7 @@ type ConteoReader = Pick<Prisma.TransactionClient, "objetivo" | "actividad" | "e
 
 export type ConteoReemplazo = { objetivos: number; actividades: number; entregables: number; indicadores: number };
 
-/** Live rows an import would soft-delete (the dry run reports them as "se reemplazará"). */
+/** Live rows the PO structure import would soft-delete (its dry run reports them as "se reemplazará"). */
 export async function contarReemplazo(client: ConteoReader, proyectoId: string): Promise<ConteoReemplazo> {
   const where = { proyecto_id: proyectoId, deleted_at: null };
   const [objetivos, actividades, entregables, indicadores] = await Promise.all([
@@ -525,22 +537,330 @@ export async function crearEstructura(
   return actividadIds;
 }
 
+/** The PO structure import (`estructura-po-import.ts`) still refuses to drop a line with expenses. */
 export const LINEA_CON_GASTOS_MESSAGE =
   "No se puede quitar del presupuesto una línea que ya tiene gastos registrados.";
 
+// ---------------------------------------------------------------------------
+// Re-import (odd/tasks/reimportar-plantilla.md): the live structure the Excel merges into
+// ---------------------------------------------------------------------------
+
+type EstructuraReader = Pick<
+  Prisma.TransactionClient,
+  "objetivo" | "actividad" | "entregable" | "indicador" | "lineaPresupuestal"
+>;
+
+/** A live budget line, matched by activity code + rubro code. A legacy line has no activity. */
+type LineaViva = {
+  id: string;
+  actividadId: string | null;
+  actividadCodigo: string | null;
+  rubroCodigo: string | null;
+  cents: Cents;
+};
+
+/** The project's live (not soft-deleted) structure and its budget lines. */
+async function leerViva(
+  client: EstructuraReader,
+  proyectoId: string,
+): Promise<{ viva: EstructuraViva; lineas: LineaViva[] }> {
+  const vivos = { proyecto_id: proyectoId, deleted_at: null };
+  const [objetivos, actividades, entregables, indicadores, lineas] = await Promise.all([
+    client.objetivo.findMany({
+      where: vivos,
+      orderBy: [{ orden: "asc" }, { codigo: "asc" }],
+      select: { id: true, codigo: true, descripcion: true, orden: true },
+    }),
+    client.actividad.findMany({
+      where: vivos,
+      orderBy: { codigo: "asc" },
+      select: {
+        id: true,
+        codigo: true,
+        objetivo_id: true,
+        tipo: true,
+        nombre: true,
+        semana_inicio: true,
+        semana_fin: true,
+        responsable_id: true,
+      },
+    }),
+    client.entregable.findMany({
+      where: vivos,
+      orderBy: { codigo: "asc" },
+      select: {
+        id: true,
+        codigo: true,
+        actividad_id: true,
+        descripcion: true,
+        cantidad_meta: true,
+        unidad: true,
+        tipo_medio_exigido: true,
+      },
+    }),
+    client.indicador.findMany({
+      where: vivos,
+      orderBy: { codigo: "asc" },
+      select: { id: true, codigo: true, objetivo_id: true, nombre: true, meta: true, unidad: true, linea_base: true },
+    }),
+    client.lineaPresupuestal.findMany({
+      where: { proyecto_id: proyectoId },
+      select: {
+        id: true,
+        actividad_id: true,
+        monto_proyectado_cop: true,
+        actividad: { select: { codigo: true } },
+        rubro: { select: { codigo: true } },
+      },
+    }),
+  ]);
+  return {
+    viva: {
+      objetivos,
+      actividades: actividades.map((a) => ({
+        id: a.id,
+        codigo: a.codigo,
+        objetivoId: a.objetivo_id,
+        tipo: a.tipo,
+        nombre: a.nombre,
+        semanaInicio: a.semana_inicio,
+        semanaFin: a.semana_fin,
+        responsableId: a.responsable_id,
+      })),
+      entregables: entregables.map((e) => ({
+        id: e.id,
+        codigo: e.codigo,
+        actividadId: e.actividad_id,
+        descripcion: e.descripcion,
+        cantidadMeta: e.cantidad_meta.toString(),
+        unidad: e.unidad,
+        tipoMedio: e.tipo_medio_exigido,
+      })),
+      indicadores: indicadores.map((i) => ({
+        id: i.id,
+        codigo: i.codigo,
+        objetivoId: i.objetivo_id,
+        nombre: i.nombre,
+        meta: i.meta.toString(),
+        unidad: i.unidad,
+        lineaBase: i.linea_base === null ? null : i.linea_base.toString(),
+      })),
+    },
+    lineas: lineas.map((l) => ({
+      id: l.id,
+      actividadId: l.actividad_id,
+      actividadCodigo: l.actividad?.codigo ?? null,
+      rubroCodigo: l.rubro.codigo,
+      cents: toCents(l.monto_proyectado_cop),
+    })),
+  };
+}
+
 /**
- * Replaces the project's structure, budget lines, dates, líneas and municipios
- * with the (already validated) plan. Programming is not in the template since
- * T11 (S4): it is edited on the web per line (S8), so the cells of a line that
- * survives the import are left as they are. It must run inside ONE
- * `$transaction` supplied by the caller: every statement below commits or rolls
- * back together, including the audit lote. Throws `RespuestaAbortada` (404/409)
- * for a project that is gone, left BORRADOR, or already carries execution history.
+ * S3/S4: what the project already has, for `completarProyecto` and the validators; `undefined` when it has no live
+ * structure and no budget line (a first import: every rule reads the Excel alone). Líneas go as their code and
+ * municipios as «Nombre (Departamento)», the tokens the V-04 resolvers accept.
+ */
+export async function cargarExistente(
+  client: EstructuraReader & Pick<Prisma.TransactionClient, "proyecto">,
+  proyectoId: string,
+): Promise<EstructuraExistente | undefined> {
+  const [{ viva, lineas }, proyecto] = await Promise.all([
+    leerViva(client, proyectoId),
+    client.proyecto.findFirst({
+      where: { id: proyectoId, deleted_at: null },
+      select: {
+        fecha_inicio: true,
+        fecha_fin: true,
+        beneficiarios_meta: true,
+        lineas: { select: { principal: true, linea: { select: { codigo: true } } } },
+        municipios: { select: { municipio: { select: { nombre: true, departamento: true } } } },
+      },
+    }),
+  ]);
+  const filas = viva.objetivos.length + viva.actividades.length + viva.entregables.length + viva.indicadores.length;
+  if (!proyecto || filas + lineas.length === 0) return undefined;
+
+  const codigoObjetivo = new Map(viva.objetivos.map((o) => [o.id, o.codigo]));
+  const codigoActividad = new Map(viva.actividades.map((a) => [a.id, a.codigo]));
+  return {
+    proyecto: {
+      fechaInicio: proyecto.fecha_inicio ? isoDate(proyecto.fecha_inicio) : null,
+      fechaFin: proyecto.fecha_fin ? isoDate(proyecto.fecha_fin) : null,
+      beneficiariosMeta: proyecto.beneficiarios_meta,
+      lineas: [...proyecto.lineas]
+        .sort((a, b) => Number(b.principal) - Number(a.principal))
+        .map((link) => link.linea.codigo),
+      municipios: proyecto.municipios.map((link) => `${link.municipio.nombre} (${link.municipio.departamento})`),
+    },
+    objetivos: viva.objetivos.map((o) => ({ codigo: o.codigo })),
+    actividades: viva.actividades.map((a) => ({
+      codigo: a.codigo,
+      objetivoCodigo: a.objetivoId === null ? null : (codigoObjetivo.get(a.objetivoId) ?? null),
+      tipo: a.tipo,
+      semanaInicio: a.semanaInicio,
+      semanaFin: a.semanaFin,
+    })),
+    entregables: viva.entregables.flatMap((e) => {
+      const actividadCodigo = codigoActividad.get(e.actividadId);
+      return actividadCodigo === undefined ? [] : [{ codigo: e.codigo, actividadCodigo }];
+    }),
+    indicadores: viva.indicadores.flatMap((i) => {
+      const objetivoCodigo = codigoObjetivo.get(i.objetivoId);
+      return objetivoCodigo === undefined ? [] : [{ codigo: i.codigo, objetivoCodigo }];
+    }),
+    lineas: lineas.flatMap((l) =>
+      l.rubroCodigo === null ? [] : [{ actividadCodigo: l.actividadCodigo, rubroCodigo: l.rubroCodigo, cents: l.cents }],
+    ),
+  };
+}
+
+type LineaPedida = PlanImportacion["presupuesto"][number];
+type LineaCasada = { viva: LineaViva; pedida: LineaPedida };
+
+/** S2: the plan's budget lines against the live ones, by activity code + rubro; legacy lines are always kept. */
+function fusionarLineas(pedidas: readonly LineaPedida[], vivas: readonly LineaViva[]) {
+  const claveLinea = (actividadCodigo: string, rubroCodigo: string) => `${claveCodigo(actividadCodigo)}|${rubroCodigo}`;
+  const porClave = new Map<string, LineaViva>();
+  for (const viva of vivas) {
+    if (viva.actividadCodigo === null || viva.rubroCodigo === null) continue;
+    const k = claveLinea(viva.actividadCodigo, viva.rubroCodigo);
+    if (!porClave.has(k)) porClave.set(k, viva);
+  }
+  const crear: LineaPedida[] = [];
+  const actualizar: LineaCasada[] = [];
+  const sinCambios: LineaCasada[] = [];
+  const tocadas = new Set<string>();
+  for (const pedida of pedidas) {
+    const viva = porClave.get(claveLinea(pedida.actividadCodigo, pedida.rubroCodigo));
+    if (!viva) {
+      if (pedida.cents > BigInt(0)) crear.push(pedida);
+      continue;
+    }
+    tocadas.add(viva.id);
+    (viva.cents === pedida.cents ? sinCambios : actualizar).push({ viva, pedida });
+  }
+  return { crear, actualizar, sinCambios, conservadas: vivas.filter((viva) => !tocadas.has(viva.id)) };
+}
+
+/** L5: what a re-import does to one table, as the preview and the apply answer it. */
+export type ConteoTabla = { crear: number; actualizar: number; sin_cambios: number; conservados: number };
+export type ConteoFusion = Record<"objetivos" | "actividades" | "entregables" | "indicadores" | "lineas", ConteoTabla>;
+
+function conteoDeFusion(fusion: Fusion, lineas: ReturnType<typeof fusionarLineas>): ConteoFusion {
+  const tabla = (t: { crear: unknown[]; actualizar: unknown[]; sinCambios: number; conservados: number }) => ({
+    crear: t.crear.length,
+    actualizar: t.actualizar.length,
+    sin_cambios: t.sinCambios,
+    conservados: t.conservados,
+  });
+  return {
+    objetivos: tabla(fusion.objetivos),
+    actividades: tabla(fusion.actividades),
+    entregables: tabla(fusion.entregables),
+    indicadores: tabla(fusion.indicadores),
+    lineas: {
+      crear: lineas.crear.length,
+      actualizar: lineas.actualizar.length,
+      sin_cambios: lineas.sinCambios.length,
+      conservados: lineas.conservadas.length,
+    },
+  };
+}
+
+/** S5: what applying `plan` would do, per entity, without writing (the dry run). */
+export async function contarFusion(client: EstructuraReader, proyectoId: string, plan: PlanImportacion): Promise<ConteoFusion> {
+  const { viva, lineas } = await leerViva(client, proyectoId);
+  return conteoDeFusion(fusionarEstructura(plan, viva, randomUUID), fusionarLineas(plan.presupuesto, lineas));
+}
+
+// Audit/column shape of each merged row (the created rows keep the shape `crearEstructura` audits).
+const filaObjetivo = (o: Omit<ObjetivoVivo, "id">) => ({ codigo: o.codigo, descripcion: o.descripcion, orden: o.orden });
+const filaActividad = (a: Omit<ActividadViva, "id">) => ({
+  tipo: a.tipo,
+  objetivo_id: a.objetivoId,
+  codigo: a.codigo,
+  nombre: a.nombre,
+  semana_inicio: a.semanaInicio,
+  semana_fin: a.semanaFin,
+  responsable_id: a.responsableId,
+});
+const filaEntregable = (e: Omit<EntregableVivo, "id">) => ({
+  actividad_id: e.actividadId,
+  codigo: e.codigo,
+  descripcion: e.descripcion,
+  cantidad_meta: new Prisma.Decimal(e.cantidadMeta),
+  unidad: e.unidad,
+  tipo_medio_exigido: e.tipoMedio,
+});
+const filaIndicador = (i: Omit<IndicadorVivo, "id">) => ({
+  objetivo_id: i.objetivoId,
+  codigo: i.codigo,
+  nombre: i.nombre,
+  meta: new Prisma.Decimal(i.meta),
+  unidad: i.unidad,
+  linea_base: i.lineaBase === null ? null : new Prisma.Decimal(i.lineaBase),
+});
+
+/** S10: a created row records its new value; an updated one records old -> new. */
+function auditarTabla<T extends { id: string }>(
+  cambios: CambioInput[],
+  base: AuditoriaImportacion,
+  entidad: string,
+  tabla: FusionTabla<T>,
+  fila: (valores: Omit<T, "id">) => object,
+): void {
+  for (const creada of tabla.crear) cambios.push({ ...base, entidad, entidad_id: creada.id, valor_nuevo: fila(creada) });
+  for (const cambio of tabla.actualizar) {
+    cambios.push({
+      ...base,
+      entidad,
+      entidad_id: cambio.id,
+      valor_anterior: fila(cambio.antes),
+      valor_nuevo: fila(cambio.despues),
+    });
+  }
+}
+
+/** Writes the merged structure: creates first per table, so the next table's foreign keys exist. */
+async function aplicarFusion(tx: Prisma.TransactionClient, id: string, fusion: Fusion): Promise<void> {
+  const nuevas = <T extends { id: string }, F>(tabla: FusionTabla<T>, fila: (v: T) => F) =>
+    tabla.crear.map((creada) => ({ id: creada.id, proyecto_id: id, ...fila(creada) }));
+
+  if (fusion.objetivos.crear.length > 0) await tx.objetivo.createMany({ data: nuevas(fusion.objetivos, filaObjetivo) });
+  for (const cambio of fusion.objetivos.actualizar) {
+    await tx.objetivo.update({ where: { id: cambio.id }, data: filaObjetivo(cambio.despues) });
+  }
+  if (fusion.actividades.crear.length > 0) await tx.actividad.createMany({ data: nuevas(fusion.actividades, filaActividad) });
+  for (const cambio of fusion.actividades.actualizar) {
+    await tx.actividad.update({ where: { id: cambio.id }, data: filaActividad(cambio.despues) });
+  }
+  if (fusion.entregables.crear.length > 0) await tx.entregable.createMany({ data: nuevas(fusion.entregables, filaEntregable) });
+  for (const cambio of fusion.entregables.actualizar) {
+    await tx.entregable.update({ where: { id: cambio.id }, data: filaEntregable(cambio.despues) });
+  }
+  if (fusion.indicadores.crear.length > 0) await tx.indicador.createMany({ data: nuevas(fusion.indicadores, filaIndicador) });
+  for (const cambio of fusion.indicadores.actualizar) {
+    await tx.indicador.update({ where: { id: cambio.id }, data: filaIndicador(cambio.despues) });
+  }
+}
+
+export type ResultadoImportacion = { resumen: ResumenImportacion; fusion: ConteoFusion };
+
+/**
+ * Merges the (already validated) plan into the project by code (odd/tasks/reimportar-plantilla.md, PO decision:
+ * «lo que coincide se sobrescribe, lo nuevo se agrega, lo ausente se conserva»). Matched rows keep their ids and
+ * take the Excel's values; new codes are created; live rows and budget lines the Excel does not name are kept as
+ * they are (nothing is soft-deleted or deleted). Dates, beneficiaries, líneas and municipios come from the plan
+ * (the route already filled empty cells from the project, S3); `valor_total` is the sum of every line after the
+ * merge (S8). Gastos, avances, soportes and bitácora are never touched (S6). It must run inside ONE `$transaction`
+ * supplied by the caller: every statement below commits or rolls back together, including the audit lote. Throws
+ * `RespuestaAbortada` (404/409) for a project that is gone, left BORRADOR, or already carries execution history.
  */
 export async function importarPlantilla(
   tx: Prisma.TransactionClient,
   { proyectoId: id, usuarioId, plan, loteId }: ImportarArgs,
-): Promise<ResumenImportacion> {
+): Promise<ResultadoImportacion> {
   await lockProyectoBorrador(tx, id);
   await exigirSinHistorial(tx, id);
 
@@ -560,41 +880,24 @@ export async function importarPlantilla(
   const cambios: CambioInput[] = [];
   const base = { usuario_id: usuarioId, accion: "IMPORTAR", proyecto_id: id, lote_id: loteId } as const;
 
-  // 1. Soft-delete the live structure (the partial unique indexes only cover live rows).
-  const reemplazados = await borrarEstructura(tx, id);
+  // 1. The live structure and lines, read under the lock, merged with the plan by code (S2).
+  const { viva, lineas: lineasVivas } = await leerViva(tx, id);
+  const fusion = fusionarEstructura(plan, viva, randomUUID);
+  const lineasFusion = fusionarLineas(plan.presupuesto, lineasVivas);
 
-  // 2. Project fields (+ the opportunity difference, like the budget PUT). S2: `valor_total` is the
-  //    sum of the plan's lines, which is exactly the sum of the lines step 5 leaves.
-  const valorTotal = decimalFromCents(plan.proyecto.valorTotalCents);
+  // 2. Project fields (S3: an empty cell already carries the project's value). `valor_total` goes in step 6.
   const patch = {
     fecha_inicio: diaUtc(plan.proyecto.fechaInicio),
     fecha_fin: diaUtc(plan.proyecto.fechaFin),
-    valor_total: valorTotal,
     beneficiarios_meta: plan.proyecto.beneficiariosMeta,
   };
-  const diferencia = antes.oportunidad
-    ? diferenciaValor(fromCents(plan.proyecto.valorTotalCents), antes.oportunidad.valor_estimado_cop)
-    : null;
-  await tx.proyecto.update({
-    where: { id },
-    data: {
-      ...patch,
-      ...(antes.oportunidad
-        ? { diferencia_valor_oportunidad: diferencia === null ? null : new Prisma.Decimal(diferencia) }
-        : {}),
-    },
-  });
+  await tx.proyecto.update({ where: { id }, data: patch });
   const auditoriaProyecto = { ...base, entidad: "proyecto", entidad_id: id } as const;
-  for (const cambio of diffFields(antes, patch, [
-    "fecha_inicio",
-    "fecha_fin",
-    "valor_total",
-    "beneficiarios_meta",
-  ] as const)) {
+  for (const cambio of diffFields(antes, patch, ["fecha_inicio", "fecha_fin", "beneficiarios_meta"] as const)) {
     cambios.push({ ...auditoriaProyecto, ...cambio });
   }
 
-  // 3. Líneas estratégicas and municipios (full replacement).
+  // 3. Líneas estratégicas and municipios: the Excel's lists become the project's (S3).
   await tx.proyectoLinea.deleteMany({ where: { proyecto_id: id } });
   await tx.proyectoLinea.createMany({
     data: plan.proyecto.lineas.map((linea) => ({ proyecto_id: id, linea_id: linea.id, principal: linea.principal })),
@@ -616,16 +919,16 @@ export async function importarPlantilla(
     cambios.push({ ...auditoriaProyecto, ...cambio });
   }
 
-  // 4. Structure.
-  const actividadIds = await crearEstructura(tx, id, plan, base, cambios);
+  // 4. Structure: creates and in-place updates, never a soft delete.
+  await aplicarFusion(tx, id, fusion);
+  auditarTabla(cambios, base, "objetivo", fusion.objetivos, filaObjetivo);
+  auditarTabla(cambios, base, "actividad", fusion.actividades, filaActividad);
+  auditarTabla(cambios, base, "entregable", fusion.entregables, filaEntregable);
+  auditarTabla(cambios, base, "indicador", fusion.indicadores, filaIndicador);
 
-  // 5. Budget lines, matched like the budget PUT but by activity CODE + rubro: step 1 soft-deleted
-  //    the activities the lines pointed at (soft delete, so the line -> activity FK holds) and step 4
-  //    created new ones with new ids. A matched line is kept — same id, so its programming cells and
-  //    expenses stay — and re-pointed at the new activity. A line the template leaves out (legacy
-  //    lines without activity included: a rubro-only line cannot be placed) is deleted with its
-  //    programming, cells first (ProgramacionPeriodo -> line is NoAction), unless it has expenses.
-  //    No delete action exists, so a removed line is audited down to $0 like in the budget PUT.
+  // 5. Budget lines, matched by activity CODE + rubro. A matched line keeps its id (so its programming cells and
+  //    expenses stay) and takes the Excel's amount; a new one with money is created; a line the Excel does not
+  //    name (legacy lines without activity included) is kept untouched.
   const cero = BigInt(0);
   const rubros = await tx.rubro.findMany({
     where: { codigo: { in: [...new Set(plan.presupuesto.map((linea) => linea.rubroCodigo))] } },
@@ -639,103 +942,109 @@ export async function importarPlantilla(
     if (rechazo) throw new RespuestaAbortada(apiError(rechazo, 400, "VALIDATION_ERROR"));
   }
   const rubroIds = new Map(rubros.map((rubro) => [rubro.codigo as string, rubro.id]));
-  const lineasExistentes = await tx.lineaPresupuestal.findMany({
-    where: { proyecto_id: id },
-    select: { id: true, rubro_id: true, actividad_id: true, monto_proyectado_cop: true, actividad: { select: { codigo: true } } },
-  });
-  const claveLinea = (actividadCodigo: string, rubroId: string) => `${clave(actividadCodigo)}|${rubroId}`;
-  const existentes = new Map<string, (typeof lineasExistentes)[number]>();
-  for (const linea of lineasExistentes) {
-    if (!linea.actividad) continue;
-    const k = claveLinea(linea.actividad.codigo, linea.rubro_id);
-    if (!existentes.has(k)) existentes.set(k, linea);
-  }
-  const pedidas = plan.presupuesto.map((linea) => {
-    const rubroId = rubroIds.get(linea.rubroCodigo);
-    if (rubroId === undefined) throw new Error(`El rubro ${linea.rubroCodigo} no existe en el catálogo.`);
-    return { ...linea, rubroId, actividadId: buscar(actividadIds, linea.actividadCodigo, "la actividad") };
-  });
-  const conservadas = new Set(
-    pedidas.flatMap((p) => existentes.get(claveLinea(p.actividadCodigo, p.rubroId))?.id ?? []),
-  );
-  const quitadas = lineasExistentes.filter((linea) => !conservadas.has(linea.id));
-  if (quitadas.length > 0) {
-    if (await lineasTienenGastos(tx, id, quitadas.map((l) => l.id))) throw new RespuestaAbortada(apiError(LINEA_CON_GASTOS_MESSAGE, 409, "CONFLICT"));
-    await tx.programacionPeriodo.deleteMany({ where: { proyecto_id: id, linea_id: { in: quitadas.map((l) => l.id) } } });
-    await tx.lineaPresupuestal.deleteMany({ where: { proyecto_id: id, id: { in: quitadas.map((l) => l.id) } } });
-  }
+  const actividadDe = (codigo: string) => {
+    const actividadId = fusion.idsActividad.get(claveCodigo(codigo));
+    if (actividadId === undefined) throw new Error(`La plantilla referencia la actividad "${codigo}" que no existe.`);
+    return actividadId;
+  };
 
   const presupuestoBase = { ...base, entidad: "presupuesto", campo: "asignado" } as const;
-  for (const linea of quitadas) {
-    cambios.push({
-      ...presupuestoBase,
-      entidad_id: linea.id,
-      valor_anterior: fromCents(toCents(linea.monto_proyectado_cop)),
-      valor_nuevo: fromCents(cero),
+  /** Every line after the merge; `pedida` marks the ones the Excel names (they get the T13 proposal). */
+  const finales: { id: string; cents: Cents; pedida?: LineaPedida }[] = lineasFusion.conservadas.map((viva) => ({
+    id: viva.id,
+    cents: viva.cents,
+  }));
+  for (const { viva, pedida } of [...lineasFusion.actualizar, ...lineasFusion.sinCambios]) {
+    finales.push({ id: viva.id, cents: pedida.cents, pedida });
+    // A line still on a soft-deleted activity of the same code is re-pointed at the live one.
+    const actividadId = actividadDe(pedida.actividadCodigo);
+    const repunta = viva.actividadId !== actividadId;
+    const cambia = viva.cents !== pedida.cents;
+    if (!repunta && !cambia) continue;
+    await tx.lineaPresupuestal.update({
+      where: { id: viva.id },
+      data: {
+        ...(repunta ? { actividad_id: actividadId } : {}),
+        ...(cambia ? { monto_proyectado_cop: decimalFromCents(pedida.cents) } : {}),
+      },
     });
-  }
-  for (const pedida of pedidas) {
-    const existente = existentes.get(claveLinea(pedida.actividadCodigo, pedida.rubroId));
-    if (existente) {
-      const anterior = toCents(existente.monto_proyectado_cop);
-      await tx.lineaPresupuestal.update({
-        where: { id: existente.id },
-        data: { actividad_id: pedida.actividadId, monto_proyectado_cop: decimalFromCents(pedida.cents) },
-      });
+    if (repunta) {
       cambios.push({
         ...base,
         entidad: "presupuesto",
-        entidad_id: existente.id,
+        entidad_id: viva.id,
         campo: "actividad_id",
-        valor_anterior: existente.actividad_id,
-        valor_nuevo: pedida.actividadId,
+        valor_anterior: viva.actividadId,
+        valor_nuevo: actividadId,
       });
-      if (anterior !== pedida.cents) {
-        cambios.push({
-          ...presupuestoBase,
-          entidad_id: existente.id,
-          valor_anterior: fromCents(anterior),
-          valor_nuevo: fromCents(pedida.cents),
-        });
-      }
-    } else if (pedida.cents > cero) {
-      const creada = await tx.lineaPresupuestal.create({
-        data: {
-          proyecto_id: id,
-          actividad_id: pedida.actividadId,
-          rubro_id: pedida.rubroId,
-          monto_proyectado_cop: decimalFromCents(pedida.cents),
-        },
-        select: { id: true },
-      });
+    }
+    if (cambia) {
       cambios.push({
         ...presupuestoBase,
-        entidad_id: creada.id,
-        valor_anterior: null,
+        entidad_id: viva.id,
+        valor_anterior: fromCents(viva.cents),
         valor_nuevo: fromCents(pedida.cents),
       });
     }
   }
+  for (const pedida of lineasFusion.crear) {
+    const rubroId = rubroIds.get(pedida.rubroCodigo);
+    if (rubroId === undefined) throw new Error(`El rubro ${pedida.rubroCodigo} no existe en el catálogo.`);
+    const creada = await tx.lineaPresupuestal.create({
+      data: {
+        proyecto_id: id,
+        actividad_id: actividadDe(pedida.actividadCodigo),
+        rubro_id: rubroId,
+        monto_proyectado_cop: decimalFromCents(pedida.cents),
+      },
+      select: { id: true },
+    });
+    finales.push({ id: creada.id, cents: pedida.cents, pedida });
+    cambios.push({ ...presupuestoBase, entidad_id: creada.id, valor_anterior: null, valor_nuevo: fromCents(pedida.cents) });
+  }
 
   // 5b. T13 S1: «Al importar, el sistema propone la programación mensual de cada línea». A line whose cells
-  //     already sum its value keeps them (the Gestor adjusted it on the web between imports); any other line
-  //     gets the proposal, its old cells audited down to $0 like in the programming PUT.
-  const propuesta = programacionDelPlan(plan);
-  const codigoDeRubro = new Map([...rubroIds].map(([codigo, rubroId]) => [rubroId, codigo]));
-  const [lineasFinales, celdasActuales] = await Promise.all([
-    tx.lineaPresupuestal.findMany({
-      where: { proyecto_id: id },
-      select: { id: true, rubro_id: true, monto_proyectado_cop: true, actividad: { select: { codigo: true } } },
-    }),
-    tx.programacionPeriodo.findMany({ where: { proyecto_id: id }, select: { id: true, linea_id: true, periodo: true, valor: true } }),
-  ]);
+  //     already sum its value keeps them (the Gestor adjusted it on the web between imports); any other line the
+  //     Excel names gets the proposal, its old cells audited down to $0 like in the programming PUT. The proposal
+  //     also knows the live activities the Excel kept, so a line on one of them is proposed too.
+  const codigosPlan = new Set(plan.actividades.map((a) => claveCodigo(a.codigo)));
+  const actividades = [
+    ...plan.actividades,
+    ...viva.actividades
+      .filter((a) => !codigosPlan.has(claveCodigo(a.codigo)))
+      .map((a) => ({
+        codigo: a.codigo,
+        objetivoCodigo: "",
+        nombre: a.nombre,
+        semanaInicio: a.semanaInicio,
+        semanaFin: a.semanaFin,
+        responsableId: a.responsableId,
+        tipo: a.tipo,
+      })),
+  ];
+  const canonico = new Map(actividades.map((a) => [claveCodigo(a.codigo), a.codigo]));
+  const claveDe = (linea: LineaPedida) =>
+    `${canonico.get(claveCodigo(linea.actividadCodigo)) ?? linea.actividadCodigo}|${linea.rubroCodigo}`;
+  const propuesta = programacionDelPlan({
+    proyecto: plan.proyecto,
+    actividades,
+    presupuesto: plan.presupuesto.map((linea) => ({
+      ...linea,
+      actividadCodigo: canonico.get(claveCodigo(linea.actividadCodigo)) ?? linea.actividadCodigo,
+    })),
+  });
+  const celdasActuales = await tx.programacionPeriodo.findMany({
+    where: { proyecto_id: id },
+    select: { id: true, linea_id: true, periodo: true, valor: true },
+  });
   const programacionBase = { ...base, entidad: "programacion" } as const;
-  for (const linea of lineasFinales) {
+  for (const linea of finales) {
+    if (!linea.pedida) continue;
     const propias = celdasActuales.filter((celda) => celda.linea_id === linea.id);
-    if (sumCents(propias.map((celda) => toCents(celda.valor))) === toCents(linea.monto_proyectado_cop)) continue;
-    const celdas = linea.actividad ? propuesta.get(`${linea.actividad.codigo}|${codigoDeRubro.get(linea.rubro_id)}`) : undefined;
+    if (sumCents(propias.map((celda) => toCents(celda.valor))) === linea.cents) continue;
+    const celdas = propuesta.get(claveDe(linea.pedida));
     if (!celdas) continue;
-    await tx.programacionPeriodo.deleteMany({ where: { proyecto_id: id, linea_id: linea.id } });
+    if (propias.length > 0) await tx.programacionPeriodo.deleteMany({ where: { proyecto_id: id, linea_id: linea.id } });
     for (const celda of propias) {
       cambios.push({
         ...programacionBase,
@@ -754,23 +1063,24 @@ export async function importarPlantilla(
     }
   }
 
-  // 5c. T13 (S7): the import rewrote the budget, so the Gestor confirms the programming again (in this lote).
+  // 6. S8: `valor_total` is the sum of every line after the merge (kept + updated + new), with the opportunity
+  //    difference, like every writer that changes the set of lines.
+  const valorTotal = await fijarValorTotal(tx, {
+    proyectoId: id,
+    usuarioId,
+    anterior: antes.valor_total === null ? null : toCents(antes.valor_total),
+    suma: sumCents(finales.map((linea) => linea.cents)),
+    oportunidad: antes.oportunidad,
+  });
+  if (valorTotal) cambios.push({ ...valorTotal, accion: "IMPORTAR", lote_id: loteId });
+
+  // 6b. T13 (S7): the import rewrote the budget, so the Gestor confirms the programming again (in this lote).
   await limpiarConfirmacion(tx, { proyectoId: id, usuarioId, loteId, accion: "IMPORTAR" });
 
-  // 6. One summary row, then the whole lote in one insert.
-  const resumen = resumenDePlan(plan);
-  cambios.push({
-    ...auditoriaProyecto,
-    campo: "reemplazo",
-    valor_anterior: reemplazados,
-    valor_nuevo: {
-      objetivos: resumen.objetivos,
-      actividades: resumen.actividades,
-      entregables: resumen.entregables,
-      indicadores: resumen.indicadores,
-    },
-  });
+  // 7. One summary row (S10, L5), then the whole lote in one insert.
+  const conteo = conteoDeFusion(fusion, lineasFusion);
+  cambios.push({ ...auditoriaProyecto, campo: "actualizacion_plantilla", valor_nuevo: conteo });
   await logChanges(tx, cambios);
 
-  return resumen;
+  return { resumen: resumenDePlan(plan), fusion: conteo };
 }

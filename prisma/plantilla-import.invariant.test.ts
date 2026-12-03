@@ -2,8 +2,9 @@
 // Live-DB coverage for the S7 template import (E-24 and the atomic writer).
 // What a mocked client cannot prove, the local Postgres does:
 //
-//   - the valid F-X1 workbook replaces the draft with the exact counts, weights,
-//     budget lines (each on its new activity, T11) and ONE audit lote;
+//   - the valid F-X1 workbook merges into the draft by code (odd/tasks/reimportar-plantilla.md):
+//     the exact counts, weights, budget lines (each on its activity, T11), the rows the
+//     Excel does not name kept live, and ONE audit lote;
 //   - a blocking V-11 failure (S7: the same activity + rubro twice) writes nothing;
 //   - the PRODUCTION path is atomic: a late failure injected at the last audit
 //     insert while the route wraps the writer in its own `db.$transaction`
@@ -11,11 +12,11 @@
 //   - the writer's own writes are undoable: a failure after the objectives and
 //     activities were inserted can be rolled back with a savepoint (this proves
 //     undoability, NOT that the route wraps the writer — see the test below);
-//   - a re-import soft-deletes the old rows and the same codes stay insertable, and
-//     keeps each budget line the template repeats (re-pointed at the new activity)
-//     with its programming cells (S4/S8: the template carries no programming);
-//   - a line the template leaves out is deleted, but one with a gasto refuses the
-//     import with 409 and nothing is written (A3);
+//   - a re-import updates matched codes in place (same ids), creates new codes and
+//     keeps what the Excel omits, without soft-deleted duplicates; each budget line
+//     the template repeats keeps its id and programming rule (S4/S8: the template
+//     carries no programming);
+//   - a line the template leaves out is kept with its gasto and soporte (S1, S6);
 //   - a non-BORRADOR project, or one that already has progress history (an
 //     avance OR a medición), is 409.
 //
@@ -66,7 +67,7 @@ vi.mock("@/lib/db", () => ({
 import { requireApiUser } from "@/lib/supabase/server";
 import { RUBROS_V2 } from "@/lib/catalogs";
 import { RespuestaAbortada } from "@/lib/api/presupuesto";
-import { LINEA_CON_GASTOS_MESSAGE, importarPlantilla } from "@/lib/api/plantilla-import";
+import { importarPlantilla } from "@/lib/api/plantilla-import";
 import { POST } from "@/app/api/v1/projects/[id]/import/route";
 import { generarPlantilla, type PlantillaInput } from "@/lib/proyectos/plantilla/generate";
 import { parsePlantilla } from "@/lib/proyectos/plantilla/parse";
@@ -152,7 +153,7 @@ async function fixture(tx: Tx, estado: "BORRADOR" | "EN_EJECUCION" = "BORRADOR")
     await tx.municipio.create({ data: { ...municipio, activo: true } });
   }
 
-  // The previous draft the import must replace (or, on failure, leave intact).
+  // The previous draft: the import keeps the rows the Excel does not name (or, on failure, leaves all intact).
   const objetivo = await tx.objetivo.create({
     data: { proyecto_id: proyecto.id, codigo: "OLD1", descripcion: "Objetivo anterior" },
   });
@@ -276,6 +277,15 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+/** What the first F-X1 import does to the fixture draft (OLD1 / OLD-A1 / OLD-E1 and the legacy R02 line are kept). */
+const PRIMERA_FUSION = {
+  objetivos: { crear: 1, actualizar: 0, sin_cambios: 0, conservados: 1 },
+  actividades: { crear: 4, actualizar: 0, sin_cambios: 0, conservados: 1 },
+  entregables: { crear: 7, actualizar: 0, sin_cambios: 0, conservados: 1 },
+  indicadores: { crear: 2, actualizar: 0, sin_cambios: 0, conservados: 0 },
+  lineas: { crear: 8, actualizar: 0, sin_cambios: 0, conservados: 1 },
+};
+
 async function plantillas(ctx: Contexto) {
   const duplicada = ctx.input();
   duplicada.presupuesto = [...duplicada.presupuesto, { actividadCodigo: "1.2", rubroCodigo: "R12", valor: "8000000" }];
@@ -285,13 +295,13 @@ async function plantillas(ctx: Contexto) {
   };
 }
 
-/** Every budget line points at a LIVE activity of the project; returns «código|rubro» -> line. */
+/** Every budget line points at a LIVE activity of the project (a legacy line has none); returns «código|rubro» -> line. */
 async function lineasPorActividad(tx: Tx, proyectoId: string) {
   const lineas = await tx.lineaPresupuestal.findMany({
     where: { proyecto_id: proyectoId },
     include: { actividad: true, rubro: true },
   });
-  for (const linea of lineas) expect(linea.actividad ? linea.actividad.deleted_at : "sin actividad").toBeNull();
+  for (const linea of lineas) if (linea.actividad) expect(linea.actividad.deleted_at).toBeNull();
   return new Map(lineas.map((l) => [`${l.actividad?.codigo}|${l.rubro.codigo}`, l]));
 }
 
@@ -320,19 +330,20 @@ describe("template import (live DB)", () => {
       const despues = await snapshot(tx, ctx.proyecto.id, cuerpo.lote_id);
       const vivos = <T extends { deleted_at: Date | null }>(filas: T[]) => filas.filter((f) => f.deleted_at === null);
 
-      expect(vivos(despues.objetivos).map((o) => o.codigo)).toEqual(["OE1"]);
-      expect(vivos(despues.actividades)).toHaveLength(4);
-      expect(vivos(despues.entregables)).toHaveLength(7);
+      // odd/tasks/reimportar-plantilla.md S1: the Excel's rows are added, the draft's rows it does not name are kept.
+      expect(vivos(despues.objetivos).map((o) => o.codigo).sort()).toEqual(["OE1", "OLD1"]);
+      expect(vivos(despues.actividades)).toHaveLength(5);
+      expect(vivos(despues.entregables)).toHaveLength(8);
       expect(vivos(despues.indicadores)).toHaveLength(2);
-
-      // The previous draft is soft-deleted, never hard-deleted.
-      const antiguo = despues.objetivos.find((o) => o.codigo === "OLD1");
-      expect(antiguo?.deleted_at).not.toBeNull();
-      expect(despues.actividades.find((a) => a.codigo === "OLD-A1")?.deleted_at).not.toBeNull();
-      expect(despues.entregables.find((e) => e.codigo === "OLD-E1")?.deleted_at).not.toBeNull();
+      // Nothing is soft-deleted: every row is live.
+      expect([despues.objetivos, despues.actividades, despues.entregables].map((f) => f.length)).toEqual([2, 5, 8]);
+      expect(despues.objetivos.find((o) => o.codigo === "OLD1")).toMatchObject({ deleted_at: null, descripcion: "Objetivo anterior" });
+      expect(despues.actividades.find((a) => a.codigo === "OLD-A1")).toMatchObject({ deleted_at: null, nombre: "Actividad anterior" });
+      expect(despues.entregables.find((e) => e.codigo === "OLD-E1")).toMatchObject({ deleted_at: null, tipo_medio_exigido: "PDF" });
 
       // Weights 1/1/1/4: derived from duration (semana_fin - semana_inicio + 1).
       const pesos = vivos(despues.actividades)
+        .filter((a) => a.codigo !== "OLD-A1")
         .sort((a, b) => a.codigo.localeCompare(b.codigo))
         .map((a) => [a.codigo, a.semana_fin - a.semana_inicio + 1]);
       expect(pesos).toEqual([
@@ -341,10 +352,11 @@ describe("template import (live DB)", () => {
         ["1.3", 1],
         ["1.4", 4],
       ]);
-      expect(vivos(despues.actividades).every((a) => a.responsable_id !== null)).toBe(true);
+      expect(vivos(despues.actividades).filter((a) => a.codigo !== "OLD-A1").every((a) => a.responsable_id !== null)).toBe(true);
 
       // Project fields, lines (first = principal) and municipios.
-      expect(despues.project.valor_total?.toString()).toBe("177360000");
+      // S8: the sum of every line after the merge: the template's 177.360.000 plus the kept legacy 5.
+      expect(despues.project.valor_total?.toString()).toBe("177360005");
       expect(despues.project.fecha_inicio?.toISOString().slice(0, 10)).toBe("2026-10-05");
       expect(despues.project.fecha_fin?.toISOString().slice(0, 10)).toBe("2027-01-29");
       expect(despues.project.beneficiarios_meta).toBe(500);
@@ -352,16 +364,15 @@ describe("template import (live DB)", () => {
       expect(despues.lineasCat.filter((l) => l.principal)).toHaveLength(1);
       expect(despues.munis).toHaveLength(2);
 
-      // S3: eight lines, each on its new live activity; the old legacy R02 line (no activity) is gone.
+      // S3: eight lines, each on its live activity; the old legacy R02 line (no activity) is kept as it was.
       const lineas = await lineasPorActividad(tx, ctx.proyecto.id);
       expect([...lineas.entries()].map(([k, l]) => [k, l.monto_proyectado_cop.toString()]).sort()).toEqual(
-        F_X1_LINEAS.map((l) => [`${l.actividadCodigo}|${l.rubroCodigo}`, l.valor]).sort(),
+        [...F_X1_LINEAS.map((l) => [`${l.actividadCodigo}|${l.rubroCodigo}`, l.valor]), ["undefined|R02", "5"]].sort(),
       );
-      expect(despues.lineas).toHaveLength(8);
-      // S2: valor_total is the sum of the lines (checked above: 177360000).
+      expect(despues.lineas).toHaveLength(9);
       // T13 S1: «Al importar la plantilla, todas las líneas tienen una programación propuesta que suma su valor.»
       expect(despues.celdas).toHaveLength(10);
-      for (const linea of lineas.values()) {
+      for (const linea of [...lineas.values()].filter((l) => l.actividad !== null)) {
         const suma = despues.celdas.filter((c) => c.linea_id === linea.id).reduce((t, c) => t.add(c.valor), new Prisma.Decimal(0));
         expect(suma.toString()).toBe(linea.monto_proyectado_cop.toString());
       }
@@ -374,9 +385,9 @@ describe("template import (live DB)", () => {
         ["2026-11", "6857143"],
       ]);
 
-      // One lote, only IMPORTAR rows, including the `reemplazo` summary row.
+      // One lote, only IMPORTAR rows, including the `actualizacion_plantilla` summary row.
       const filas = await tx.auditoriaCambio.findMany({ where: { lote_id: cuerpo.lote_id } });
-      // S4: no programming sheet, so no `programacion` rows; `presupuesto` = 8 new lines + the dropped legacy R02.
+      // S4: no programming sheet; `programacion` = the proposed cells, `presupuesto` = the 8 new lines (the legacy R02 is kept).
       const porEntidad = Object.fromEntries(
         [...new Set(filas.map((f) => f.entidad))].map((e) => [e, filas.filter((f) => f.entidad === e).length]),
       );
@@ -385,15 +396,17 @@ describe("template import (live DB)", () => {
         entregable: 7,
         indicador: 2,
         objetivo: 1,
-        presupuesto: 9,
+        presupuesto: 8,
         programacion: 10,
         proyecto: 9,
       });
       expect(new Set(filas.map((f) => f.lote_id))).toEqual(new Set([cuerpo.lote_id]));
       expect(new Set(filas.map((f) => f.accion))).toEqual(new Set(["IMPORTAR"]));
-      const reemplazo = filas.find((f) => f.entidad === "proyecto" && f.campo === "reemplazo");
-      expect(reemplazo?.valor_anterior).toEqual({ objetivos: 1, actividades: 1, entregables: 1, indicadores: 0 });
-      expect(reemplazo?.valor_nuevo).toEqual({ objetivos: 1, actividades: 4, entregables: 7, indicadores: 2 });
+      // S10 / L5: the summary row carries the merge counts, the same the response returns.
+      const resumenFusion = filas.find((f) => f.entidad === "proyecto" && f.campo === "actualizacion_plantilla");
+      expect(resumenFusion?.valor_nuevo).toEqual(PRIMERA_FUSION);
+      expect(cuerpo.fusion).toEqual(PRIMERA_FUSION);
+      expect(filas.some((f) => f.campo === "reemplazo")).toBe(false);
       expect(filas.filter((f) => f.entidad === "actividad")).toHaveLength(4);
       expect(await tx.auditoriaCambio.count({ where: { proyecto_id: ctx.proyecto.id, lote_id: { not: cuerpo.lote_id } } })).toBe(0);
     });
@@ -424,6 +437,7 @@ describe("template import (live DB)", () => {
         ["1.3", "NORMAL", "OE1"],
         ["1.4", "NORMAL", "OE1"],
         ["G.1", "TRANSVERSAL", null],
+        ["OLD-A1", "NORMAL", "OLD1"],
       ]);
 
       const g1 = (await lineasPorActividad(tx, ctx.proyecto.id)).get("G.1|R01")!;
@@ -463,6 +477,7 @@ describe("template import (live DB)", () => {
         ["1.2", "NORMAL", "OE1"],
         ["1.3", "NORMAL", "OE1"],
         ["1.4", "NORMAL", "OE1"],
+        ["OLD-A1", "NORMAL", "OLD1"],
       ]);
     });
   });
@@ -496,7 +511,9 @@ describe("template import (live DB)", () => {
       expect(respuesta.status).toBe(200);
       const cuerpo = await respuesta.json();
       expect(cuerpo.importado).toBe(false);
-      expect(cuerpo.reemplaza).toEqual({ objetivos: 1, actividades: 1, entregables: 1, indicadores: 0 });
+      // odd/tasks/reimportar-plantilla.md S5 / L5: what the apply would do, per entity.
+      expect(cuerpo.fusion).toEqual(PRIMERA_FUSION);
+      expect(cuerpo).not.toHaveProperty("reemplaza");
 
       expect(holder.transacciones).toBe(0);
       expect(await snapshot(tx, ctx.proyecto.id)).toEqual(antes);
@@ -594,24 +611,27 @@ describe("template import (live DB)", () => {
     });
   });
 
-  it("a re-import soft-deletes the previous import and the same codes stay insertable", async () => {
+  // odd/tasks/reimportar-plantilla.md S1, S2, S8, S10: «lo que coincide se sobrescribe, lo nuevo se agrega, lo ausente
+  // se conserva».
+  it("a re-import updates matched codes in place, adds new codes and keeps what the Excel omits", async () => {
     await runAndRollback(async (tx) => {
       const ctx = await fixture(tx);
       autenticar(ctx.gerente);
       const { valido } = await plantillas(ctx);
 
       expect((await POST(...peticion(ctx.proyecto.id, valido))).status).toBe(200);
-      // S8: programming is adjusted on the web between imports. 1.4 + R13 moves all of its $12.800.000 to
+      const primera = await snapshot(tx, ctx.proyecto.id);
+      // S8: programming is adjusted on the web between imports. 1.3 + R04 moves all of its $34.000.000 to
       // November (still sums its value: T13 keeps it); 1.2 + R08 is left at $40.000.000 of $45.000.000 (does
       // not sum: T13 replaces it with the proposal).
-      const antes = await lineasPorActividad(tx, ctx.proyecto.id);
-      const primera = antes.get("1.2|R08")!;
-      const ajustada = antes.get("1.4|R13")!;
-      await tx.programacionPeriodo.deleteMany({ where: { linea_id: { in: [primera.id, ajustada.id] } } });
+      const lineasAntes = await lineasPorActividad(tx, ctx.proyecto.id);
+      const r08 = lineasAntes.get("1.2|R08")!;
+      const ajustada = lineasAntes.get("1.3|R04")!;
+      await tx.programacionPeriodo.deleteMany({ where: { linea_id: { in: [r08.id, ajustada.id] } } });
       await tx.programacionPeriodo.createMany({
         data: [
-          { proyecto_id: ctx.proyecto.id, linea_id: primera.id, periodo: "2026-10", valor: new Prisma.Decimal("40000000") },
-          { proyecto_id: ctx.proyecto.id, linea_id: ajustada.id, periodo: "2026-11", valor: new Prisma.Decimal("12800000") },
+          { proyecto_id: ctx.proyecto.id, linea_id: r08.id, periodo: "2026-10", valor: new Prisma.Decimal("40000000") },
+          { proyecto_id: ctx.proyecto.id, linea_id: ajustada.id, periodo: "2026-11", valor: new Prisma.Decimal("34000000") },
         ],
       });
       // T13 (S7): the Gestor had confirmed the programming; a re-import reopens it.
@@ -619,39 +639,99 @@ describe("template import (live DB)", () => {
         where: { id: ctx.proyecto.id },
         data: { programacion_confirmada_at: new Date(), programacion_confirmada_por_id: ctx.gerente.id },
       });
-      const segundo = await POST(...peticion(ctx.proyecto.id, valido));
+      const celdasAntes = await tx.programacionPeriodo.findMany({ where: { proyecto_id: ctx.proyecto.id } });
+
+      // The second workbook: OE1 and 1.1 change, activity 1.4 (with its deliverables and lines) is left out,
+      // 1.2 + R08 goes to $50.000.000 and a new indicator IND-03 appears.
+      const segunda = ctx.input();
+      segunda.estructura.objetivos = segunda.estructura.objetivos.map((o) => ({ ...o, descripcion: "Objetivo actualizado" }));
+      segunda.estructura.actividades = segunda.estructura.actividades
+        .filter((a) => a.codigo !== "1.4")
+        .map((a) => (a.codigo === "1.1" ? { ...a, nombre: "Caracterización actualizada" } : a));
+      segunda.estructura.entregables = segunda.estructura.entregables.filter((e) => e.actividadCodigo !== "1.4");
+      segunda.estructura.indicadores = [
+        ...segunda.estructura.indicadores,
+        { codigo: "IND-03", objetivoCodigo: "OE1", nombre: "Ferias realizadas", meta: "2", lineaBase: null },
+      ];
+      segunda.presupuesto = segunda.presupuesto
+        .filter((l) => l.actividadCodigo !== "1.4")
+        .map((l) => (l.actividadCodigo === "1.2" && l.rubroCodigo === "R08" ? { ...l, valor: "50000000" } : l));
+
+      const segundo = await POST(...peticion(ctx.proyecto.id, await generarPlantilla(segunda)));
       expect(segundo.status).toBe(200);
-      const loteSegundo = (await segundo.json()).lote_id as string;
-      const reapertura = await tx.auditoriaCambio.findMany({
-        where: { lote_id: loteSegundo, campo: "programacion_confirmada_at" },
-      });
-      expect(reapertura.map((a) => [a.accion, a.valor_nuevo])).toEqual([["IMPORTAR", null]]);
+      const cuerpo = await segundo.json();
+      const fusion = {
+        objetivos: { crear: 0, actualizar: 1, sin_cambios: 0, conservados: 1 },
+        actividades: { crear: 0, actualizar: 1, sin_cambios: 2, conservados: 2 },
+        entregables: { crear: 0, actualizar: 0, sin_cambios: 5, conservados: 3 },
+        indicadores: { crear: 1, actualizar: 0, sin_cambios: 2, conservados: 0 },
+        lineas: { crear: 0, actualizar: 1, sin_cambios: 5, conservados: 3 },
+      };
+      expect(cuerpo.fusion).toEqual(fusion);
 
       const filas = await snapshot(tx, ctx.proyecto.id);
-      const vivos = <T extends { deleted_at: Date | null }>(f: T[]) => f.filter((x) => x.deleted_at === null).length;
-      expect([vivos(filas.objetivos), vivos(filas.actividades), vivos(filas.entregables), vivos(filas.indicadores)]).toEqual([
-        1, 4, 7, 2,
-      ]);
-      // OLD1 + OE1 (first import) + OE1 (second import).
-      expect(filas.objetivos).toHaveLength(3);
-      expect(filas.actividades).toHaveLength(9);
-      expect(filas.entregables).toHaveLength(15);
-      expect(filas.indicadores).toHaveLength(4);
-      // The lines survive the re-import with their ids, now on the second import's activities.
-      const despues = (await lineasPorActividad(tx, ctx.proyecto.id)).get("1.2|R08")!;
-      expect(despues.id).toBe(primera.id);
-      expect(despues.actividad_id).not.toBe(primera.actividad_id);
+      // No soft-deleted duplicates: every row is live, matched rows kept their ids.
+      expect([filas.objetivos, filas.actividades, filas.entregables, filas.indicadores].map((f) => f.length)).toEqual([2, 5, 8, 3]);
+      for (const tabla of [filas.objetivos, filas.actividades, filas.entregables, filas.indicadores]) {
+        expect(tabla.every((f) => f.deleted_at === null)).toBe(true);
+      }
+      const porCodigo = <T extends { codigo: string }>(f: T[], codigo: string) => f.find((x) => x.codigo === codigo)!;
+      expect(porCodigo(filas.objetivos, "OE1")).toMatchObject({
+        id: porCodigo(primera.objetivos, "OE1").id,
+        descripcion: "Objetivo actualizado",
+      });
+      expect(porCodigo(filas.actividades, "1.1")).toMatchObject({
+        id: porCodigo(primera.actividades, "1.1").id,
+        nombre: "Caracterización actualizada",
+      });
+      expect(porCodigo(filas.indicadores, "IND-03")).toMatchObject({ nombre: "Ferias realizadas", deleted_at: null });
+      // What the Excel omits stays live and unchanged, with its lines.
+      expect(porCodigo(filas.actividades, "1.4")).toEqual(porCodigo(primera.actividades, "1.4"));
+      for (const codigo of ["1.4-E1", "1.4-E2", "OLD-E1"]) {
+        expect(porCodigo(filas.entregables, codigo)).toEqual(porCodigo(primera.entregables, codigo));
+      }
+      const lineas = await lineasPorActividad(tx, ctx.proyecto.id);
+      expect(filas.lineas).toHaveLength(9);
+      for (const k of ["1.4|R13", "1.4|R15", "undefined|R02"]) {
+        expect(lineas.get(k)).toEqual(lineasAntes.get(k));
+      }
+      // A matched line keeps its id and takes the new amount; valor_total is the sum of every line (S8).
+      expect(lineas.get("1.2|R08")).toMatchObject({ id: r08.id, actividad_id: r08.actividad_id });
+      expect(lineas.get("1.2|R08")!.monto_proyectado_cop.toString()).toBe("50000000");
+      expect(filas.project.valor_total?.toString()).toBe("182360005");
+
+      // T13: a programming that sums its line is the Gestor's and stays; one that does not is re-proposed; a kept
+      // line's cells are untouched.
       const celdasDe = (lineaId: string) =>
         filas.celdas.filter((c) => c.linea_id === lineaId).map((c) => [c.periodo, c.valor.toString()]).sort();
-      // T13: a programming that sums its line is the Gestor's and stays; one that does not is re-proposed.
-      expect(celdasDe(ajustada.id)).toEqual([["2026-11", "12800000"]]);
-      expect(celdasDe(primera.id)).toEqual([["2026-10", "45000000"]]);
-      expect(filas.celdas).toHaveLength(9);
+      expect(celdasDe(ajustada.id)).toEqual([["2026-11", "34000000"]]);
+      expect(celdasDe(r08.id)).toEqual([["2026-10", "50000000"]]);
+      const r13 = lineas.get("1.4|R13")!.id;
+      expect(filas.celdas.filter((c) => c.linea_id === r13)).toEqual(celdasAntes.filter((c) => c.linea_id === r13).sort((x, y) => x.id.localeCompare(y.id)));
+      expect(filas.celdas).toHaveLength(10);
       expect(filas.project.programacion_confirmada_at).toBeNull();
       expect(filas.project.programacion_confirmada_por_id).toBeNull();
-      expect(filas.lineas).toHaveLength(8);
       expect(filas.lineasCat).toHaveLength(2);
       expect(filas.munis).toHaveLength(2);
+
+      // S10: one lote; updated rows record old -> new, created rows the new value, and the summary the counts.
+      const auditoria = await tx.auditoriaCambio.findMany({ where: { lote_id: cuerpo.lote_id } });
+      expect(new Set(auditoria.map((f) => f.accion))).toEqual(new Set(["IMPORTAR"]));
+      expect(auditoria.find((f) => f.campo === "programacion_confirmada_at")?.valor_nuevo).toBeNull();
+      expect(auditoria.find((f) => f.entidad === "objetivo")).toMatchObject({
+        entidad_id: porCodigo(primera.objetivos, "OE1").id,
+        valor_anterior: expect.objectContaining({ descripcion: porCodigo(primera.objetivos, "OE1").descripcion }),
+        valor_nuevo: expect.objectContaining({ descripcion: "Objetivo actualizado" }),
+      });
+      expect(auditoria.filter((f) => f.entidad === "actividad").map((f) => f.entidad_id)).toEqual([porCodigo(primera.actividades, "1.1").id]);
+      expect(auditoria.find((f) => f.entidad === "indicador")).toMatchObject({
+        valor_anterior: null,
+        valor_nuevo: expect.objectContaining({ codigo: "IND-03" }),
+      });
+      expect(auditoria.filter((f) => f.entidad === "presupuesto")).toEqual([
+        expect.objectContaining({ entidad_id: r08.id, campo: "asignado", valor_anterior: "45000000.00", valor_nuevo: "50000000.00" }),
+      ]);
+      expect(auditoria.find((f) => f.campo === "actualizacion_plantilla")?.valor_nuevo).toEqual(fusion);
     });
   });
 
@@ -723,7 +803,7 @@ describe("template import (live DB)", () => {
     });
   });
 
-  it("A3: a line the template leaves out that has a gasto refuses the import (409) and nothing is written", async () => {
+  it("A3 / S6: a line the template leaves out keeps its gasto and soporte, and the import succeeds", async () => {
     await runAndRollback(async (tx) => {
       const ctx = await fixture(tx);
       autenticar(ctx.gerente);
@@ -756,13 +836,11 @@ describe("template import (live DB)", () => {
         },
       });
 
-      const antes = await snapshot(tx, ctx.proyecto.id);
-
       const respuesta = await POST(...peticion(ctx.proyecto.id, valido));
-      expect(respuesta.status).toBe(409);
-      expect(await respuesta.json()).toMatchObject({ error: LINEA_CON_GASTOS_MESSAGE, code: "CONFLICT" });
+      expect(respuesta.status).toBe(200);
 
-      expect(await snapshot(tx, ctx.proyecto.id)).toEqual(antes);
+      expect(await tx.lineaPresupuestal.findUniqueOrThrow({ where: { id: linea.id } })).toEqual(linea);
+      expect(await tx.gasto.findUniqueOrThrow({ where: { id: gasto.id } })).toEqual(gasto);
       expect((await tx.gasto.findUniqueOrThrow({ where: { id: gasto.id } })).linea_id).toBe(linea.id);
       const soporteDespues = await tx.soporteProyecto.findUniqueOrThrow({ where: { id: soporte.id } });
       expect(soporteDespues.gasto_id).toBe(gasto.id);

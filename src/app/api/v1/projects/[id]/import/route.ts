@@ -2,7 +2,7 @@
 //
 // Multipart `archivo` (the legacy `file` name is accepted too), 4 MB cap, never
 // stored. `modo=validar` (or `?dry_run=1`) validates and reports what would be
-// replaced without writing anything. Applying runs the atomic writer ONCE inside
+// created, updated and kept (odd/tasks/reimportar-plantilla.md S5) without writing anything. Applying runs the atomic writer ONCE inside
 // ONE transaction: a workbook with any error leaves the draft byte-identical.
 //
 // Order: project (404) -> permission (403) -> estado (409) -> size (413) -> body
@@ -22,7 +22,8 @@ import { isAllowedNameAndMime } from "@/lib/api/files";
 import { RespuestaAbortada } from "@/lib/api/presupuesto";
 import {
   cargarContexto,
-  contarReemplazo,
+  cargarExistente,
+  contarFusion,
   importarPlantilla,
   inspeccionarZip,
   resumenDePlan,
@@ -30,7 +31,7 @@ import {
 import { IMPORT_MAX_BYTES } from "@/lib/proyectos/plantilla/columns";
 import { construirPlan } from "@/lib/proyectos/plantilla/mapear";
 import { PlantillaIlegible, parsePlantilla } from "@/lib/proyectos/plantilla/parse";
-import { validarPlantilla } from "@/lib/proyectos/plantilla/validate";
+import { completarProyecto, validarPlantilla } from "@/lib/proyectos/plantilla/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -89,9 +90,9 @@ export const POST = withApiErrorHandling(
     }
 
     try {
-      let parsed;
+      let leido;
       try {
-        parsed = await parsePlantilla(buffer);
+        leido = await parsePlantilla(buffer);
       } catch (error) {
         if (error instanceof PlantillaIlegible) {
           return apiError(PLANTILLA_INVALIDA_MESSAGE, 400, "VALIDATION_ERROR");
@@ -99,8 +100,12 @@ export const POST = withApiErrorHandling(
         throw error;
       }
 
+      // Re-import (S3, S4): an empty Proyecto cell keeps the project's value, and the rules and the plan run on
+      // the Excel merged with the project's live structure. Without structure it is a first import.
       const contexto = await cargarContexto(db, id);
-      const resultado = validarPlantilla(parsed, contexto);
+      const existente = await cargarExistente(db, id);
+      const parsed = completarProyecto(leido, existente);
+      const resultado = validarPlantilla(parsed, { ...contexto, existente });
       if (resultado.errores.length > 0) {
         return apiError(
           "La plantilla tiene errores. Corrígelos y vuelve a subirla.",
@@ -124,13 +129,13 @@ export const POST = withApiErrorHandling(
           importado: false,
           valido: true,
           resumen: resumenDePlan(plan),
-          reemplaza: await contarReemplazo(db, id),
+          fusion: await contarFusion(db, id, plan),
           advertencias: resultado.advertencias,
         });
       }
 
       const loteId = randomUUID();
-      const resumen = await db.$transaction(
+      const { resumen, fusion } = await db.$transaction(
         (tx) => importarPlantilla(tx, { proyectoId: id, usuarioId: auth.usuario.id, plan, loteId }),
         TX_OPTIONS,
       );
@@ -138,6 +143,7 @@ export const POST = withApiErrorHandling(
         importado: true,
         lote_id: loteId,
         resumen,
+        fusion,
         advertencias: resultado.advertencias,
       });
     } catch (error) {

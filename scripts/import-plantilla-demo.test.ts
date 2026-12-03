@@ -125,12 +125,14 @@ describe("runImportPlantillaDemo", () => {
     const { client, transaction, tx } = fakeDb()
     const { files, written } = fakeFiles()
     vi.mocked(importarPlantilla).mockResolvedValue({
-      objetivos: 1,
-      actividades: 4,
-      entregables: 7,
-      indicadores: 2,
-      rubros: 8,
-      celdas_programacion: 32,
+      resumen: { objetivos: 1, actividades: 4, entregables: 7, indicadores: 2, rubros: 8, celdas_programacion: 32 },
+      fusion: {
+        objetivos: { crear: 1, actualizar: 0, sin_cambios: 0, conservados: 0 },
+        actividades: { crear: 4, actualizar: 0, sin_cambios: 0, conservados: 0 },
+        entregables: { crear: 7, actualizar: 0, sin_cambios: 0, conservados: 0 },
+        indicadores: { crear: 2, actualizar: 0, sin_cambios: 0, conservados: 0 },
+        lineas: { crear: 8, actualizar: 0, sin_cambios: 0, conservados: 0 },
+      },
     })
 
     await runImportPlantillaDemo(
