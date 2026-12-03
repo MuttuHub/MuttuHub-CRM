@@ -617,3 +617,108 @@ describe("client departamento (V5)", () => {
     expect(vi.mocked(db.cliente.update).mock.calls[0][0].data).not.toHaveProperty("departamento");
   });
 });
+
+// odd/tasks/cliente-municipio.md (S2): PATCH sets, changes or clears the municipio, always inside the
+// client's (final) departamento.
+describe("client municipio (cliente-municipio S2)", () => {
+  /** Catalogue stub: «Atlántico» and «Bolívar» exist; m-bq active and m-sus suspended in Atlántico, m-ctg in Bolívar. */
+  function catalogo() {
+    const municipios: Record<string, { departamento: string; activo: boolean }> = {
+      "m-bq": { departamento: "Atlántico", activo: true },
+      "m-sus": { departamento: "Atlántico", activo: false },
+      "m-ctg": { departamento: "Bolívar", activo: true },
+    };
+    vi.mocked(db.municipio.findFirst).mockImplementation((async (args: { where: Record<string, unknown> }) => {
+      const { id, departamento } = args.where as { id?: string; departamento?: string };
+      if (id === undefined) {
+        return Object.values(municipios).some((m) => m.departamento === departamento) ? { id: "x" } : null;
+      }
+      const m = municipios[id];
+      return m && m.departamento === departamento ? { id, activo: m.activo } : null;
+    }) as never);
+  }
+
+  const enAtlantico = (extra: Record<string, unknown> = {}) =>
+    vi.mocked(db.cliente.findFirst).mockResolvedValue({ ...baseClientRow, departamento: "Atlántico", ...extra } as never);
+
+  beforeEach(() => {
+    authAs(gerencia);
+    catalogo();
+    vi.mocked(db.cliente.update).mockResolvedValue({ ...baseClientRow } as never);
+  });
+
+  it("PATCH sets an active municipio of the stored departamento and returns it", async () => {
+    enAtlantico();
+    vi.mocked(db.cliente.update).mockResolvedValue({ ...baseClientRow, municipio_id: "m-bq" } as never);
+
+    const res = await PATCH(patchRequest({ municipio_id: "m-bq" }), routeContext);
+
+    expect(res.status).toBe(200);
+    const args = vi.mocked(db.cliente.update).mock.calls[0][0];
+    expect(args.data).toEqual({ municipio_id: "m-bq" });
+    expect(args.select).toMatchObject({ municipio_id: true });
+    expect((await res.json()).cliente.municipio_id).toBe("m-bq");
+  });
+
+  it("PATCH sets departamento and municipio together, checking the municipio against the new departamento", async () => {
+    enAtlantico({ municipio_id: "m-bq" });
+
+    const res = await PATCH(patchRequest({ departamento: "Bolívar", municipio_id: "m-ctg" }), routeContext);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(db.cliente.update).mock.calls[0][0].data).toEqual({ departamento: "Bolívar", municipio_id: "m-ctg" });
+  });
+
+  it.each([
+    ["of another departamento", { municipio_id: "m-ctg" }],
+    ["suspended", { municipio_id: "m-sus" }],
+    ["unknown", { municipio_id: "m-nada" }],
+  ])("PATCH rejects a municipio %s with 400 VALIDATION_ERROR", async (_label, payload) => {
+    enAtlantico();
+
+    const res = await PATCH(patchRequest(payload), routeContext);
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "VALIDATION_ERROR",
+      error: "El municipio no está en el catálogo o no pertenece al departamento del cliente.",
+    });
+    expect(db.cliente.update).not.toHaveBeenCalled();
+  });
+
+  it("PATCH keeps the client's own municipio even after it was suspended", async () => {
+    enAtlantico({ municipio_id: "m-sus" });
+
+    const res = await PATCH(patchRequest({ municipio_id: "m-sus", nombre: "Otro" }), routeContext);
+
+    expect(res.status).toBe(200);
+  });
+
+  it("PATCH with municipio_id null clears it", async () => {
+    enAtlantico({ municipio_id: "m-bq" });
+
+    const res = await PATCH(patchRequest({ municipio_id: null }), routeContext);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(db.cliente.update).mock.calls[0][0].data).toEqual({ municipio_id: null });
+  });
+
+  it("PATCH that changes or clears the departamento drops a municipio that no longer belongs", async () => {
+    enAtlantico({ municipio_id: "m-bq" });
+    await PATCH(patchRequest({ departamento: "Bolívar" }), routeContext);
+    expect(vi.mocked(db.cliente.update).mock.calls[0][0].data).toEqual({ departamento: "Bolívar", municipio_id: null });
+
+    vi.mocked(db.cliente.update).mockClear();
+    enAtlantico({ municipio_id: "m-bq" });
+    await PATCH(patchRequest({ departamento: null }), routeContext);
+    expect(vi.mocked(db.cliente.update).mock.calls[0][0].data).toEqual({ departamento: null, municipio_id: null });
+  });
+
+  it("PATCH that re-sends the same departamento keeps the municipio", async () => {
+    enAtlantico({ municipio_id: "m-bq" });
+
+    await PATCH(patchRequest({ departamento: "Atlántico" }), routeContext);
+
+    expect(vi.mocked(db.cliente.update).mock.calls[0][0].data).toEqual({ departamento: "Atlántico" });
+  });
+});

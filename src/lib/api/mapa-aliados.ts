@@ -56,6 +56,31 @@ export async function departamentoEnCatalogo(departamento: string): Promise<bool
   return row !== null;
 }
 
+// odd/tasks/cliente-municipio.md (S2): the client's optional municipio, inside its departamento.
+
+export const MUNICIPIO_NO_VALIDO = "El municipio no está en el catálogo o no pertenece al departamento del cliente.";
+
+/** Body shape shared by POST /clients and PATCH /clients/:id; null clears it (PATCH only). */
+export const MUNICIPIO_ID_SCHEMA = z.string().trim().min(1, "El municipio no puede estar vacío.").max(64);
+
+/**
+ * True when the municipio exists in the client's departamento and is active. `actual` is the
+ * client's stored municipio: it stays acceptable after a suspension, so an edit never fails on it.
+ * The DB trigger `clientes_municipio_en_departamento` enforces the departamento rule as well.
+ */
+export async function municipioEnDepartamento(
+  municipioId: string,
+  departamento: string | null,
+  actual: string | null = null,
+): Promise<boolean> {
+  if (departamento === null) return false;
+  const row = await db.municipio.findFirst({
+    where: { id: municipioId, departamento },
+    select: { id: true, activo: true },
+  });
+  return row !== null && (row.activo || municipioId === actual);
+}
+
 export type MapaClienteFila = {
   id: string;
   nombre: string;

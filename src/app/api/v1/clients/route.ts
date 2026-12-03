@@ -36,7 +36,10 @@ import { canEditClient, canManageOpportunity } from "@/lib/permissions";
 import {
   DEPARTAMENTO_NO_VALIDO,
   DEPARTAMENTO_SCHEMA,
+  MUNICIPIO_ID_SCHEMA,
+  MUNICIPIO_NO_VALIDO,
   departamentoEnCatalogo,
+  municipioEnDepartamento,
 } from "@/lib/api/mapa-aliados";
 
 export const dynamic = "force-dynamic";
@@ -49,10 +52,16 @@ export type ClientListRow = Prisma.ClienteGetPayload<{
 export const CLIENT_LIST_SELECT = { ...CLIENT_BASE_SELECT, etiquetas: true } as const;
 
 /**
- * Detail/create/update projection: the shared full select plus the tags and the V5 departamento.
- * The list keeps its own projection, so its row shape is unchanged.
+ * Detail/create/update projection: the shared full select plus the tags, the V5 departamento and
+ * the municipio (cliente-municipio S2). The list keeps its own projection, so its row shape is unchanged.
  */
-export const CLIENT_DETAIL_SELECT = { ...CLIENT_FULL_SELECT, etiquetas: true, departamento: true } as const;
+export const CLIENT_DETAIL_SELECT = {
+  ...CLIENT_FULL_SELECT,
+  etiquetas: true,
+  departamento: true,
+  municipio_id: true,
+  municipio: { select: { id: true, nombre: true } },
+} as const;
 
 export const POST_CLIENT_SCHEMA = z.object({
   nombre: z
@@ -70,6 +79,8 @@ export const POST_CLIENT_SCHEMA = z.object({
   ubicacion: z.string().optional(),
   // V5: optional, and only a departamento of the municipios catalogue (checked below).
   departamento: DEPARTAMENTO_SCHEMA.optional(),
+  // cliente-municipio S2: optional, an active municipio of that departamento (checked below).
+  municipio_id: MUNICIPIO_ID_SCHEMA.optional(),
   canal_contacto_inicial: z.string().optional(),
   fecha_primer_contacto: z
     .string()
@@ -397,6 +408,12 @@ export const POST = withApiErrorHandling(
     if (parsed.data.departamento !== undefined && !(await departamentoEnCatalogo(parsed.data.departamento))) {
       return apiError(DEPARTAMENTO_NO_VALIDO, 400, "VALIDATION_ERROR");
     }
+    if (
+      parsed.data.municipio_id !== undefined &&
+      !(await municipioEnDepartamento(parsed.data.municipio_id, parsed.data.departamento ?? null))
+    ) {
+      return apiError(MUNICIPIO_NO_VALIDO, 400, "VALIDATION_ERROR");
+    }
 
     const cliente = await db.cliente.create({
       data: {
@@ -407,6 +424,7 @@ export const POST = withApiErrorHandling(
         tamano_org: parsed.data.tamano_org,
         ubicacion: parsed.data.ubicacion,
         departamento: parsed.data.departamento,
+        municipio_id: parsed.data.municipio_id,
         canal_contacto_inicial: parsed.data.canal_contacto_inicial,
         fecha_primer_contacto: parsed.data.fecha_primer_contacto
           ? parseDate(parsed.data.fecha_primer_contacto)

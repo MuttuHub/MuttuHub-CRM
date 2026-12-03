@@ -38,7 +38,10 @@ import { ETIQUETAS_SCHEMA } from "@/lib/api/etiquetas";
 import {
   DEPARTAMENTO_NO_VALIDO,
   DEPARTAMENTO_SCHEMA,
+  MUNICIPIO_ID_SCHEMA,
+  MUNICIPIO_NO_VALIDO,
   departamentoEnCatalogo,
+  municipioEnDepartamento,
 } from "@/lib/api/mapa-aliados";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +59,8 @@ export const PATCH_CLIENT_SCHEMA = z.object({
   ubicacion: z.string().nullable().optional(),
   // V5: a departamento of the municipios catalogue; null clears it («sin departamento»).
   departamento: DEPARTAMENTO_SCHEMA.nullable().optional(),
+  // cliente-municipio S2: an active municipio of the client's (final) departamento; null clears it.
+  municipio_id: MUNICIPIO_ID_SCHEMA.nullable().optional(),
   canal_contacto_inicial: z.string().nullable().optional(),
   fecha_primer_contacto: z
     .string()
@@ -192,6 +197,21 @@ export const PATCH = withApiErrorHandling(
         return apiError(DEPARTAMENTO_NO_VALIDO, 400, "VALIDATION_ERROR");
       }
       data.departamento = parsed.data.departamento;
+    }
+    // cliente-municipio S2: the municipio always belongs to the departamento the client ends with.
+    const departamentoFinal =
+      parsed.data.departamento !== undefined ? parsed.data.departamento : cliente.departamento;
+    if (parsed.data.municipio_id !== undefined) {
+      if (
+        parsed.data.municipio_id !== null &&
+        !(await municipioEnDepartamento(parsed.data.municipio_id, departamentoFinal, cliente.municipio_id ?? null))
+      ) {
+        return apiError(MUNICIPIO_NO_VALIDO, 400, "VALIDATION_ERROR");
+      }
+      data.municipio_id = parsed.data.municipio_id;
+    } else if (cliente.municipio_id && departamentoFinal !== cliente.departamento) {
+      // The departamento changed under a stored municipio: drop it instead of failing on the trigger.
+      data.municipio_id = null;
     }
     if (parsed.data.canal_contacto_inicial !== undefined) {
       data.canal_contacto_inicial = parsed.data.canal_contacto_inicial;

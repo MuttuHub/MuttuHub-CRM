@@ -44,6 +44,7 @@ import {
   type ClientDetail,
 } from "@/hooks/crm";
 import { useDocuments, type DocumentItem } from "@/hooks/documents";
+import { useMunicipalities } from "@/hooks/projects";
 
 function toDateInput(value: string | null | undefined): string {
   if (!value) return "";
@@ -186,6 +187,50 @@ function DepartamentoField({
   );
 }
 
+/* ── Municipio (odd/tasks/cliente-municipio.md, S1) ──────────────────────
+ * Select de los municipios activos del departamento elegido. Sin departamento
+ * queda deshabilitado. Un municipio guardado que ya no esté entre los activos
+ * (suspendido) se conserva como opción para no perderlo al editar. */
+function MunicipioField({
+  departamento,
+  value,
+  guardado,
+  onChange,
+}: {
+  departamento: string;
+  value: string;
+  /** The client's stored municipio, shown even when it is no longer active. */
+  guardado: { id: string; nombre: string } | null;
+  onChange: (value: string) => void;
+}) {
+  const query = useMunicipalities();
+  const opciones = (query.data ?? [])
+    .filter((m) => m.departamento === departamento)
+    .map((m) => ({ id: m.id, nombre: m.nombre }));
+  if (guardado && value === guardado.id && !opciones.some((m) => m.id === guardado.id)) opciones.push(guardado);
+  opciones.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const etiqueta = opciones.find((m) => m.id === value)?.nombre;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label id="cliente-municipio-label">Municipio</Label>
+      <Select value={value} onValueChange={(v) => onChange(v ?? "")} disabled={!departamento}>
+        <SelectTrigger aria-labelledby="cliente-municipio-label" className="w-full px-3">
+          <SelectValue placeholder="Sin municipio">{etiqueta ?? "Sin municipio"}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="">Sin municipio</SelectItem>
+          {opciones.map((m) => (
+            <SelectItem key={m.id} value={m.id}>
+              {m.nombre}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 export type ClientFormState = {
   nombre: string;
   empresa: string;
@@ -193,6 +238,8 @@ export type ClientFormState = {
   ubicacion: string;
   /** V5: "" = sin departamento. */
   departamento: string;
+  /** cliente-municipio S1: municipio id; "" = sin municipio. */
+  municipio_id: string;
   canal_contacto_inicial: string;
   fecha_primer_contacto: string;
   tipo_cliente: TipoCliente;
@@ -211,6 +258,7 @@ const EMPTY_CLIENT_STATE: ClientFormState = {
   tamano_org: "",
   ubicacion: "",
   departamento: "",
+  municipio_id: "",
   canal_contacto_inicial: "",
   fecha_primer_contacto: "",
   tipo_cliente: "GOBIERNO_LOCAL",
@@ -261,6 +309,7 @@ export function ClientFormDialog({
           tamano_org: cliente.tamano_org ?? "",
           ubicacion: cliente.ubicacion ?? "",
           departamento: cliente.departamento ?? "",
+          municipio_id: cliente.municipio_id ?? "",
           canal_contacto_inicial: cliente.canal_contacto_inicial ?? "",
           fecha_primer_contacto: toDateInput(cliente.fecha_primer_contacto),
           tipo_cliente: cliente.tipo_cliente,
@@ -277,6 +326,8 @@ export function ClientFormDialog({
       }
     }
   }
+
+  const municipioGuardado = cliente?.municipio ?? null;
 
   function set<K extends keyof ClientFormState>(key: K, value: ClientFormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -314,10 +365,14 @@ export function ClientFormDialog({
       // V5: the departamento travels only when it changed, so an untouched edit sends the same
       // payload as before; "" clears it with null.
       const departamentoCambio = form.departamento !== (cliente.departamento ?? "");
+      // cliente-municipio S1: same rule for the municipio.
+      const municipioCambio = form.municipio_id !== (cliente.municipio_id ?? "");
       try {
-        await updateMutation.mutateAsync(
-          departamentoCambio ? { ...payload, departamento: form.departamento || null } : payload,
-        );
+        await updateMutation.mutateAsync({
+          ...payload,
+          ...(departamentoCambio ? { departamento: form.departamento || null } : {}),
+          ...(municipioCambio ? { municipio_id: form.municipio_id || null } : {}),
+        });
         onOpenChange(false);
         onSaved();
       } catch {
@@ -327,7 +382,11 @@ export function ClientFormDialog({
     }
 
     try {
-      await createMutation.mutateAsync({ ...payload, departamento: form.departamento || undefined });
+      await createMutation.mutateAsync({
+        ...payload,
+        departamento: form.departamento || undefined,
+        municipio_id: form.municipio_id || undefined,
+      });
       onOpenChange(false);
       onSaved();
     } catch {
@@ -453,12 +512,25 @@ export function ClientFormDialog({
                 id="cliente-ubicacion"
                 value={form.ubicacion}
                 onChange={(e) => set("ubicacion", e.target.value)}
-                placeholder="Ciudad, departamento"
+                placeholder="Dirección, barrio o sede"
                 className="px-3"
               />
             </div>
 
-            <DepartamentoField value={form.departamento} onChange={(v) => set("departamento", v)} />
+            <DepartamentoField
+              value={form.departamento}
+              onChange={(v) =>
+                // A municipio belongs to one departamento: changing it clears the municipio.
+                setForm((f) => (v === f.departamento ? f : { ...f, departamento: v, municipio_id: "" }))
+              }
+            />
+
+            <MunicipioField
+              departamento={form.departamento}
+              value={form.municipio_id}
+              guardado={municipioGuardado}
+              onChange={(v) => set("municipio_id", v)}
+            />
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="cliente-canal">Canal de contacto inicial</Label>

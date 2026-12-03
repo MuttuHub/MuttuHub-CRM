@@ -149,8 +149,16 @@ const ClienteFullSchema = registry.register(
     ubicacion: z.string().nullable(),
     departamento: z.string().nullable().openapi({
       description:
-        "V5: departamento del catálogo de municipios (lista oficial). null = sin departamento; nunca se deduce de `ubicacion`.",
+        "V5: departamento del catálogo de municipios (lista oficial). null = sin departamento. La API nunca lo deduce de `ubicacion`; solo el relleno único de la migración 20261201120000_cliente_municipio lo completó a partir de un nombre de municipio sin ambigüedad.",
     }),
+    municipio_id: z.string().nullable().openapi({
+      description:
+        "Municipio del catálogo (GET /api/v1/municipalities) dentro del `departamento` del cliente. null = sin municipio. `ubicacion` queda como texto libre (dirección, barrio).",
+    }),
+    municipio: z
+      .object({ id: z.string(), nombre: z.string() })
+      .nullable()
+      .openapi({ description: "Nombre del municipio guardado (también si después se suspendió); null = sin municipio." }),
     responsable_id: z.string().uuid(),
     updated_at: z.string().datetime(),
     responsable: z.object({ nombre: z.string() }),
@@ -431,7 +439,7 @@ registry.registerPath({
   description:
     `${SCOPE_NOTE} Agrega en el servidor los clientes que ve la lista, con sus mismos filtros. ` +
     "Solo cuentan en un departamento los clientes que lo tienen asignado; el resto va en `sin_departamento`. " +
-    "Nunca se deduce un departamento del texto libre de `ubicacion`.",
+    "El mapa nunca deduce un departamento del texto libre de `ubicacion` (solo el relleno único de la migración 20261201120000_cliente_municipio lo completó en clientes existentes).",
   security: [{ sessionCookie: [] }],
   request: { query: ClientFiltersQuery },
   responses: {
@@ -452,6 +460,7 @@ registry.registerPath({
   description:
     "Formulario mínimo: nombre, tipo_cliente, responsable_id; estado por defecto PROSPECTO. " +
     "`departamento` es opcional y debe estar en el catálogo de municipios (GET /api/v1/departamentos); otro valor responde 400 VALIDATION_ERROR. " +
+    "`municipio_id` es opcional y debe ser un municipio activo de ese departamento; sin departamento, de otro departamento, suspendido o inexistente responde 400 VALIDATION_ERROR. " +
     "COLABORADOR solo puede crear clientes de los que él mismo será responsable — el servidor fuerza responsable_id a su propio id sin importar lo enviado en el body.",
   security: [{ sessionCookie: [] }],
   request: {
@@ -496,7 +505,9 @@ registry.registerPath({
     `${SCOPE_NOTE} Escritura además requiere ser el responsable si el rol no es de acceso total; un cliente visible pero no editable responde 403. ` +
     "Body parcial: cualquier subconjunto no vacío de campos es válido, incluyendo enviar SOLO responsable_id (corregido: antes un body con únicamente responsable_id era rechazado con 400 por error). " +
     "COLABORADOR no puede reasignar responsable_id a otra persona — solo puede confirmarse a sí mismo; intentarlo con otro id responde 403. " +
-    "`departamento` debe estar en el catálogo de municipios (otro valor responde 400 VALIDATION_ERROR); null lo borra.",
+    "`departamento` debe estar en el catálogo de municipios (otro valor responde 400 VALIDATION_ERROR); null lo borra. " +
+    "`municipio_id` debe ser un municipio activo del departamento con el que queda el cliente (el municipio ya guardado se acepta aunque esté suspendido); otro valor responde 400 VALIDATION_ERROR; null lo borra. " +
+    "Si cambia o se borra el departamento sin enviar `municipio_id`, el municipio guardado que ya no pertenece se borra.",
   security: [{ sessionCookie: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
