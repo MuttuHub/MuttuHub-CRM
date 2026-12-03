@@ -284,12 +284,6 @@ function useVerSoporte(proyectoId: string, gastoId: string) {
   return { error, ver };
 }
 
-/** `2026-10-09` -> `09/10/26` (compacto para la tabla; la fecha completa va en el `title`). */
-function fechaCorta(iso: string): string {
-  const [anio, mes, dia] = iso.slice(0, 10).split("-");
-  return anio && mes && dia ? `${dia}/${mes}/${anio.slice(2)}` : iso;
-}
-
 /**
  * Acciones de la fila: Corregir (S2/T6) para el autor o el Gestor mientras el gasto sea editable, y Anular (AJ-08)
  * para el Gestor sobre todo gasto que cuenta como ejecutado. La API es la autoridad de ambas.
@@ -435,8 +429,8 @@ function GastoFila({ conAcciones, ...props }: FilaProps & { conAcciones: boolean
       <TableCell className="min-w-[200px] align-top whitespace-normal">
         <p className="text-[13px] font-semibold text-ink-950">{gasto.tercero_nombre}</p>
         <p className="text-[12px] text-ink-600">
-          <span title={fechaCalendario(gasto.fecha_documento)}>
-            {lineaRegistro(gasto, permisos.nombreDe(gasto.registrado_por_id), fechaCorta(gasto.fecha_documento))}
+          <span>
+            {lineaRegistro(gasto, permisos.nombreDe(gasto.registrado_por_id), fechaCalendario(gasto.fecha_documento))}
           </span>
         </p>
         <p className="text-[12px] text-ink-600">
