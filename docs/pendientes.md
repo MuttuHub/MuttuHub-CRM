@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-03 · `main` en `9931237`
+**Corte:** 2026-12-03 · `main` en `765c7b39`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -11,9 +11,6 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 
 | # | Qué | Estado en el código |
 |---|---|---|
-| 1.1 | Reimportar la plantilla sobre un proyecto existente: actualiza por código, conserva lo que la plantilla no trae y sobrescribe lo que cambió | `src/app/api/v1/projects/[id]/import/route.ts:127` todavía reemplaza. Decisión 2026-12-01: solo en BORRADOR, escribe directo («dale esta bien»); en ejecución el Excel armará una solicitud de modificación (ver 3.14) |
-| 1.2 | Cualquier miembro del proyecto puede adjuntar soportes de un gasto | Hecho en PR #255 (verificador independiente: PASS); falta merge |
-| 1.3 | Etiqueta «OE1» para los objetivos | Hecho en PR #254 (CI en verde); falta merge |
 | 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza) | no hay un formateador único |
 | 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
 | 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
@@ -48,6 +45,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 3.14 | Feature nueva: en un proyecto en ejecución, subir la plantilla arma una solicitud de modificación (diferencias validadas, aprobación, versión nueva) en vez de escribir directo. Decidido 2026-12-01 («dale esta bien») | sesión 2026-12-01 |
 | 3.15 | Subejecución: ¿precio global o legalización del total (Q4, DP-03)? El usuario: «Debería ser la 2da opción», luego «dejemosla pendiente … para confirmar con laurina». Hoy «Ahorro» se muestra por actividad (`por-actividad.tsx:91`) y no existe «Saldo por devolver» del proyecto | `odd/tasks/v2-projects-sdd.md:3567` |
 | 3.16 | Consultar a la PO: no hay forma de quitar un soporte de un gasto. Si se adjunta el archivo equivocado, la única salida es anular el gasto y registrarlo de nuevo (no existe ruta de borrado; `supports/[supportId]` no atiende soportes de gastos). Ya era así antes de #255 | verificador de #255, 2026-12-03 |
+| 3.17 | Avisos de la revisión de #256 (reimportar la plantilla), no bloqueantes: la huella de concurrencia no cubre los campos de «2. Proyecto»; la vista previa lee fuera del bloqueo; un `catch` amplio puede mostrar un error inesperado como el 409; la suma de V-12/W-02 frente a una línea de una actividad borrada; rubro sin código; una línea o municipio suspendido bloquea la celda vacía de «2. Proyecto»; códigos con espacios al final | `odd/tasks/reimportar-plantilla.md` L8–L9 |
 
 ## 4. CRM
 
