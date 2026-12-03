@@ -16,7 +16,6 @@ import {
 } from "@/lib/proyectos/__fixtures__/plantilla-cedetextil";
 import { RespuestaAbortada } from "@/lib/api/presupuesto";
 import {
-  LINEA_CON_GASTOS_MESSAGE,
   cargarContexto,
   cargarPlantillaInput,
   ZIP_MAX_ENTRADAS,
@@ -24,6 +23,8 @@ import {
   inspeccionarZip,
   resumenDePlan,
   importarPlantilla,
+  huellaExistente,
+  ESTRUCTURA_CAMBIO_MESSAGE,
 } from "@/lib/api/plantilla-import";
 
 async function zipDe(entradas: Record<string, Buffer | string>): Promise<Buffer> {
@@ -61,14 +62,23 @@ type LineaExistente = {
   rubro_id: string;
   actividad_id: string | null;
   monto_proyectado_cop: string;
-  actividad: { codigo: string } | null;
+  actividad: { codigo: string; deleted_at?: Date | null } | null;
+  rubro: { codigo: string | null };
 };
+
+/** Live structure rows the recorder answers per model (`actividad`, `objetivo`, …); empty by default. */
+type Vivos = Partial<Record<"objetivo" | "actividad" | "entregable" | "indicador", Record<string, unknown>[]>>;
 
 /**
  * A transaction that records every model call and answers like an empty draft, or like a draft that
- * already has `lineas` (their activities were soft-deleted by the import's step 1) and `gastos`.
+ * already has live structure (`vivos`), `lineas` and `gastos`.
  */
-function grabadora({ lineas = [] as LineaExistente[], gastos = 0, deshabilitados = [] as string[] } = {}) {
+function grabadora({
+  lineas = [] as LineaExistente[],
+  gastos = 0,
+  deshabilitados = [] as string[],
+  vivos = {} as Vivos,
+} = {}) {
   const llamadas: { op: string; args: unknown }[] = [];
   const modelo = (nombre: string) =>
     new Proxy(
@@ -93,6 +103,7 @@ function grabadora({ lineas = [] as LineaExistente[], gastos = 0, deshabilitados
           if (metodo === "findMany") {
             const rubros = (args as { where?: { codigo?: { in?: string[] } } }).where?.codigo?.in ?? [];
             if (nombre === "lineaPresupuestal") return lineas;
+            if (nombre in vivos) return vivos[nombre as keyof Vivos];
             // B6: a rubro code listed in `deshabilitados` comes back disabled for the project.
             return nombre === "rubro"
               ? rubros.map((codigo) => ({
@@ -120,15 +131,24 @@ function grabadora({ lineas = [] as LineaExistente[], gastos = 0, deshabilitados
   return { tx: tx as unknown as Prisma.TransactionClient, llamadas };
 }
 
+const conteo = (crear: number, actualizar = 0, sin_cambios = 0, conservados = 0) => ({ crear, actualizar, sin_cambios, conservados });
+
 describe("importarPlantilla", () => {
-  it("keeps its write order and its audit lote (pins the shared structure steps)", async () => {
+  it("keeps its write order and its audit lote: an upsert that never soft-deletes structure", async () => {
     const parsed = await parsePlantilla(await generarPlantilla(fixtureF_X1("valido")));
     const plan = construirPlan(parsed, fixtureContextoFX1());
     const { tx, llamadas } = grabadora();
 
-    const resumen = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" });
+    const resultado = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" });
 
-    expect(resumen).toEqual(resumenDePlan(plan));
+    const fusion = {
+      objetivos: conteo(1),
+      actividades: conteo(4),
+      entregables: conteo(7),
+      indicadores: conteo(2),
+      lineas: conteo(8),
+    };
+    expect(resultado).toEqual({ resumen: resumenDePlan(plan), fusion });
     const orden = llamadas.map((l) => l.op).filter((op, i, todas) => op !== todas[i - 1]);
     expect(orden).toEqual([
       "$queryRaw",
@@ -136,10 +156,12 @@ describe("importarPlantilla", () => {
       "medicionIndicador.count",
       "registroBeneficiario.count",
       "proyecto.findUniqueOrThrow",
-      "entregable.updateMany",
-      "actividad.updateMany",
-      "indicador.updateMany",
-      "objetivo.updateMany",
+      // odd/tasks/reimportar-plantilla.md S2: the live structure and lines, read under the lock.
+      "objetivo.findMany",
+      "actividad.findMany",
+      "entregable.findMany",
+      "indicador.findMany",
+      "lineaPresupuestal.findMany",
       "proyecto.update",
       "proyectoLinea.deleteMany",
       "proyectoLinea.createMany",
@@ -150,25 +172,61 @@ describe("importarPlantilla", () => {
       "entregable.createMany",
       "indicador.createMany",
       "rubro.findMany",
-      "lineaPresupuestal.findMany",
       "lineaPresupuestal.create",
-      // T13 S1: the proposal step reads the final lines and their cells.
-      "lineaPresupuestal.findMany",
+      // T13 S1: the proposal step reads the current cells and proposes each new line's (none to delete).
       "programacionPeriodo.findMany",
+      "programacionPeriodo.create",
+      // S8: valor_total is the sum of every line after the merge.
+      "proyecto.update",
       // T13 (S7): whether there is a confirmation to reopen (none here, so nothing is written).
       "proyecto.findUniqueOrThrow",
       "auditoriaCambio.createMany",
     ]);
+    expect(llamadas.some((l) => l.op.endsWith(".updateMany") || (l.op.endsWith(".deleteMany") && !l.op.startsWith("proyecto")))).toBe(false);
     // S4: the template carries no programming. Cells come only from the T13 proposal over the lines the import
-    // leaves; this recorder returns none, so nothing is written (the live invariant pins the proposal).
-    expect(llamadas.some((l) => /^programacionPeriodo\.(create|update|delete)/.test(l.op))).toBe(false);
+    // leaves: one per proposed cell (the live invariant pins the values).
+    expect(llamadas.filter((l) => l.op === "programacionPeriodo.create")).toHaveLength(resultado.resumen.celdas_programacion);
 
-    const lote = (llamadas.at(-1)?.args as { data: { lote_id: string; accion: string; entidad: string; campo: string | null }[] }).data;
+    const lote = (llamadas.at(-1)?.args as { data: { lote_id: string; accion: string; entidad: string; campo: string | null; valor_nuevo: unknown }[] }).data;
     expect(new Set(lote.map((c) => c.lote_id))).toEqual(new Set(["lote-1"]));
     expect(lote.every((c) => c.accion === "IMPORTAR")).toBe(true);
     const porEntidad = (entidad: string) => lote.filter((c) => c.entidad === entidad).length;
     expect([porEntidad("objetivo"), porEntidad("actividad"), porEntidad("entregable"), porEntidad("indicador")]).toEqual([1, 4, 7, 2]);
-    expect(lote.at(-1)).toMatchObject({ entidad: "proyecto", campo: "reemplazo" });
+    expect(lote.at(-1)).toMatchObject({ entidad: "proyecto", campo: "actualizacion_plantilla", valor_nuevo: fusion });
+  });
+
+  it("S2, S10: a matched code keeps its id, takes the Excel's values and audits old -> new; a new code is created", async () => {
+    const plan = construirPlan(await parsePlantilla(await generarPlantilla(fixtureF_X1("valido"))), fixtureContextoFX1());
+    const { tx, llamadas } = grabadora({
+      vivos: {
+        objetivo: [{ id: "obj-1", codigo: "oe1", descripcion: "Descripción anterior", orden: 3 }],
+        actividad: [
+          { id: "act-9", codigo: "9.9", objetivo_id: "obj-1", tipo: "NORMAL", nombre: "Conservada", semana_inicio: 1, semana_fin: 2, responsable_id: null },
+        ],
+      },
+    });
+
+    const { fusion } = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" });
+
+    expect(fusion.objetivos).toEqual(conteo(0, 1));
+    expect(fusion.actividades).toEqual(conteo(4, 0, 0, 1));
+    expect(llamadas.some((l) => l.op === "objetivo.createMany")).toBe(false);
+    const update = llamadas.find((l) => l.op === "objetivo.update")?.args as { where: { id: string }; data: Record<string, unknown> };
+    expect(update.where).toEqual({ id: "obj-1" });
+    expect(update.data).toMatchObject({ codigo: "OE1", orden: 3 });
+    // New activities hang from the matched objective's id; the kept one is never written.
+    const actividades = datos<{ codigo: string; objetivo_id: string }[]>(llamadas, "actividad.createMany");
+    expect(actividades.map((a) => a.objetivo_id)).toEqual(["obj-1", "obj-1", "obj-1", "obj-1"]);
+    expect(llamadas.some((l) => l.op === "actividad.update")).toBe(false);
+
+    const lote = datos<{ entidad: string; entidad_id: string; valor_anterior: unknown; valor_nuevo: unknown }[]>(llamadas, "auditoriaCambio.createMany");
+    expect(lote.filter((c) => c.entidad === "objetivo")).toEqual([
+      expect.objectContaining({
+        entidad_id: "obj-1",
+        valor_anterior: expect.objectContaining({ codigo: "oe1", descripcion: "Descripción anterior" }),
+        valor_nuevo: expect.objectContaining({ codigo: "OE1", descripcion: update.data.descripcion }),
+      }),
+    ]);
   });
 });
 
@@ -177,7 +235,7 @@ function datos<T>(llamadas: { op: string; args: unknown }[], op: string): T {
   return (llamadas.find((l) => l.op === op)?.args as { data: T }).data;
 }
 
-describe("importarPlantilla budget lines (T11.3)", () => {
+describe("importarPlantilla budget lines (T11.3, reimportar-plantilla S2/S8)", () => {
   async function planValido() {
     return construirPlan(await parsePlantilla(await generarPlantilla(fixtureF_X1("valido"))), fixtureContextoFX1());
   }
@@ -196,76 +254,64 @@ describe("importarPlantilla budget lines (T11.3)", () => {
     expect(creadas.map((d) => [d.proyecto_id, d.actividad_id, d.rubro_id, d.monto_proyectado_cop.toString()])).toEqual(
       F_X1_LINEAS.map((l) => ["p1", idDe.get(l.actividadCodigo), `id-${l.rubroCodigo}`, l.valor]),
     );
-    const proyecto = datos<{ valor_total: { toString(): string } }>(llamadas, "proyecto.update");
-    expect(proyecto.valor_total.toString()).toBe("177360000");
+    expect(valorTotal(llamadas)).toBe("177360000");
   });
 
-  it("keeps a line the template repeats (same activity code + rubro) and re-points it; deletes the rest with their programming", async () => {
+  it("updates a line the template repeats (same activity code + rubro) in place and keeps every line it leaves out", async () => {
     const plan = await planValido();
     const { tx, llamadas } = grabadora({
+      vivos: {
+        actividad: [
+          { id: "act-12", codigo: "1.2", objetivo_id: null, tipo: "NORMAL", nombre: "1.2", semana_inicio: 1, semana_fin: 1, responsable_id: null },
+        ],
+      },
       lineas: [
-        // Kept: 1.2 + R08 is in the template; its activity is the old (soft-deleted) one.
-        { id: "l-keep", rubro_id: "id-R08", actividad_id: "act-vieja", monto_proyectado_cop: "40000000.00", actividad: { codigo: "1.2" } },
-        // Removed: a legacy line (no activity) and a combination the template leaves out.
-        { id: "l-legacy", rubro_id: "id-R02", actividad_id: null, monto_proyectado_cop: "500.00", actividad: null },
-        { id: "l-gone", rubro_id: "id-R02", actividad_id: "act-vieja", monto_proyectado_cop: "700.00", actividad: { codigo: "1.2" } },
+        // Matched: 1.2 + R08 is in the template with 45.000.000.
+        { id: "l-keep", rubro_id: "id-R08", actividad_id: "act-12", monto_proyectado_cop: "40000000.00", actividad: { codigo: "1.2" }, rubro: { codigo: "R08" } },
+        // Kept untouched: a legacy line (no activity) and a combination the template leaves out.
+        { id: "l-legacy", rubro_id: "id-R02", actividad_id: null, monto_proyectado_cop: "500.00", actividad: null, rubro: { codigo: "R02" } },
+        { id: "l-otra", rubro_id: "id-R02", actividad_id: "act-12", monto_proyectado_cop: "700.00", actividad: { codigo: "1.2" }, rubro: { codigo: "R02" } },
       ],
     });
 
-    await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" });
+    const { fusion } = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" });
 
+    expect(fusion.lineas).toEqual(conteo(7, 1, 0, 2));
     const ops = llamadas.map((l) => l.op);
-    const quitadas = ["l-legacy", "l-gone"];
-    expect(llamadas.find((l) => l.op === "gasto.count")?.args).toEqual({ where: { proyecto_id: "p1", linea_id: { in: quitadas } } });
-    // Cells go before their line (ProgramacionPeriodo -> line is NoAction). The kept line's programming follows
-    // T13 S1 (kept when it sums the line, re-proposed otherwise): pinned live in plantilla-import.invariant.
-    expect(llamadas.find((l) => l.op === "programacionPeriodo.deleteMany")?.args).toEqual({ where: { proyecto_id: "p1", linea_id: { in: quitadas } } });
-    expect(llamadas.find((l) => l.op === "lineaPresupuestal.deleteMany")?.args).toEqual({ where: { proyecto_id: "p1", id: { in: quitadas } } });
-    expect(ops.indexOf("programacionPeriodo.deleteMany")).toBeLessThan(ops.indexOf("lineaPresupuestal.deleteMany"));
-
-    const nueva12 = datos<{ id: string; codigo: string }[]>(llamadas, "actividad.createMany").find((a) => a.codigo === "1.2")!.id;
-    const update = llamadas.find((l) => l.op === "lineaPresupuestal.update")?.args as {
+    // S1: nothing the Excel omits is deleted, so no expense check is needed either.
+    expect(ops.filter((op) => /^(lineaPresupuestal|programacionPeriodo)\.deleteMany$|^gasto\./.test(op))).toEqual([]);
+    const updates = llamadas.filter((l) => l.op === "lineaPresupuestal.update").map((l) => l.args as {
       where: { id: string };
-      data: { actividad_id: string; monto_proyectado_cop: { toString(): string } };
-    };
-    expect(update.where).toEqual({ id: "l-keep" });
-    expect(update.data.actividad_id).toBe(nueva12);
-    expect(update.data.monto_proyectado_cop.toString()).toBe("45000000");
-    // The kept line is not created again: 7 of the 8 template lines are new.
+      data: { actividad_id?: string; monto_proyectado_cop: { toString(): string } };
+    });
+    expect(updates).toHaveLength(1);
+    expect(updates[0]!.where).toEqual({ id: "l-keep" });
+    expect(updates[0]!.data.monto_proyectado_cop.toString()).toBe("45000000");
     expect(ops.filter((op) => op === "lineaPresupuestal.create")).toHaveLength(7);
+    // S8: the sum of every line after the merge (the template's 177.360.000 - 40M + 45M of l-keep already counted, + the two kept).
+    expect(valorTotal(llamadas)).toBe("177361200");
 
     const lote = datos<{ accion: string; entidad: string; entidad_id: string; campo: string | null; valor_anterior: unknown; valor_nuevo: unknown }[]>(
       llamadas,
       "auditoriaCambio.createMany",
     );
     const presupuesto = lote.filter((c) => c.entidad === "presupuesto");
-    expect(presupuesto.filter((c) => quitadas.includes(c.entidad_id))).toEqual([
-      expect.objectContaining({ accion: "IMPORTAR", entidad_id: "l-legacy", campo: "asignado", valor_anterior: "500.00", valor_nuevo: "0.00" }),
-      expect.objectContaining({ accion: "IMPORTAR", entidad_id: "l-gone", campo: "asignado", valor_anterior: "700.00", valor_nuevo: "0.00" }),
-    ]);
+    expect(presupuesto.filter((c) => ["l-legacy", "l-otra"].includes(c.entidad_id))).toEqual([]);
     expect(presupuesto.filter((c) => c.entidad_id === "l-keep")).toEqual([
-      expect.objectContaining({ campo: "actividad_id", valor_anterior: "act-vieja", valor_nuevo: nueva12 }),
-      expect.objectContaining({ campo: "asignado", valor_anterior: "40000000.00", valor_nuevo: "45000000.00" }),
+      expect.objectContaining({ accion: "IMPORTAR", campo: "asignado", valor_anterior: "40000000.00", valor_nuevo: "45000000.00" }),
     ]);
-  });
-
-  it("refuses to remove a line that already has expenses, before deleting anything (409)", async () => {
-    const plan = await planValido();
-    const { tx, llamadas } = grabadora({
-      lineas: [{ id: "l-gasto", rubro_id: "id-R02", actividad_id: null, monto_proyectado_cop: "500.00", actividad: null }],
-      gastos: 1,
-    });
-
-    const error = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" }).catch((e) => e);
-
-    expect(error).toBeInstanceOf(RespuestaAbortada);
-    const respuesta = (error as RespuestaAbortada).response;
-    expect(respuesta.status).toBe(409);
-    expect(await respuesta.json()).toMatchObject({ error: LINEA_CON_GASTOS_MESSAGE, code: "CONFLICT" });
-    expect(llamadas.some((l) => l.op === "programacionPeriodo.deleteMany" || l.op === "lineaPresupuestal.deleteMany")).toBe(false);
-    expect(llamadas.some((l) => l.op === "auditoriaCambio.createMany")).toBe(false);
+    expect(lote.find((c) => c.campo === "valor_total")).toMatchObject({ accion: "IMPORTAR", valor_anterior: null, valor_nuevo: "177361200.00" });
   });
 });
+
+/** The `valor_total` the writer stored (S8). */
+function valorTotal(llamadas: { op: string; args: unknown }[]): string | undefined {
+  const update = llamadas
+    .filter((l) => l.op === "proyecto.update")
+    .map((l) => (l.args as { data: { valor_total?: { toString(): string } } }).data)
+    .find((d) => d.valor_total !== undefined);
+  return update?.valor_total?.toString();
+}
 
 describe("importarPlantilla activity type (T13.8, S7)", () => {
   type ActividadCreada = { id: string; codigo: string; tipo: string; objetivo_id: string | null };
@@ -521,5 +567,87 @@ describe("resumenDePlan", () => {
       rubros: 8,
       celdas_programacion: 10,
     });
+  });
+});
+
+// Verifier findings on T3 (odd/tasks/reimportar-plantilla.md): the writer never trusts a stale snapshot.
+describe("importarPlantilla against a structure that changed after the validation", () => {
+  const escrituras = (llamadas: { op: string }[]) =>
+    llamadas.filter((l) => /\.(create|createMany|update|updateMany|delete|deleteMany)$/.test(l.op));
+
+  async function planValido() {
+    return construirPlan(await parsePlantilla(await generarPlantilla(fixtureF_X1("valido"))), fixtureContextoFX1());
+  }
+
+  it("answers 409 and writes nothing when the structure read under the lock is not the validated one", async () => {
+    const plan = await planValido();
+    // Validated on a project without structure; under the lock it has an activity.
+    const { tx, llamadas } = grabadora({
+      vivos: {
+        actividad: [
+          { id: "act-9", codigo: "9.9", objetivo_id: null, tipo: "TRANSVERSAL", nombre: "Nueva", semana_inicio: 1, semana_fin: 2, responsable_id: null },
+        ],
+      },
+    });
+
+    const error = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1", huella: huellaExistente(undefined) }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(RespuestaAbortada);
+    const respuesta = (error as RespuestaAbortada).response;
+    expect(respuesta.status).toBe(409);
+    expect(await respuesta.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
+    expect(escrituras(llamadas)).toEqual([]);
+  });
+
+  it("goes ahead when the fingerprint matches", async () => {
+    const plan = await planValido();
+    const { tx } = grabadora();
+    await expect(
+      importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1", huella: huellaExistente(undefined) }),
+    ).resolves.toMatchObject({ fusion: { actividades: { crear: 4 } } });
+  });
+
+  it("turns a reference that no longer resolves into the same 409, before any write (never a 500)", async () => {
+    const plan = await planValido();
+    // Activity 1.4 vanished between the validation and the write: its deliverables and lines point nowhere.
+    plan.actividades = plan.actividades.filter((a) => a.codigo !== "1.4");
+    const { tx, llamadas } = grabadora();
+
+    const error = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(RespuestaAbortada);
+    expect((error as RespuestaAbortada).response.status).toBe(409);
+    expect(escrituras(llamadas)).toEqual([]);
+  });
+
+  it("fingerprints a snapshot independently of row order", () => {
+    const linea = (actividadCodigo: string, cents: number) => ({ actividadCodigo, rubroCodigo: "R01", cents: BigInt(cents) });
+    const base = { objetivos: [{ codigo: "OE1" }, { codigo: "OE2" }], actividades: [], entregables: [], indicadores: [] };
+    expect(huellaExistente({ ...base, lineas: [linea("1.1", 1), linea("1.2", 2)] })).toBe(
+      huellaExistente({ ...base, objetivos: [...base.objetivos].reverse(), lineas: [linea("1.2", 2), linea("1.1", 1)] }),
+    );
+    expect(huellaExistente({ ...base, lineas: [linea("1.1", 1)] })).not.toBe(huellaExistente({ ...base, lineas: [linea("1.1", 2)] }));
+  });
+});
+
+describe("importarPlantilla with two lines of the same activity code + rubro", () => {
+  it("matches the line on the live activity, not the one left on a soft-deleted activity", async () => {
+    const plan = construirPlan(await parsePlantilla(await generarPlantilla(fixtureF_X1("valido"))), fixtureContextoFX1());
+    const { tx, llamadas } = grabadora({
+      vivos: {
+        actividad: [
+          { id: "act-12", codigo: "1.2", objetivo_id: null, tipo: "NORMAL", nombre: "1.2", semana_inicio: 1, semana_fin: 1, responsable_id: null },
+        ],
+      },
+      lineas: [
+        { id: "a-muerta", rubro_id: "id-R08", actividad_id: "act-vieja", monto_proyectado_cop: "1.00", actividad: { codigo: "1.2", deleted_at: new Date() }, rubro: { codigo: "R08" } },
+        { id: "b-viva", rubro_id: "id-R08", actividad_id: "act-12", monto_proyectado_cop: "40000000.00", actividad: { codigo: "1.2", deleted_at: null }, rubro: { codigo: "R08" } },
+      ],
+    });
+
+    await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" });
+
+    const updates = llamadas.filter((l) => l.op === "lineaPresupuestal.update").map((l) => l.args as { where: { id: string }; data: Record<string, unknown> });
+    expect(updates.map((u) => [u.where.id, Object.keys(u.data)])).toEqual([["b-viva", ["monto_proyectado_cop"]]]);
   });
 });

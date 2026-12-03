@@ -216,6 +216,8 @@ const CAMPO_AUDITORIA_META: Record<string, string> = {
   alerta_sobregasto: "Alerta de sobregasto",
   deleted_at: "Eliminación",
   reemplazo: "Reemplazo de plantilla",
+  // odd/tasks/reimportar-plantilla.md S10: el resumen de una plantilla reimportada (actualiza por código).
+  actualizacion_plantilla: "Actualización de plantilla",
   plantilla: "Plantilla",
   objetivo_id: "Objetivo",
   rubro_id: "Rubro",

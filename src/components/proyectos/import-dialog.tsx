@@ -27,7 +27,7 @@ import {
   downloadProjectTemplate,
   saveBlobAs,
   useImportTemplate,
-  type ImportReemplaza,
+  type ImportFusion,
   type ImportResumen,
   type ImportValidacion,
   type ProjectListRow,
@@ -51,14 +51,37 @@ function resumenTexto(resumen: ImportResumen): { clave: string; texto: string }[
   ];
 }
 
-function reemplazaTexto(reemplaza: ImportReemplaza): string {
-  const partes = [
-    plural(reemplaza.objetivos, "objetivo", "objetivos"),
-    plural(reemplaza.actividades, "actividad", "actividades"),
-    plural(reemplaza.entregables, "entregable", "entregables"),
-    plural(reemplaza.indicadores, "indicador", "indicadores"),
-  ];
-  return `Se reemplazará: ${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}.`;
+const ENTIDADES_FUSION: { clave: keyof ImportFusion; singular: string; plural: string }[] = [
+  { clave: "objetivos", singular: "objetivo", plural: "objetivos" },
+  { clave: "actividades", singular: "actividad", plural: "actividades" },
+  { clave: "entregables", singular: "entregable", plural: "entregables" },
+  { clave: "indicadores", singular: "indicador", plural: "indicadores" },
+  { clave: "lineas", singular: "línea de presupuesto", plural: "líneas de presupuesto" },
+];
+
+const ACCIONES_FUSION: { campo: keyof ImportFusion["objetivos"]; titulo: string }[] = [
+  { campo: "actualizar", titulo: "Se actualizan" },
+  { campo: "crear", titulo: "Se agregan" },
+  { campo: "conservados", titulo: "Se conservan tal cual porque no vienen en el Excel" },
+  { campo: "sin_cambios", titulo: "Sin cambios" },
+];
+
+/** "a", "a y b", "a, b y c". */
+function enumerar(partes: string[]): string {
+  return partes.length < 2 ? (partes[0] ?? "") : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+}
+
+/**
+ * S5: one sentence per action with non-zero counts. A first import (nothing live yet) only has «Se agregan».
+ */
+function fusionTexto(fusion: ImportFusion): { clave: string; texto: string }[] {
+  const lineas = ACCIONES_FUSION.flatMap(({ campo, titulo }) => {
+    const partes = ENTIDADES_FUSION.filter(({ clave }) => fusion[clave][campo] > 0).map(({ clave, singular, plural: varias }) =>
+      plural(fusion[clave][campo], singular, varias),
+    );
+    return partes.length > 0 ? [{ clave: campo, texto: `${titulo}: ${enumerar(partes)}.` }] : [];
+  });
+  return lineas.length > 0 ? lineas : [{ clave: "vacio", texto: "La plantilla no trae cambios para el proyecto." }];
 }
 
 function HallazgoTabla({ errores }: { errores: ReportePlantilla["errores"] }) {
@@ -225,15 +248,17 @@ export function ImportDialog({
               Importar plantilla de proyecto
             </DialogTitle>
             <DialogDescription>
-              Reemplaza la estructura, el presupuesto por actividad, las fechas, las líneas y los municipios del
-              borrador con el contenido del Excel. La programación se edita en la web. Si hay errores, no se escribe nada.
+              Actualiza el borrador por código (OE1, A1.1, rubro): lo que tiene el mismo código se sobrescribe, lo nuevo
+              se agrega y lo que el Excel no trae se conserva tal cual. En la hoja «2. Proyecto», una celda vacía conserva
+              el valor actual. Los gastos, avances, soportes y la bitácora nunca se tocan. La programación se edita en la
+              web. Si hay errores, no se escribe nada.
             </DialogDescription>
           </DialogHeader>
 
           <div data-testid="import-paso-plantilla" className="flex flex-wrap items-center gap-2 surface-inner p-3">
             <p className="text-[13px] text-ink-700">¿Aún no tienes la plantilla?</p>
             <HelpHint label="Plantilla de Excel">
-              Descarga la plantilla, diligénciala y súbela. Si hay errores, ves la lista y no se guarda nada.
+              Descarga la plantilla (viene con lo que ya tiene el proyecto), edítala y súbela. Si hay errores, ves la lista y no se guarda nada.
             </HelpHint>
             <Button
               type="button"
@@ -269,9 +294,11 @@ export function ImportDialog({
                   <li key={item.clave}>{item.texto}</li>
                 ))}
               </ul>
-              <p data-testid="import-reemplaza" className="text-[13px] text-ink-700">
-                {reemplazaTexto(validacion.reemplaza)}
-              </p>
+              <ul data-testid="import-fusion" className="flex flex-col gap-0.5 text-[13px] text-ink-700">
+                {fusionTexto(validacion.fusion).map((item) => (
+                  <li key={item.clave}>{item.texto}</li>
+                ))}
+              </ul>
               {validacion.advertencias.length > 0 && (
                 <div data-testid="import-advertencias" className="text-[12.5px] text-ink-600">
                   <p className="font-semibold">

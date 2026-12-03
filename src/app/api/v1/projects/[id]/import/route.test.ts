@@ -11,7 +11,8 @@ const mocks = vi.hoisted(() => ({
   proyectoFindFirst: vi.fn(),
   transaction: vi.fn(),
   cargarContexto: vi.fn(),
-  contarReemplazo: vi.fn(),
+  cargarExistente: vi.fn(),
+  contarFusion: vi.fn(),
   importarPlantilla: vi.fn(),
 }));
 
@@ -27,7 +28,8 @@ vi.mock("@/lib/api/plantilla-import", async (importOriginal) => {
   return {
     ...actual,
     cargarContexto: mocks.cargarContexto,
-    contarReemplazo: mocks.contarReemplazo,
+    cargarExistente: mocks.cargarExistente,
+    contarFusion: mocks.contarFusion,
     importarPlantilla: mocks.importarPlantilla,
   };
 });
@@ -43,6 +45,7 @@ import {
   fixtureF_X1,
   plantillaSinTipo,
 } from "@/lib/proyectos/__fixtures__/plantilla-cedetextil";
+import { ESTRUCTURA_CAMBIO_MESSAGE, huellaExistente } from "@/lib/api/plantilla-import";
 import { POST } from "./route";
 
 const admin = { id: "adm-1", rol: "ADMINISTRADOR" } as Usuario;
@@ -73,6 +76,16 @@ beforeAll(async () => {
   workbook.addWorksheet("8. Programación").addRow(["Código rubro", "Rubro", "Mes 1 (2026-10)", "Total", "Control"]);
   anterior = Buffer.from(await workbook.xlsx.writeBuffer());
 });
+
+/** What the re-import would do (odd/tasks/reimportar-plantilla.md L5), as the mocked counter answers it. */
+const conteo = (crear: number, actualizar = 0, sin_cambios = 0, conservados = 0) => ({ crear, actualizar, sin_cambios, conservados });
+const FUSION = {
+  objetivos: conteo(0, 1, 0, 1),
+  actividades: conteo(4, 0, 0, 1),
+  entregables: conteo(7, 0, 0, 1),
+  indicadores: conteo(2),
+  lineas: conteo(8, 0, 0, 1),
+};
 
 function proyecto(estado = "BORRADOR") {
   return {
@@ -108,14 +121,11 @@ beforeEach(() => {
   authAs(admin);
   mocks.proyectoFindFirst.mockResolvedValue(proyecto());
   mocks.cargarContexto.mockResolvedValue(fixtureContextoFX1());
-  mocks.contarReemplazo.mockResolvedValue({ objetivos: 2, actividades: 3, entregables: 4, indicadores: 1 });
+  mocks.cargarExistente.mockResolvedValue(undefined);
+  mocks.contarFusion.mockResolvedValue(FUSION);
   mocks.importarPlantilla.mockResolvedValue({
-    objetivos: 1,
-    actividades: 4,
-    entregables: 7,
-    indicadores: 2,
-    rubros: 8,
-    celdas_programacion: 0,
+    resumen: { objetivos: 1, actividades: 4, entregables: 7, indicadores: 2, rubros: 8, celdas_programacion: 0 },
+    fusion: FUSION,
   });
   mocks.transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => fn({ marca: "tx" }));
 });
@@ -314,11 +324,39 @@ describe("POST /projects/:id/import — dry run", () => {
       importado: false,
       valido: true,
       resumen: { objetivos: 1, actividades: 4, entregables: 7, indicadores: 2, rubros: 8, celdas_programacion: 10 },
-      reemplaza: { objetivos: 2, actividades: 3, entregables: 4, indicadores: 1 },
+      fusion: FUSION,
       advertencias: [],
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
     expect(mocks.importarPlantilla).not.toHaveBeenCalled();
+    expect(mocks.contarFusion).toHaveBeenCalledWith(expect.anything(), "pry-1", expect.objectContaining({ actividades: expect.any(Array) }));
+  });
+
+  // odd/tasks/reimportar-plantilla.md S3: an empty «2. Proyecto» cell keeps the project's value.
+  it("on a project with structure, an empty Proyecto cell is completed from the project before validating", async () => {
+    mocks.cargarExistente.mockResolvedValue({
+      proyecto: { fechaInicio: "2026-10-05", fechaFin: "2027-01-29", beneficiariosMeta: 321, lineas: ["LE03"], municipios: ["Montería (Córdoba)"] },
+      objetivos: [{ codigo: "OE1" }],
+      actividades: [],
+      entregables: [],
+      indicadores: [],
+      lineas: [],
+    });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(valido as never);
+    const hoja = workbook.getWorksheet("2. Proyecto")!;
+    hoja.eachRow((fila) => {
+      if (fila.getCell(1).value === "Meta de beneficiarios") fila.getCell(2).value = null;
+    });
+    const sinMeta = Buffer.from(await workbook.xlsx.writeBuffer());
+
+    const response = await POST(subida(sinMeta), ctx);
+
+    expect(response.status).toBe(200);
+    expect(mocks.cargarExistente).toHaveBeenCalledWith(expect.anything(), "pry-1");
+    const [, args] = mocks.importarPlantilla.mock.calls[0] as [unknown, { plan: { proyecto: { beneficiariosMeta: number } } }];
+    expect(args.plan.proyecto.beneficiariosMeta).toBe(321);
+    expect((await response.json()).fusion).toEqual(FUSION);
   });
 
   // B6: the dry run reports money on a disabled rubro, so «válida» is never followed by a failed apply.
@@ -345,7 +383,7 @@ describe("POST /projects/:id/import — dry run", () => {
       importado: false,
       valido: true,
       resumen: { objetivos: 1, actividades: 4, entregables: 7, indicadores: 2, rubros: 8, celdas_programacion: 10 },
-      reemplaza: { objetivos: 2, actividades: 3, entregables: 4, indicadores: 1 },
+      fusion: FUSION,
       advertencias: [],
     });
   });
@@ -378,6 +416,30 @@ describe("POST /projects/:id/import — apply", () => {
     expect(args.usuarioId).toBe("ger-1");
     expect(args.loteId).toBe(body.lote_id);
     expect((args.plan as { actividades: unknown[] }).actividades).toHaveLength(4);
+  });
+
+  // Verifier finding: the writer checks under the lock that the structure is still the validated one.
+  it("hands the writer the fingerprint of the snapshot it validated", async () => {
+    const existente = {
+      proyecto: { fechaInicio: "2026-10-05", fechaFin: "2027-01-29", beneficiariosMeta: 500, lineas: ["LE03"], municipios: ["Montería (Córdoba)"] },
+      objetivos: [{ codigo: "OE1" }],
+      actividades: [],
+      entregables: [],
+      indicadores: [],
+      lineas: [],
+    };
+    mocks.cargarExistente.mockResolvedValue(existente);
+    expect((await POST(subida(valido), ctx)).status).toBe(200);
+    const [, args] = mocks.importarPlantilla.mock.calls[0] as [unknown, { huella: string }];
+    expect(args.huella).toBe(huellaExistente(existente));
+    expect(args.huella).not.toBe(huellaExistente(undefined));
+  });
+
+  it("answers the writer's 409 when the structure changed after the validation", async () => {
+    mocks.importarPlantilla.mockRejectedValue(new RespuestaAbortada(apiError(ESTRUCTURA_CAMBIO_MESSAGE, 409, "CONFLICT")));
+    const response = await POST(subida(valido), ctx);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
   });
 
   it("accepts the legacy `file` field name", async () => {
