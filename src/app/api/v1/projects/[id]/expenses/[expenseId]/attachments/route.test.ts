@@ -253,6 +253,18 @@ describe("POST attachments: access and state", () => {
     expect((await POST(post(enlace), ctx)).status).toBe(201);
   });
 
+  it("lets a member COLABORADOR attach a support", async () => {
+    authAs({ id: "col-1", rol: "COLABORADOR" } as Usuario);
+    vi.mocked(db.proyecto.findFirst).mockResolvedValue(proyecto("EN_EJECUCION", true));
+    expect((await POST(post(enlace), ctx)).status).toBe(201);
+  });
+
+  it("answers 403 to a non-member COLABORADOR even with the gerencial read flag", async () => {
+    authAs({ id: "col-2", rol: "COLABORADOR", puede_ver_tablero_gerencial: true } as Usuario);
+    expect((await POST(post(enlace), ctx)).status).toBe(403);
+    expect(mocks.soporteCreate).not.toHaveBeenCalled();
+  });
+
   it("still lets the registrant be a member COORDINADOR", async () => {
     authAs(coordinador);
     vi.mocked(db.proyecto.findFirst).mockResolvedValue(proyecto("EN_EJECUCION", true));
