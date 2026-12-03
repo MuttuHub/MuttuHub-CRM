@@ -31,3 +31,13 @@ export function toObjetivoView(row: ObjetivoRow): ObjetivoView {
     updated_at: row.updated_at.toISOString(),
   };
 }
+
+/**
+ * PO decision (docs/informe-pendientes-2026-11-27.md §7, item 3b): an objective is shown as «OE1», not «Objetivo 1.».
+ * Accepts the shapes codes take in real projects («1», «O1», «OE1», «Objetivo 1»); a code without a number stays as is.
+ */
+export function etiquetaObjetivo(codigo: string): string {
+  const limpio = codigo.trim();
+  const numero = /^(?:objetivo\s*|oe|o)?\s*(\d+)$/i.exec(limpio)?.[1];
+  return numero ? `OE${numero}` : limpio;
+}

@@ -49,6 +49,7 @@ import {
   type ProjectObjective,
 } from "@/hooks/projects";
 import { GRUPO_GESTION } from "@/lib/proyectos/actividad";
+import { etiquetaObjetivo } from "@/lib/proyectos/objetivo";
 import { formatCOP, formatPercent, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
 
@@ -234,15 +235,16 @@ function objetivoDe(fila: ActividadRow, objetivos: readonly ProjectObjective[]):
 }
 
 /**
- * «Objetivo 1» de siempre, o «Objetivo 1. Ferias» cuando la lista de objetivos ya trae su descripción (el mismo
- * texto de Actividades). Sin descripción —cargando, con error o un objetivo ausente de la lista— no cambia nada.
+ * «OE1» (decisión de la PO: «OE1» en lugar de «Objetivo 1.»), u «OE1 · Ferias» cuando la lista de objetivos ya trae
+ * su descripción (el mismo texto de Actividades). Sin descripción —cargando, con error o un objetivo ausente de la
+ * lista— queda solo el código.
  */
 function tituloObjetivo(fila: ActividadRow, objetivos: readonly ProjectObjective[]): string {
   if (fila.gestion) return GRUPO_GESTION;
   const objetivo = objetivoDe(fila, objetivos);
   const codigo = fila.objetivo_codigo ?? objetivo?.codigo ?? null;
   if (!codigo) return "Objetivo";
-  return objetivo?.descripcion ? `Objetivo ${codigo}. ${objetivo.descripcion}` : `Objetivo ${codigo}`;
+  return objetivo?.descripcion ? `${etiquetaObjetivo(codigo)} · ${objetivo.descripcion}` : etiquetaObjetivo(codigo);
 }
 
 function GrupoActividades({

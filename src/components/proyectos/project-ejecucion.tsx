@@ -44,6 +44,7 @@ import { toCents } from "@/lib/proyectos/money";
 import { PROJECT_MEMBER_ROLES, canManageProjects } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { FiltroChip } from "@/components/proyectos/ficha/filtro-chip";
+import { etiquetaObjetivo } from "@/lib/proyectos/objetivo";
 
 const TECNICO_ERROR = "No pudimos cargar el semáforo técnico. Inténtalo de nuevo.";
 const ACTIVIDADES_ERROR = "No pudimos cargar las actividades. Inténtalo de nuevo.";
@@ -483,8 +484,7 @@ function FiltroVacio({ filtro, onVerTodas }: { filtro: Filtro; onVerTodas: () =>
 }
 
 /**
- * Las actividades en una lista plana o, en la pestaña Actividades, agrupadas bajo su objetivo («Objetivo 1.
- * …»). T12 (S6): las transversales van a un grupo propio, «Gestión del proyecto», aparte de los objetivos,
+ * Las actividades en una lista plana o, en la pestaña Actividades, agrupadas bajo su objetivo («OE1 · …»). T12 (S6): las transversales van a un grupo propio, «Gestión del proyecto», aparte de los objetivos,
  * y nunca bajo un objetivo vacío. Un goal with no visible activity (filtered out) is not shown.
  */
 function ListaActividades({
@@ -525,7 +525,7 @@ function ListaActividades({
       {grupos.map(({ objetivo, filas }) => (
         <section key={objetivo.id} data-testid={`ejecucion-objetivo-${objetivo.codigo}`} className="min-w-0">
           <h4 className="text-[13px] break-words text-ink-700">
-            <span className="font-semibold text-ink-900">Objetivo {objetivo.codigo}.</span> {objetivo.descripcion}
+            <span className="font-semibold text-ink-900">{etiquetaObjetivo(objetivo.codigo)}</span> · {objetivo.descripcion}
           </h4>
           <ul className="mt-2 flex min-w-0 flex-col gap-2.5">{filas.map(fila)}</ul>
         </section>
@@ -636,7 +636,7 @@ function AvancePorObjetivo({ proyectoId, tecnico }: { proyectoId: string; tecnic
             </span>
             <span
               role="img"
-              aria-label={`Objetivo ${objetivo.codigo}: ejecutado ${pct(objetivo.ejecutado)}, planeado ${pct(objetivo.programado)}`}
+              aria-label={`${etiquetaObjetivo(objetivo.codigo)}: ejecutado ${pct(objetivo.ejecutado)}, planeado ${pct(objetivo.programado)}`}
               className="relative block h-2 overflow-hidden rounded-full bg-ink-100"
             >
               <span

@@ -888,17 +888,17 @@ describe("GastoForm", () => {
 
       await waitFor(() =>
         expect(opcionesDe("Objetivo")).toEqual([
-          "Objetivo 1 · Fortalecer capacidades",
-          "Objetivo 2 · Ampliar cobertura",
+          "OE1 · Fortalecer capacidades",
+          "OE2 · Ampliar cobertura",
         ]),
       )
       // El objetivo va primero: sin objetivo no hay actividades que ofrecer.
       expect(opcionesDe("Actividad")).toEqual([])
 
-      await elegir(user, "Objetivo", "Objetivo 2 · Ampliar cobertura")
+      await elegir(user, "Objetivo", "OE2 · Ampliar cobertura")
       expect(opcionesDe("Actividad")).toEqual(["2.1 · Ferias", "2.2 · Jornadas"])
 
-      await elegir(user, "Objetivo", "Objetivo 1 · Fortalecer capacidades")
+      await elegir(user, "Objetivo", "OE1 · Fortalecer capacidades")
       expect(opcionesDe("Actividad")).toEqual(["1.1 · Talleres"])
     })
 
@@ -907,7 +907,7 @@ describe("GastoForm", () => {
       setup(undefined, undefined, { lineas: LINEAS })
 
       await waitFor(() => expect(opcionesDe("Objetivo")).toHaveLength(2))
-      await elegir(user, "Objetivo", "Objetivo 2 · Ampliar cobertura")
+      await elegir(user, "Objetivo", "OE2 · Ampliar cobertura")
       await elegir(user, "Actividad", "2.1 · Ferias")
       expect(opcionesDe("Rubro")).toEqual(["R12 · Transporte"])
 
@@ -916,8 +916,8 @@ describe("GastoForm", () => {
     })
 
     it.each([
-      ["Objetivo 1 · Fortalecer capacidades", "1.1 · Talleres", "l-a1-r12"],
-      ["Objetivo 2 · Ampliar cobertura", "2.1 · Ferias", "l-a2-r12"],
+      ["OE1 · Fortalecer capacidades", "1.1 · Talleres", "l-a1-r12"],
+      ["OE2 · Ampliar cobertura", "2.1 · Ferias", "l-a2-r12"],
     ])(
       "un rubro presupuestado en dos actividades se ofrece en las dos y guarda su línea: %s › %s",
       async (etiquetaObjetivo, etiquetaActividad, lineaId) => {
@@ -950,7 +950,7 @@ describe("GastoForm", () => {
       await user.click(screen.getByRole("button", { name: "Registrar" }))
       expect(await screen.findByRole("alert")).toHaveTextContent("Elige el objetivo.")
 
-      await elegir(user, "Objetivo", "Objetivo 2 · Ampliar cobertura")
+      await elegir(user, "Objetivo", "OE2 · Ampliar cobertura")
       await user.click(screen.getByRole("button", { name: "Registrar" }))
       expect(await screen.findByRole("alert")).toHaveTextContent("Elige la actividad.")
 
@@ -1007,7 +1007,7 @@ describe("GastoForm", () => {
         setup(undefined, undefined, { lineas: LINEAS })
         await waitFor(() => expect(opcionesDe("Objetivo")).toHaveLength(2))
 
-        await elegir(user, "Objetivo", "Objetivo 1 · Fortalecer capacidades")
+        await elegir(user, "Objetivo", "OE1 · Fortalecer capacidades")
         await elegir(user, "Actividad", "1.1 · Talleres")
         await llenarCamposDeGasto(user, { rubro: "r12" })
         // El total de la factura es Subtotal + IVA: 1.000.000 + 190.000.
@@ -1017,7 +1017,7 @@ describe("GastoForm", () => {
         await user.type(screen.getByLabelText("Valor"), "350.000")
 
         // La segunda línea tiene su propia cascada: objetivo 2, actividad 2.2 y su rubro.
-        await elegir(user, "Objetivo 2", "Objetivo 2 · Ampliar cobertura")
+        await elegir(user, "Objetivo 2", "OE2 · Ampliar cobertura")
         await elegir(user, "Actividad 2", "2.2 · Jornadas")
         await user.selectOptions(screen.getByLabelText("Rubro 2"), "r01")
         await user.type(screen.getByLabelText("Valor 2"), "650.000")
@@ -1049,14 +1049,14 @@ describe("GastoForm", () => {
         setup(undefined, undefined, { lineas: LINEAS })
         await waitFor(() => expect(opcionesDe("Objetivo")).toHaveLength(2))
 
-        await elegir(user, "Objetivo", "Objetivo 1 · Fortalecer capacidades")
+        await elegir(user, "Objetivo", "OE1 · Fortalecer capacidades")
         await elegir(user, "Actividad", "1.1 · Talleres")
         await llenarCamposDeGasto(user, { rubro: "r12" })
         await facturaDeUnMillon(user)
 
         await user.click(screen.getByRole("button", { name: "Agregar línea de la distribución" }))
         await user.type(screen.getByLabelText("Valor"), "340.000")
-        await elegir(user, "Objetivo 2", "Objetivo 2 · Ampliar cobertura")
+        await elegir(user, "Objetivo 2", "OE2 · Ampliar cobertura")
         await elegir(user, "Actividad 2", "2.2 · Jornadas")
         await user.selectOptions(screen.getByLabelText("Rubro 2"), "r01")
         await user.type(screen.getByLabelText("Valor 2"), "650.000")
@@ -1269,7 +1269,7 @@ describe("GastoForm", () => {
         setup(undefined, undefined, { lineas: LINEAS })
         await waitFor(() => expect(opcionesDe("Objetivo")).toHaveLength(2))
 
-        await elegir(user, "Objetivo", "Objetivo 2 · Ampliar cobertura")
+        await elegir(user, "Objetivo", "OE2 · Ampliar cobertura")
         await elegir(user, "Actividad", "2.1 · Ferias")
         await llenarTodo(user)
         await user.click(screen.getByRole("button", { name: "Registrar" }))

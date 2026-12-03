@@ -302,7 +302,7 @@ describe("ProjectEjecucion", () => {
 
     const seccion = await screen.findByTestId("avance-por-objetivo")
     expect(within(seccion).getByText("Avance por objetivo")).toBeInTheDocument()
-    expect(within(seccion).getByRole("img", { name: /^Objetivo OBJ-1: ejecutado/ })).toBeInTheDocument()
+    expect(within(seccion).getByRole("img", { name: /^OBJ-1: ejecutado/ })).toBeInTheDocument()
     expect(screen.queryByText("Avance por meta")).not.toBeInTheDocument()
   })
 
@@ -572,7 +572,7 @@ describe("ProjectEjecucion", () => {
       })
 
       const grupo = await screen.findByTestId("ejecucion-objetivo-1")
-      expect(within(grupo).getByRole("heading", { level: 4 })).toHaveTextContent("Objetivo 1. Fortalecer capacidades")
+      expect(within(grupo).getByRole("heading", { level: 4 })).toHaveTextContent("OE1 · Fortalecer capacidades")
       expect(screen.queryByTestId("ejecucion-objetivo-2")).not.toBeInTheDocument()
     })
 
