@@ -37,6 +37,7 @@ import { formatCOP, fromCents, sumCents, toCents, type Cents } from "@/lib/proye
 import { REPARTO_IVA_SUMA_MESSAGE, repartirIva } from "@/lib/proyectos/iva-reparto";
 import { periodOf, projectPeriods, todayInBogota } from "@/lib/proyectos/weeks";
 import { SelectorArchivo } from "@/components/proyectos/selector-archivo";
+import { etiquetaObjetivo } from "@/lib/proyectos/objetivo";
 
 export const SIN_SOPORTE_TEXT = "Adjunta al menos un soporte (archivo o enlace).";
 const SUBTOTAL_INVALIDO =
@@ -310,7 +311,7 @@ export function GastoForm({
   const objetivos = objetivosQuery.data ?? [];
   const opcionesObjetivo: Opcion[] = objetivos
     .filter((objetivo) => actividades.some((actividad) => actividad.objetivo === objetivo.id))
-    .map((objetivo) => ({ clave: objetivo.id, etiqueta: `Objetivo ${objetivo.codigo} · ${objetivo.descripcion}` }));
+    .map((objetivo) => ({ clave: objetivo.id, etiqueta: `${etiquetaObjetivo(objetivo.codigo)} · ${objetivo.descripcion}` }));
   // Un objetivo que la lectura todavía no trajo sigue siendo elegible, con el código de sus actividades.
   for (const actividad of actividades) {
     const falta =

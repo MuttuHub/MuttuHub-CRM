@@ -201,7 +201,7 @@ describe("ProjectGastos", () => {
       const objetivo = within(form).getByLabelText("Objetivo")
       await waitFor(() =>
         expect(within(objetivo).getAllByRole("option").map((option) => option.textContent)).toContain(
-          "Objetivo 2 · Ampliar cobertura",
+          "OE2 · Ampliar cobertura",
         ),
       )
 

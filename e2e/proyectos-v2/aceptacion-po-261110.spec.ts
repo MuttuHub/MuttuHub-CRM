@@ -518,7 +518,7 @@ test("S4 AJ-08 «Al registrar un gasto, el ejecutado del rubro sube de inmediato
   await expect(await ejecutadoRubro(page, "Promoción y divulgación")).toHaveText(cop(0));
   await abrirFinanzas(page, "Gastos");
   const form = await llenarGasto(page, {
-    lineas: [{ objetivo: /O1/, actividad: /A1\.1/, rubro: /R04/ }],
+    lineas: [{ objetivo: /OE1/, actividad: /A1\.1/, rubro: /R04/ }],
     subtotal: "938.000",
     doc: DOC_938,
     tercero: TERCERO,
@@ -538,7 +538,7 @@ test("S7 AJ-08 «Registrar dos veces la misma factura del mismo tercero muestra 
     await page.goto(`/proyectos/${proyectoId}`);
     await abrirFinanzas(page, "Gastos");
     const form = await llenarGasto(page, {
-      lineas: [{ objetivo: /O1/, actividad: /A1\.1/, rubro: /R04/ }],
+      lineas: [{ objetivo: /OE1/, actividad: /A1\.1/, rubro: /R04/ }],
       subtotal: "938.000",
       doc: DOC_938,
       tercero: TERCERO,
@@ -583,7 +583,7 @@ test("S6 AJ-08 «Un gasto que deja el rubro por encima de su asignado se guarda 
   // A1.1 Promoción y divulgación: 2.000.000 assigned, 938.000 executed; 1.500.000 more leaves it at 2.438.000.
   const doc = `FV-SOBRE-${RUN}`;
   const form = await llenarGasto(page, {
-    lineas: [{ objetivo: /O1/, actividad: /A1\.1/, rubro: /R04/ }],
+    lineas: [{ objetivo: /OE1/, actividad: /A1\.1/, rubro: /R04/ }],
     subtotal: "1.500.000",
     doc,
     tercero: TERCERO,
@@ -600,7 +600,7 @@ test("S9 AJ-08 «Un gasto se guarda con 2 archivos y 1 enlace, y muestra los 3.�
   await abrirFinanzas(page, "Gastos");
   const doc = `FV-3SOP-${RUN}`;
   const form = await llenarGasto(page, {
-    lineas: [{ objetivo: /O1/, actividad: /A1\.3/, rubro: /R12/ }],
+    lineas: [{ objetivo: /OE1/, actividad: /A1\.3/, rubro: /R12/ }],
     subtotal: "120.000",
     doc,
     tercero: `Transportes E2E ${RUN}`,
@@ -682,8 +682,8 @@ test("S29 EV-05 «Una distribución que suma $990.000 para una factura de $1.000
   await abrirFinanzas(page, "Gastos");
   const form = await llenarGasto(page, {
     lineas: [
-      { objetivo: /O1/, actividad: /A1\.2/, rubro: /R12/, valor: "350.000" },
-      { objetivo: /O1/, actividad: /A1\.3/, rubro: /R12/, valor: "640.000" },
+      { objetivo: /OE1/, actividad: /A1\.2/, rubro: /R12/, valor: "350.000" },
+      { objetivo: /OE1/, actividad: /A1\.3/, rubro: /R12/, valor: "640.000" },
     ],
     subtotal: "1.000.000",
     doc: DOC_FACTURA,
@@ -709,8 +709,8 @@ test("S28 EV-05 «La factura de $1.000.000 queda con $350.000 en la actividad 1.
   await abrirFinanzas(page, "Gastos");
   const form = await llenarGasto(page, {
     lineas: [
-      { objetivo: /O1/, actividad: /A1\.2/, rubro: /R12/, valor: "350.000" },
-      { objetivo: /O1/, actividad: /A1\.3/, rubro: /R12/, valor: "650.000" },
+      { objetivo: /OE1/, actividad: /A1\.2/, rubro: /R12/, valor: "350.000" },
+      { objetivo: /OE1/, actividad: /A1\.3/, rubro: /R12/, valor: "650.000" },
     ],
     subtotal: "1.000.000",
     doc: DOC_FACTURA,
@@ -902,7 +902,7 @@ test("S32 EV-07 «Una actividad abierta con asignado $10.000.000 y ejecutado $7.
   await abrirFicha(page, "coordinador");
   await abrirFinanzas(page, "Gastos");
   const form = await llenarGasto(page, {
-    lineas: [{ objetivo: /O2/, actividad: /A2\.1/, rubro: /R01/ }],
+    lineas: [{ objetivo: /OE2/, actividad: /A2\.1/, rubro: /R01/ }],
     subtotal: "7.000.000",
     doc: `CC-7M-${RUN}`,
     tercero: `Asesor comercial E2E ${RUN}`,
@@ -937,7 +937,7 @@ test("S35 EV-07 «No se puede cerrar sin nota …» + S34 «Al cerrarla con nota
   // No new expenses on a closed activity.
   await abrirFinanzas(page, "Gastos");
   const form = await llenarGasto(page, {
-    lineas: [{ objetivo: /O2/, actividad: /A2\.1/, rubro: /R01/ }],
+    lineas: [{ objetivo: /OE2/, actividad: /A2\.1/, rubro: /R01/ }],
     subtotal: "100.000",
     doc: `CC-CERRADA-${RUN}`,
     tercero: `Asesor comercial E2E ${RUN}`,
@@ -1228,7 +1228,7 @@ test.describe("«Debe quedar»", () => {
     // S33's transfer (≈ 2.09 M). 3.000.000 always passes it on any day while staying below the assigned value
     // (no critical alert). A 100.000 expense failed on 2026-12-01, the first day A2.2 fell in the current month.
     const form = await llenarGasto(page, {
-      lineas: [{ objetivo: /O2/, actividad: /A2\.2/, rubro: /R13/ }],
+      lineas: [{ objetivo: /OE2/, actividad: /A2\.2/, rubro: /R13/ }],
       subtotal: "3.000.000",
       doc: `FV-PROG-${RUN}`,
       tercero: `Papelería E2E ${RUN}`,
@@ -1458,8 +1458,8 @@ test.describe("«Debe quedar»", () => {
       // A distributed invoice with IVA: each line gets its share, and it can be corrected.
       const factura = await llenarGasto(page, {
         lineas: [
-          { objetivo: /O1/, actividad: /A1\.2/, rubro: /R12/, valor: "350.000" },
-          { objetivo: /O1/, actividad: /A1\.3/, rubro: /R12/, valor: "840.000" },
+          { objetivo: /OE1/, actividad: /A1\.2/, rubro: /R12/, valor: "350.000" },
+          { objetivo: /OE1/, actividad: /A1\.3/, rubro: /R12/, valor: "840.000" },
         ],
         subtotal: "1.000.000",
         doc,
@@ -1548,8 +1548,8 @@ test.describe("«Debe quedar»", () => {
     await abrirFicha(page, "coordinador");
     await filaActividad(page, "A1.2");
     const grupos = page.locator('[data-testid^="actividad-grupo-"]');
-    await expect(page.getByTestId("actividad-grupo-O1")).toContainText("Objetivo O1");
-    await expect(page.getByTestId("actividad-grupo-O2")).toContainText("Objetivo O2");
+    await expect(page.getByTestId("actividad-grupo-O1")).toContainText("OE1");
+    await expect(page.getByTestId("actividad-grupo-O2")).toContainText("OE2");
     await expect(grupos.last()).toHaveAttribute("data-testid", "actividad-grupo-gestion");
     await expect(page.getByTestId("actividad-grupo-gestion")).toContainText("Gestión del proyecto");
     const a12 = page.locator('table[data-testid="actividad-tabla"] tr[data-testid="actividad-fila"]').filter({ hasText: "A1.2" });

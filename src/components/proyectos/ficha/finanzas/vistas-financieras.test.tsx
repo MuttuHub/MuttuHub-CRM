@@ -86,7 +86,7 @@ const actividad = (over: Record<string, unknown>) => ({
   ...over,
 })
 
-// Objetivo 1 (1.1 Talleres 24 M y 1.2 Ferias 20 M), después «Gestión del proyecto» (la transversal 1.3 y
+// OE1 (1.1 Talleres 24 M y 1.2 Ferias 20 M), después «Gestión del proyecto» (la transversal 1.3 y
 // la fila «Sin actividad»), como las ordena el servidor. El ejecutado de las cuatro filas suma 40,5 M, el
 // mismo `total.ejecutado` que pinta la vista por rubro.
 const ACTIVIDADES = [
@@ -513,7 +513,7 @@ describe("VistasFinancieras", () => {
 
       const grupos = screen.getAllByTestId(/^actividad-grupo/)
       expect(grupos.map((grupo) => within(grupo).getByRole("heading").textContent)).toEqual([
-        "Objetivo 1",
+        "OE1",
         "Gestión del proyecto",
       ])
       const objetivo = screen.getByTestId("actividad-grupo-1")
@@ -641,14 +641,14 @@ describe("VistasFinancieras", () => {
   })
 
   describe("(g) el nombre del objetivo", () => {
-    it("pinta «Objetivo 1. Ferias» con la descripción que trae la lista de objetivos (S10)", async () => {
+    it("pinta «OE1 · Ferias» con la descripción que trae la lista de objetivos (S10)", async () => {
       const user = userEvent.setup()
       setup({ objetivos: OBJETIVOS })
       await screen.findByTestId("financiero-rubros")
       await irAActividad(user)
 
       const grupo = await screen.findByTestId("actividad-grupo-1")
-      expect(within(grupo).getByRole("heading")).toHaveTextContent("Objetivo 1. Ferias")
+      expect(within(grupo).getByRole("heading")).toHaveTextContent("OE1 · Ferias")
       // La descripción solo alarga el título: las filas y su orden son los del servidor.
       expect(within(grupo).getAllByTestId("actividad-nombre").map((celda) => celda.textContent)).toEqual([
         "1.1 · Talleres",
@@ -656,7 +656,7 @@ describe("VistasFinancieras", () => {
       ])
     })
 
-    it("deja «Objetivo 1» cuando la lista de objetivos no se puede leer (S10)", async () => {
+    it("deja «OE1» cuando la lista de objetivos no se puede leer (S10)", async () => {
       const user = userEvent.setup()
       setup({ objetivosStatus: 500 })
       await screen.findByTestId("financiero-rubros")
@@ -664,7 +664,7 @@ describe("VistasFinancieras", () => {
 
       const grupo = await screen.findByTestId("actividad-grupo-1")
       // El texto de hoy, exacto: sin descripción no se inventa ninguna.
-      expect(within(grupo).getByRole("heading").textContent).toBe("Objetivo 1")
+      expect(within(grupo).getByRole("heading").textContent).toBe("OE1")
       expect(screen.getByTestId("actividad-grupo-gestion")).toBeInTheDocument()
     })
   })
