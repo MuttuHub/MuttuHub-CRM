@@ -23,6 +23,8 @@ import {
   inspeccionarZip,
   resumenDePlan,
   importarPlantilla,
+  huellaExistente,
+  ESTRUCTURA_CAMBIO_MESSAGE,
 } from "@/lib/api/plantilla-import";
 
 async function zipDe(entradas: Record<string, Buffer | string>): Promise<Buffer> {
@@ -60,7 +62,7 @@ type LineaExistente = {
   rubro_id: string;
   actividad_id: string | null;
   monto_proyectado_cop: string;
-  actividad: { codigo: string } | null;
+  actividad: { codigo: string; deleted_at?: Date | null } | null;
   rubro: { codigo: string | null };
 };
 
@@ -565,5 +567,87 @@ describe("resumenDePlan", () => {
       rubros: 8,
       celdas_programacion: 10,
     });
+  });
+});
+
+// Verifier findings on T3 (odd/tasks/reimportar-plantilla.md): the writer never trusts a stale snapshot.
+describe("importarPlantilla against a structure that changed after the validation", () => {
+  const escrituras = (llamadas: { op: string }[]) =>
+    llamadas.filter((l) => /\.(create|createMany|update|updateMany|delete|deleteMany)$/.test(l.op));
+
+  async function planValido() {
+    return construirPlan(await parsePlantilla(await generarPlantilla(fixtureF_X1("valido"))), fixtureContextoFX1());
+  }
+
+  it("answers 409 and writes nothing when the structure read under the lock is not the validated one", async () => {
+    const plan = await planValido();
+    // Validated on a project without structure; under the lock it has an activity.
+    const { tx, llamadas } = grabadora({
+      vivos: {
+        actividad: [
+          { id: "act-9", codigo: "9.9", objetivo_id: null, tipo: "TRANSVERSAL", nombre: "Nueva", semana_inicio: 1, semana_fin: 2, responsable_id: null },
+        ],
+      },
+    });
+
+    const error = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1", huella: huellaExistente(undefined) }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(RespuestaAbortada);
+    const respuesta = (error as RespuestaAbortada).response;
+    expect(respuesta.status).toBe(409);
+    expect(await respuesta.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
+    expect(escrituras(llamadas)).toEqual([]);
+  });
+
+  it("goes ahead when the fingerprint matches", async () => {
+    const plan = await planValido();
+    const { tx } = grabadora();
+    await expect(
+      importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1", huella: huellaExistente(undefined) }),
+    ).resolves.toMatchObject({ fusion: { actividades: { crear: 4 } } });
+  });
+
+  it("turns a reference that no longer resolves into the same 409, before any write (never a 500)", async () => {
+    const plan = await planValido();
+    // Activity 1.4 vanished between the validation and the write: its deliverables and lines point nowhere.
+    plan.actividades = plan.actividades.filter((a) => a.codigo !== "1.4");
+    const { tx, llamadas } = grabadora();
+
+    const error = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(RespuestaAbortada);
+    expect((error as RespuestaAbortada).response.status).toBe(409);
+    expect(escrituras(llamadas)).toEqual([]);
+  });
+
+  it("fingerprints a snapshot independently of row order", () => {
+    const linea = (actividadCodigo: string, cents: number) => ({ actividadCodigo, rubroCodigo: "R01", cents: BigInt(cents) });
+    const base = { objetivos: [{ codigo: "OE1" }, { codigo: "OE2" }], actividades: [], entregables: [], indicadores: [] };
+    expect(huellaExistente({ ...base, lineas: [linea("1.1", 1), linea("1.2", 2)] })).toBe(
+      huellaExistente({ ...base, objetivos: [...base.objetivos].reverse(), lineas: [linea("1.2", 2), linea("1.1", 1)] }),
+    );
+    expect(huellaExistente({ ...base, lineas: [linea("1.1", 1)] })).not.toBe(huellaExistente({ ...base, lineas: [linea("1.1", 2)] }));
+  });
+});
+
+describe("importarPlantilla with two lines of the same activity code + rubro", () => {
+  it("matches the line on the live activity, not the one left on a soft-deleted activity", async () => {
+    const plan = construirPlan(await parsePlantilla(await generarPlantilla(fixtureF_X1("valido"))), fixtureContextoFX1());
+    const { tx, llamadas } = grabadora({
+      vivos: {
+        actividad: [
+          { id: "act-12", codigo: "1.2", objetivo_id: null, tipo: "NORMAL", nombre: "1.2", semana_inicio: 1, semana_fin: 1, responsable_id: null },
+        ],
+      },
+      lineas: [
+        { id: "a-muerta", rubro_id: "id-R08", actividad_id: "act-vieja", monto_proyectado_cop: "1.00", actividad: { codigo: "1.2", deleted_at: new Date() }, rubro: { codigo: "R08" } },
+        { id: "b-viva", rubro_id: "id-R08", actividad_id: "act-12", monto_proyectado_cop: "40000000.00", actividad: { codigo: "1.2", deleted_at: null }, rubro: { codigo: "R08" } },
+      ],
+    });
+
+    await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan, loteId: "lote-1" });
+
+    const updates = llamadas.filter((l) => l.op === "lineaPresupuestal.update").map((l) => l.args as { where: { id: string }; data: Record<string, unknown> });
+    expect(updates.map((u) => [u.where.id, Object.keys(u.data)])).toEqual([["b-viva", ["monto_proyectado_cop"]]]);
   });
 });

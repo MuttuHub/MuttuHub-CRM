@@ -23,6 +23,7 @@ import { RespuestaAbortada } from "@/lib/api/presupuesto";
 import {
   cargarContexto,
   cargarExistente,
+  huellaExistente,
   contarFusion,
   importarPlantilla,
   inspeccionarZip,
@@ -136,7 +137,15 @@ export const POST = withApiErrorHandling(
 
       const loteId = randomUUID();
       const { resumen, fusion } = await db.$transaction(
-        (tx) => importarPlantilla(tx, { proyectoId: id, usuarioId: auth.usuario.id, plan, loteId }),
+        // The writer re-reads the structure under the lock and answers 409 if it is no longer the validated one.
+        (tx) =>
+          importarPlantilla(tx, {
+            proyectoId: id,
+            usuarioId: auth.usuario.id,
+            plan,
+            loteId,
+            huella: huellaExistente(existente),
+          }),
         TX_OPTIONS,
       );
       return NextResponse.json({

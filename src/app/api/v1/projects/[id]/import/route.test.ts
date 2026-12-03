@@ -45,6 +45,7 @@ import {
   fixtureF_X1,
   plantillaSinTipo,
 } from "@/lib/proyectos/__fixtures__/plantilla-cedetextil";
+import { ESTRUCTURA_CAMBIO_MESSAGE, huellaExistente } from "@/lib/api/plantilla-import";
 import { POST } from "./route";
 
 const admin = { id: "adm-1", rol: "ADMINISTRADOR" } as Usuario;
@@ -415,6 +416,30 @@ describe("POST /projects/:id/import — apply", () => {
     expect(args.usuarioId).toBe("ger-1");
     expect(args.loteId).toBe(body.lote_id);
     expect((args.plan as { actividades: unknown[] }).actividades).toHaveLength(4);
+  });
+
+  // Verifier finding: the writer checks under the lock that the structure is still the validated one.
+  it("hands the writer the fingerprint of the snapshot it validated", async () => {
+    const existente = {
+      proyecto: { fechaInicio: "2026-10-05", fechaFin: "2027-01-29", beneficiariosMeta: 500, lineas: ["LE03"], municipios: ["Montería (Córdoba)"] },
+      objetivos: [{ codigo: "OE1" }],
+      actividades: [],
+      entregables: [],
+      indicadores: [],
+      lineas: [],
+    };
+    mocks.cargarExistente.mockResolvedValue(existente);
+    expect((await POST(subida(valido), ctx)).status).toBe(200);
+    const [, args] = mocks.importarPlantilla.mock.calls[0] as [unknown, { huella: string }];
+    expect(args.huella).toBe(huellaExistente(existente));
+    expect(args.huella).not.toBe(huellaExistente(undefined));
+  });
+
+  it("answers the writer's 409 when the structure changed after the validation", async () => {
+    mocks.importarPlantilla.mockRejectedValue(new RespuestaAbortada(apiError(ESTRUCTURA_CAMBIO_MESSAGE, 409, "CONFLICT")));
+    const response = await POST(subida(valido), ctx);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
   });
 
   it("accepts the legacy `file` field name", async () => {

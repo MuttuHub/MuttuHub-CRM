@@ -32,7 +32,7 @@ import {
   PROYECTO_NO_EXISTE,
 } from "@/lib/api/presupuesto";
 import { aliadosActivos, diffLineas, diffMunicipios } from "@/lib/api/projects";
-import { isoDate } from "@/lib/proyectos/proyecto-general";
+import { diferenciaValor, isoDate } from "@/lib/proyectos/proyecto-general";
 import { fromCents, sumCents, toCents, type Cents } from "@/lib/proyectos/money";
 import { programacionDelPlan } from "@/lib/proyectos/programacion-propuesta";
 import type { PlantillaInput } from "@/lib/proyectos/plantilla/generate";
@@ -365,6 +365,8 @@ export type ImportarArgs = {
   plan: PlanImportacion;
   /** One id for every audit row of this import. */
   loteId: string;
+  /** `huellaExistente` of the snapshot the route validated; the writer refuses (409) when the project changed since. */
+  huella?: string;
 };
 
 /** How a structure code is matched (trimmed, case-insensitive); the keys of `crearEstructura`'s id maps. */
@@ -557,6 +559,8 @@ type LineaViva = {
   actividadCodigo: string | null;
   rubroCodigo: string | null;
   cents: Cents;
+  /** False for a legacy line and for one still on a soft-deleted activity. */
+  actividadViva: boolean;
 };
 
 /** The project's live (not soft-deleted) structure and its budget lines. */
@@ -605,11 +609,12 @@ async function leerViva(
     }),
     client.lineaPresupuestal.findMany({
       where: { proyecto_id: proyectoId },
+      orderBy: { id: "asc" },
       select: {
         id: true,
         actividad_id: true,
         monto_proyectado_cop: true,
-        actividad: { select: { codigo: true } },
+        actividad: { select: { codigo: true, deleted_at: true } },
         rubro: { select: { codigo: true } },
       },
     }),
@@ -652,6 +657,7 @@ async function leerViva(
       actividadCodigo: l.actividad?.codigo ?? null,
       rubroCodigo: l.rubro.codigo,
       cents: toCents(l.monto_proyectado_cop),
+      actividadViva: l.actividad !== null && l.actividad.deleted_at == null,
     })),
   };
 }
@@ -681,8 +687,6 @@ export async function cargarExistente(
   const filas = viva.objetivos.length + viva.actividades.length + viva.entregables.length + viva.indicadores.length;
   if (!proyecto || filas + lineas.length === 0) return undefined;
 
-  const codigoObjetivo = new Map(viva.objetivos.map((o) => [o.id, o.codigo]));
-  const codigoActividad = new Map(viva.actividades.map((a) => [a.id, a.codigo]));
   return {
     proyecto: {
       fechaInicio: proyecto.fecha_inicio ? isoDate(proyecto.fecha_inicio) : null,
@@ -693,6 +697,17 @@ export async function cargarExistente(
         .map((link) => link.linea.codigo),
       municipios: proyecto.municipios.map((link) => `${link.municipio.nombre} (${link.municipio.departamento})`),
     },
+    ...estructuraExistente(viva, lineas),
+  };
+}
+
+type EstructuraPorCodigo = Omit<EstructuraExistente, "proyecto">;
+
+/** The live structure and lines by code (the part of `EstructuraExistente` the validators and the fingerprint read). */
+function estructuraExistente(viva: EstructuraViva, lineas: readonly LineaViva[]): EstructuraPorCodigo {
+  const codigoObjetivo = new Map(viva.objetivos.map((o) => [o.id, o.codigo]));
+  const codigoActividad = new Map(viva.actividades.map((a) => [a.id, a.codigo]));
+  return {
     objetivos: viva.objetivos.map((o) => ({ codigo: o.codigo })),
     actividades: viva.actividades.map((a) => ({
       codigo: a.codigo,
@@ -715,6 +730,29 @@ export async function cargarExistente(
   };
 }
 
+/**
+ * A stable, order-independent fingerprint of the structure a template was validated against (codes, parent codes,
+ * types, weeks and budget lines). The route takes it from the snapshot it validated; the writer recomputes it under
+ * the lock and refuses the import when the project changed in between. `undefined` (no structure) fingerprints
+ * like an empty structure.
+ */
+export function huellaExistente(existente: EstructuraPorCodigo | undefined): string {
+  const ordenadas = (filas: string[]) => [...filas].sort();
+  const e = existente ?? { objetivos: [], actividades: [], entregables: [], indicadores: [], lineas: [] };
+  return JSON.stringify([
+    ordenadas(e.objetivos.map((o) => o.codigo)),
+    ordenadas(e.actividades.map((a) => JSON.stringify([a.codigo, a.objetivoCodigo, a.tipo, a.semanaInicio, a.semanaFin]))),
+    ordenadas(e.entregables.map((x) => JSON.stringify([x.codigo, x.actividadCodigo]))),
+    ordenadas(e.indicadores.map((i) => JSON.stringify([i.codigo, i.objetivoCodigo]))),
+    ordenadas(e.lineas.map((l) => JSON.stringify([l.actividadCodigo, l.rubroCodigo, l.cents.toString()]))),
+  ]);
+}
+
+export const ESTRUCTURA_CAMBIO_MESSAGE =
+  "La estructura del proyecto cambió mientras importabas. Vuelve a validar la plantilla.";
+
+const estructuraCambio = () => new RespuestaAbortada(apiError(ESTRUCTURA_CAMBIO_MESSAGE, 409, "CONFLICT"));
+
 type LineaPedida = PlanImportacion["presupuesto"][number];
 type LineaCasada = { viva: LineaViva; pedida: LineaPedida };
 
@@ -725,7 +763,10 @@ function fusionarLineas(pedidas: readonly LineaPedida[], vivas: readonly LineaVi
   for (const viva of vivas) {
     if (viva.actividadCodigo === null || viva.rubroCodigo === null) continue;
     const k = claveLinea(viva.actividadCodigo, viva.rubroCodigo);
-    if (!porClave.has(k)) porClave.set(k, viva);
+    // Two lines of the same activity code + rubro (one still on a soft-deleted activity): the live one wins,
+    // otherwise the first by id (`leerViva` orders them), so re-pointing never collides with the unique index.
+    const previa = porClave.get(k);
+    if (!previa || (!previa.actividadViva && viva.actividadViva)) porClave.set(k, viva);
   }
   const crear: LineaPedida[] = [];
   const actualizar: LineaCasada[] = [];
@@ -859,7 +900,7 @@ export type ResultadoImportacion = { resumen: ResumenImportacion; fusion: Conteo
  */
 export async function importarPlantilla(
   tx: Prisma.TransactionClient,
-  { proyectoId: id, usuarioId, plan, loteId }: ImportarArgs,
+  { proyectoId: id, usuarioId, plan, loteId, huella }: ImportarArgs,
 ): Promise<ResultadoImportacion> {
   await lockProyectoBorrador(tx, id);
   await exigirSinHistorial(tx, id);
@@ -871,6 +912,7 @@ export async function importarPlantilla(
       fecha_fin: true,
       valor_total: true,
       beneficiarios_meta: true,
+      diferencia_valor_oportunidad: true,
       oportunidad: { select: { valor_estimado_cop: true } },
       lineas: { select: { linea_id: true, principal: true } },
       municipios: { select: { municipio_id: true } },
@@ -882,7 +924,19 @@ export async function importarPlantilla(
 
   // 1. The live structure and lines, read under the lock, merged with the plan by code (S2).
   const { viva, lineas: lineasVivas } = await leerViva(tx, id);
-  const fusion = fusionarEstructura(plan, viva, randomUUID);
+  // The validation ran on a snapshot read before the lock: if the structure changed since, nothing is written.
+  if (huella !== undefined && huellaExistente(estructuraExistente(viva, lineasVivas)) !== huella) throw estructuraCambio();
+  let fusion: Fusion;
+  try {
+    fusion = fusionarEstructura(plan, viva, randomUUID);
+  } catch {
+    // A reference the validated plan resolved no longer resolves: the structure changed under the import.
+    throw estructuraCambio();
+  }
+  // Every plan line must land on an activity before anything is written (never a 500 halfway).
+  if (plan.presupuesto.some((linea) => !fusion.idsActividad.has(claveCodigo(linea.actividadCodigo)))) {
+    throw estructuraCambio();
+  }
   const lineasFusion = fusionarLineas(plan.presupuesto, lineasVivas);
 
   // 2. Project fields (S3: an empty cell already carries the project's value). `valor_total` goes in step 6.
@@ -944,7 +998,7 @@ export async function importarPlantilla(
   const rubroIds = new Map(rubros.map((rubro) => [rubro.codigo as string, rubro.id]));
   const actividadDe = (codigo: string) => {
     const actividadId = fusion.idsActividad.get(claveCodigo(codigo));
-    if (actividadId === undefined) throw new Error(`La plantilla referencia la actividad "${codigo}" que no existe.`);
+    if (actividadId === undefined) throw estructuraCambio();
     return actividadId;
   };
 
@@ -1065,14 +1119,36 @@ export async function importarPlantilla(
 
   // 6. S8: `valor_total` is the sum of every line after the merge (kept + updated + new), with the opportunity
   //    difference, like every writer that changes the set of lines.
+  const suma = sumCents(finales.map((linea) => linea.cents));
   const valorTotal = await fijarValorTotal(tx, {
     proyectoId: id,
     usuarioId,
     anterior: antes.valor_total === null ? null : toCents(antes.valor_total),
-    suma: sumCents(finales.map((linea) => linea.cents)),
+    suma,
     oportunidad: antes.oportunidad,
   });
   if (valorTotal) cambios.push({ ...valorTotal, accion: "IMPORTAR", lote_id: loteId });
+  // The opportunity's estimate may have moved while the total did not (`fijarValorTotal` then writes nothing):
+  // the import always leaves the difference current, as it did before the merge.
+  if (antes.oportunidad) {
+    const diferencia = diferenciaValor(fromCents(suma), antes.oportunidad.valor_estimado_cop);
+    const previa =
+      antes.diferencia_valor_oportunidad === null ? null : fromCents(toCents(antes.diferencia_valor_oportunidad));
+    if (diferencia !== previa) {
+      if (!valorTotal) {
+        await tx.proyecto.update({
+          where: { id },
+          data: { diferencia_valor_oportunidad: diferencia === null ? null : new Prisma.Decimal(diferencia) },
+        });
+      }
+      cambios.push({
+        ...auditoriaProyecto,
+        campo: "diferencia_valor_oportunidad",
+        valor_anterior: previa,
+        valor_nuevo: diferencia,
+      });
+    }
+  }
 
   // 6b. T13 (S7): the import rewrote the budget, so the Gestor confirms the programming again (in this lote).
   await limpiarConfirmacion(tx, { proyectoId: id, usuarioId, loteId, accion: "IMPORTAR" });

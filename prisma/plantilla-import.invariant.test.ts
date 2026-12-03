@@ -67,7 +67,7 @@ vi.mock("@/lib/db", () => ({
 import { requireApiUser } from "@/lib/supabase/server";
 import { RUBROS_V2 } from "@/lib/catalogs";
 import { RespuestaAbortada } from "@/lib/api/presupuesto";
-import { importarPlantilla } from "@/lib/api/plantilla-import";
+import { ESTRUCTURA_CAMBIO_MESSAGE, cargarExistente, huellaExistente, importarPlantilla } from "@/lib/api/plantilla-import";
 import { POST } from "@/app/api/v1/projects/[id]/import/route";
 import { generarPlantilla, type PlantillaInput } from "@/lib/proyectos/plantilla/generate";
 import { parsePlantilla } from "@/lib/proyectos/plantilla/parse";
@@ -856,6 +856,141 @@ describe("template import (live DB)", () => {
       await expect(
         importarPlantilla(tx, { proyectoId: ctx.proyecto.id, usuarioId: ctx.gerente.id, plan, loteId: randomUUID() }),
       ).rejects.toBeInstanceOf(RespuestaAbortada);
+    });
+  });
+
+  // Verifier findings on T3: what the mocked writer cannot prove.
+  it("refuses (409) and writes nothing when the structure changed between the validation and the apply", async () => {
+    await runAndRollback(async (tx) => {
+      const ctx = await fixture(tx);
+      autenticar(ctx.gerente);
+      const { valido } = await plantillas(ctx);
+      expect((await POST(...peticion(ctx.proyecto.id, valido))).status).toBe(200);
+
+      // The route validated this snapshot …
+      const huella = huellaExistente(await cargarExistente(tx, ctx.proyecto.id));
+      const plan = construirPlan(await parsePlantilla(valido), await cargarContexto(tx, ctx.proyecto.id));
+      // … and someone soft-deleted activity 1.4 before the apply took the lock.
+      await tx.actividad.updateMany({ where: { proyecto_id: ctx.proyecto.id, codigo: "1.4" }, data: { deleted_at: new Date() } });
+      const antes = await snapshot(tx, ctx.proyecto.id);
+
+      const error = await importarPlantilla(tx, {
+        proyectoId: ctx.proyecto.id,
+        usuarioId: ctx.gerente.id,
+        plan,
+        loteId: randomUUID(),
+        huella,
+      }).catch((e) => e);
+
+      expect(error).toBeInstanceOf(RespuestaAbortada);
+      expect((error as RespuestaAbortada).response.status).toBe(409);
+      expect(await (error as RespuestaAbortada).response.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
+      expect(await snapshot(tx, ctx.proyecto.id)).toEqual(antes);
+    });
+  });
+
+  it("refreshes the opportunity difference on a re-import even when the total does not change", async () => {
+    await runAndRollback(async (tx) => {
+      const ctx = await fixture(tx);
+      autenticar(ctx.gerente);
+      const { cliente_id } = await tx.proyecto.findUniqueOrThrow({ where: { id: ctx.proyecto.id } });
+      const oportunidad = await tx.oportunidad.create({
+        data: { cliente_id: cliente_id!, nombre: `${MARKER}-op`, valor_estimado_cop: new Prisma.Decimal("177360000") },
+      });
+      await tx.proyecto.update({ where: { id: ctx.proyecto.id }, data: { oportunidad_id: oportunidad.id, origen: "OPORTUNIDAD" } });
+      const { valido } = await plantillas(ctx);
+
+      expect((await POST(...peticion(ctx.proyecto.id, valido))).status).toBe(200);
+      expect((await tx.proyecto.findUniqueOrThrow({ where: { id: ctx.proyecto.id } })).diferencia_valor_oportunidad?.toString()).toBe("5");
+
+      // The commercial estimate moves; the same workbook keeps the total at 177.360.005.
+      await tx.oportunidad.update({ where: { id: oportunidad.id }, data: { valor_estimado_cop: new Prisma.Decimal("100000000") } });
+      const segundo = await POST(...peticion(ctx.proyecto.id, valido));
+      expect(segundo.status).toBe(200);
+
+      const proyecto = await tx.proyecto.findUniqueOrThrow({ where: { id: ctx.proyecto.id } });
+      expect(proyecto.valor_total?.toString()).toBe("177360005");
+      expect(proyecto.diferencia_valor_oportunidad?.toString()).toBe("77360005");
+      const auditoria = await tx.auditoriaCambio.findMany({ where: { lote_id: (await segundo.json()).lote_id, campo: "diferencia_valor_oportunidad" } });
+      expect(auditoria.map((a) => [a.accion, a.valor_anterior, a.valor_nuevo])).toEqual([["IMPORTAR", "5.00", "77360005.00"]]);
+    });
+  });
+
+  it("matches the line on the live activity when an older line of the same code + rubro sits on a soft-deleted one", async () => {
+    await runAndRollback(async (tx) => {
+      const ctx = await fixture(tx);
+      autenticar(ctx.gerente);
+      const { valido } = await plantillas(ctx);
+      expect((await POST(...peticion(ctx.proyecto.id, valido))).status).toBe(200);
+
+      const viva = (await lineasPorActividad(tx, ctx.proyecto.id)).get("1.2|R08")!;
+      // A soft-deleted «1.2» (an older import) still carrying its own R08 line, sorted first by id.
+      const muerta = await tx.actividad.create({
+        data: {
+          id: "00000000-0000-4000-8000-000000000001",
+          proyecto_id: ctx.proyecto.id,
+          objetivo_id: ctx.antiguo.objetivoId,
+          codigo: "1.2",
+          nombre: "1.2 anterior",
+          semana_inicio: 2,
+          semana_fin: 2,
+          deleted_at: new Date(),
+        },
+      });
+      const vieja = await tx.lineaPresupuestal.create({
+        data: {
+          id: "00000000-0000-4000-8000-000000000002",
+          proyecto_id: ctx.proyecto.id,
+          actividad_id: muerta.id,
+          rubro_id: viva.rubro_id,
+          monto_proyectado_cop: new Prisma.Decimal("1.00"),
+        },
+      });
+      // The live line moves (its tuple goes after the old one in the heap), so the import has a change to apply.
+      await tx.lineaPresupuestal.update({ where: { id: viva.id }, data: { monto_proyectado_cop: new Prisma.Decimal("44000000") } });
+
+      const respuesta = await POST(...peticion(ctx.proyecto.id, valido));
+      expect(respuesta.status).toBe(200);
+
+      expect(await tx.lineaPresupuestal.findUniqueOrThrow({ where: { id: viva.id } })).toMatchObject({
+        actividad_id: viva.actividad_id,
+        monto_proyectado_cop: new Prisma.Decimal("45000000"),
+      });
+      expect(await tx.lineaPresupuestal.findUniqueOrThrow({ where: { id: vieja.id } })).toEqual(vieja);
+    });
+  });
+
+  it("the preview announces exactly what the apply then does (a Transversal switch and a moved deliverable)", async () => {
+    await runAndRollback(async (tx) => {
+      const ctx = await fixture(tx);
+      autenticar(ctx.gerente);
+      const { valido } = await plantillas(ctx);
+      expect((await POST(...peticion(ctx.proyecto.id, valido))).status).toBe(200);
+
+      const segunda = ctx.input();
+      const ana = segunda.estructura.actividades[0]!.responsable;
+      segunda.estructura.actividades = [
+        ...segunda.estructura.actividades.map((a) =>
+          a.codigo === "1.3" ? { ...a, tipo: "TRANSVERSAL" as const, objetivoCodigo: "" } : a,
+        ),
+        { codigo: "1.5", objetivoCodigo: "OE1", nombre: "Feria de cierre", semanaInicio: 5, semanaFin: 6, responsable: ana, tipo: "NORMAL" as const },
+      ];
+      segunda.estructura.entregables = segunda.estructura.entregables.map((e) =>
+        e.codigo === "1.3-E2" ? { ...e, actividadCodigo: "1.5" } : e,
+      );
+      const libro = await generarPlantilla(segunda);
+
+      const preview = await POST(...peticion(ctx.proyecto.id, libro, "validar"));
+      expect(preview.status).toBe(200);
+      const fusionPreview = (await preview.json()).fusion;
+      const apply = await POST(...peticion(ctx.proyecto.id, libro));
+      expect(apply.status).toBe(200);
+
+      expect((await apply.json()).fusion).toEqual(fusionPreview);
+      expect(fusionPreview.actividades).toEqual({ crear: 1, actualizar: 1, sin_cambios: 3, conservados: 1 });
+      expect(fusionPreview.entregables).toEqual({ crear: 0, actualizar: 1, sin_cambios: 6, conservados: 1 });
+      const actividades = await tx.actividad.findMany({ where: { proyecto_id: ctx.proyecto.id, deleted_at: null, codigo: "1.3" } });
+      expect(actividades.map((a) => [a.tipo, a.objetivo_id])).toEqual([["TRANSVERSAL", null]]);
     });
   });
 });
