@@ -233,16 +233,27 @@ describe("POST attachments: access and state", () => {
     expect((await POST(post(enlace), ctx)).status).toBe(404);
   });
 
-  it("answers 403 to a non-member COORDINADOR and to anyone who did not register the expense", async () => {
+  it("answers 403 to a COORDINADOR who is not a member of the project", async () => {
     authAs(coordinador);
     expect((await POST(post(enlace), ctx)).status).toBe(403);
-    authAs(otraGerencia);
-    const res = await POST(post(enlace), ctx);
-    expect(res.status).toBe(403);
     expect(mocks.soporteCreate).not.toHaveBeenCalled();
   });
 
-  it("lets the registrant be a member COORDINADOR", async () => {
+  // PO decision (docs/informe-pendientes-2026-11-27.md §7, item 2): «Cualquier miembro del proyecto» attaches the
+  // support, not only whoever registered the expense.
+  it("lets a manager who did not register the expense attach a support", async () => {
+    authAs(otraGerencia);
+    expect((await POST(post(enlace), ctx)).status).toBe(201);
+  });
+
+  it("lets a member COORDINADOR attach a support to an expense someone else registered", async () => {
+    authAs(coordinador);
+    vi.mocked(db.proyecto.findFirst).mockResolvedValue(proyecto("EN_EJECUCION", true));
+    current = existente({ registrado_por_id: "ger-1" });
+    expect((await POST(post(enlace), ctx)).status).toBe(201);
+  });
+
+  it("still lets the registrant be a member COORDINADOR", async () => {
     authAs(coordinador);
     vi.mocked(db.proyecto.findFirst).mockResolvedValue(proyecto("EN_EJECUCION", true));
     current = existente({ registrado_por_id: "coord-1" });

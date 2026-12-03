@@ -505,7 +505,8 @@ registry.registerPath({
   tags: ["Projects"],
   summary: "Adjunta un soporte a un gasto existente",
   description:
-    `${WRITE_NOTE} Solo quien registró el gasto (403 para otro), mientras esté REGISTRADO o RECHAZADO (409 INVALID_STATE si ` +
+    `${WRITE_NOTE} Cualquier miembro del proyecto con permiso de ejecución, no solo quien registró el gasto (decisión de la PO), ` +
+    "mientras esté REGISTRADO o RECHAZADO (409 INVALID_STATE si " +
     "está VALIDADO o ANULADO). El cuerpo es un elemento de `soportes` de `POST /expenses`: archivo confirmado tras la firma en " +
     "`/expenses/sign` y la subida directa, o un enlace https. Máximo 5 soportes vigentes por gasto (400). Auditoría: una fila " +
     "`EDITAR` sobre el campo `soportes`.",

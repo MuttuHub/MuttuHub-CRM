@@ -1,8 +1,10 @@
 // POST /api/v1/projects/:id/expenses/:expenseId/attachments — attach a support to an expense that
 // already exists (B8: imported expenses are created without one, the support comes separately).
 //
-// Same gate and rules as editing the expense (PATCH): ONLY the registrant, on an EN_EJECUCION project
-// (404 -> 403 -> 409 -> 400), while the expense is REGISTRADO or RECHAZADO. The body is one item of
+// Any member of the project (PO decision, docs/informe-pendientes-2026-11-27.md §7, item 2: «Cualquier miembro del
+// proyecto»), i.e. whoever passes the execution write gate, not only the registrant: an EN_EJECUCION project
+// (404 -> 403 -> 409 -> 400), while the expense is REGISTRADO or RECHAZADO. Editing the expense (PATCH) keeps its
+// registrant-only rule. The body is one item of
 // `soportes[]` of POST /expenses (a file confirmed after `expenses/sign` + direct upload, or an https
 // link) and goes through the same `validarSoporte`. At most 5 live supports per expense, re-checked under
 // the transaction. Audit: one EDITAR row on the `soportes` count.
@@ -19,7 +21,6 @@ import { MEDIO_DUPLICADO_MESSAGE, STORAGE_PATH_INDEX, validarSoporte } from "@/l
 import {
   ESTADOS_EDITABLES,
   GASTO_ANULADO_MESSAGE,
-  GASTO_FORBIDDEN_MESSAGE,
   GASTO_INCLUDE,
   GASTO_NO_EXISTE,
   GASTO_VALIDADO_MESSAGE,
@@ -45,7 +46,6 @@ export const POST = withApiErrorHandling(
 
     const actual = await db.gasto.findFirst({ where: { id: expenseId, proyecto_id: id }, include: GASTO_INCLUDE });
     if (!actual) return apiError(GASTO_NO_EXISTE, 404, "NOT_FOUND");
-    if (actual.registrado_por_id !== auth.usuario.id) return apiError(GASTO_FORBIDDEN_MESSAGE, 403, "FORBIDDEN");
     if (!ESTADOS_EDITABLES.includes(actual.estado)) {
       const message = actual.estado === "ANULADO" ? GASTO_ANULADO_MESSAGE : GASTO_VALIDADO_MESSAGE;
       return apiError(message, 409, "INVALID_STATE");
