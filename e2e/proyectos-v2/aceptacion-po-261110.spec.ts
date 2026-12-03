@@ -662,7 +662,7 @@ test("S27 EV-05 «Al elegir el objetivo 2, la lista de actividades muestra solo 
   await abrirFinanzas(page, "Gastos");
   await page.getByTestId("gastos").getByRole("button", { name: "Registrar gasto" }).click();
   const form = page.getByRole("form", { name: "Registrar gasto" });
-  await elegir(form.getByLabel("Objetivo", { exact: true }), /O2/);
+  await elegir(form.getByLabel("Objetivo", { exact: true }), /OE2/);
   const actividades = (await form.getByLabel("Actividad", { exact: true }).locator("option").allTextContents()).filter(
     (t) => t !== "Elige una actividad",
   );
@@ -1448,7 +1448,7 @@ test.describe("«Debe quedar»", () => {
       await abrirFinanzas(page, "Gastos");
       await page.getByTestId("gastos").getByRole("button", { name: "Registrar gasto" }).click();
       const form = page.getByRole("form", { name: "Registrar gasto" });
-      await elegir(form.getByLabel("Objetivo", { exact: true }), /O1/);
+      await elegir(form.getByLabel("Objetivo", { exact: true }), /OE1/);
       await elegir(form.getByLabel("Actividad", { exact: true }), /A1\.2/);
       const rubros = (await form.getByLabel("Rubro", { exact: true }).locator("option").allTextContents()).filter((t) => t !== "Elige un rubro");
       expect(rubros.length).toBe(2);
