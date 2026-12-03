@@ -119,7 +119,7 @@ describe("EstructuraGantt", () => {
 
     await screen.findByTestId("gantt-bar-a1")
     const header = screen.getByTestId("gantt-header")
-    expect(within(header).getByText(/^0?5\s+ene/i)).toBeInTheDocument()
+    expect(within(header).getByText("05 ene")).toBeInTheDocument()
     expect(within(header).getByText(/^0?12\s+ene/i)).toBeInTheDocument()
   })
 

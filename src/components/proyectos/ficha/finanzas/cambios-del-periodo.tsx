@@ -7,11 +7,12 @@
 
 import { useState } from "react";
 import { usePermisosGastos } from "@/components/proyectos/ficha/finanzas/gastos-comun";
-import { etiquetaCampoAuditoria, formatFechaHora, mesLegible } from "@/components/proyectos/project-display";
+import { etiquetaCampoAuditoria, mesLegible } from "@/components/proyectos/project-display";
 import { EmptyBlock, InlineError, SELECT_CLASS } from "@/components/proyectos/ui";
 import { useProjectExpenseChanges, type CambioGasto, type ProjectListRow } from "@/hooks/projects";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { periodOf, projectPeriods, todayInBogota } from "@/lib/proyectos/weeks";
+import { fechaHora } from "@/lib/format/fechas";
 
 const CAMPOS_MONETARIOS = new Set(["valor", "subtotal", "iva"]);
 
@@ -56,7 +57,7 @@ function Cambio({ cambio }: { cambio: CambioGasto }) {
         <span className="font-semibold text-ink-900">{cambio.accion === "ANULAR" ? "Anulado" : "Corregido"}</span>
         <span className="min-w-0 break-words text-ink-800">{documento}</span>
         <span className="text-[12.5px] text-ink-600">
-          {formatFechaHora(cambio.fecha)}
+          {fechaHora(cambio.fecha)}
           {cambio.usuario_nombre ? ` · ${cambio.usuario_nombre}` : ""}
         </span>
       </div>

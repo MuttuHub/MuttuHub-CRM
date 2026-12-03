@@ -28,7 +28,6 @@ import {
   usePermisosGastos,
 } from "@/components/proyectos/ficha/finanzas/gastos-comun";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
 import {
   downloadExpenseSoporte,
   useProjectBudget,
@@ -43,6 +42,7 @@ import type { UiTone } from "@/lib/catalogs";
 import { cuentaComoEjecutado, esObservado } from "@/lib/proyectos/gastos";
 import { formatCOP, sumCents, toCents } from "@/lib/proyectos/money";
 import { FiltroChip } from "@/components/proyectos/ficha/filtro-chip";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 // AJ-08: a legacy VALIDADO row reads «Registrado», because approval no longer exists on screen. RECHAZADO keeps its
 // own label until the data task of D2 turns those rows into ANULADO.
@@ -435,7 +435,7 @@ function GastoFila({ conAcciones, ...props }: FilaProps & { conAcciones: boolean
       <TableCell className="min-w-[200px] align-top whitespace-normal">
         <p className="text-[13px] font-semibold text-ink-950">{gasto.tercero_nombre}</p>
         <p className="text-[12px] text-ink-600">
-          <span title={formatFechaCalendario(gasto.fecha_documento)}>
+          <span title={fechaCalendario(gasto.fecha_documento)}>
             {lineaRegistro(gasto, permisos.nombreDe(gasto.registrado_por_id), fechaCorta(gasto.fecha_documento))}
           </span>
         </p>
@@ -498,7 +498,7 @@ function GastoTarjeta(props: FilaProps) {
           gasto.tercero_nombre,
           identificacion,
           `${TIPO_SOPORTE_LABELS[gasto.tipo_soporte]} ${gasto.numero_documento}`,
-          formatFechaCalendario(gasto.fecha_documento),
+          fechaCalendario(gasto.fecha_documento),
           `Periodo ${gasto.periodo}`,
         ]
           .filter(Boolean)

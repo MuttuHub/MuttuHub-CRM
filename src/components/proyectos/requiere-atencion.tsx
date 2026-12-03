@@ -28,7 +28,7 @@ import {
 } from "@/hooks/projects";
 import type { UiTone } from "@/lib/catalogs";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
-import { fechaDia } from "@/components/proyectos/ficha/historial/fechas";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const ATENCION_ERROR = "No pudimos cargar lo que requiere atención. Inténtalo de nuevo.";
 const ATENCION_VACIO = "Nada pendiente por ahora.";
@@ -249,7 +249,7 @@ function FilaVencida({ item, proyecto, onIrA, ir }: FilaProps & { proyecto: Pick
         <>
           <p className="text-[13.5px] font-semibold text-ink-900">{`${actividad.codigo} ${actividad.nombre}`}</p>
           <p className="text-[13px] leading-relaxed text-ink-700">
-            {`Venció el ${fechaDia(actividad.fecha_fin)}`}
+            {`Venció el ${fechaCalendario(actividad.fecha_fin)}`}
             <span className="hidden sm:inline"> sin llegar a su meta</span>.
             {responsable && (
               <>

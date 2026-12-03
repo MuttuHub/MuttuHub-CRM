@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusChip } from "@/components/ui/status-chip";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
 import { SIN_SOPORTE_TEXT } from "@/components/proyectos/gasto-form";
 import { SelectorArchivo } from "@/components/proyectos/selector-archivo";
 import { VoidControl, errorMessage } from "@/components/proyectos/estructura-ui";
@@ -24,6 +23,7 @@ import {
 } from "@/hooks/projects";
 import { cn } from "@/lib/utils";
 import { ENLACE_ACCION, formatNumero, porReciente, ultimoVigente } from "./formato";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const ADJUNTAR_SOPORTE_LABEL = "Adjuntar soporte";
 const ADJUNTAR_ERROR = "No pudimos adjuntar el medio. Inténtalo de nuevo.";
@@ -125,7 +125,7 @@ function ReporteRow({
           <span className="font-semibold tabular-nums">{formatNumero(Number(reporte.porcentaje))} %</span>
           {" · "}
           {reporte.registrado_por_nombre ?? "Usuario desconocido"}
-          {!anulado && ` · ${formatFechaCalendario(reporte.fecha)}`}
+          {!anulado && ` · ${fechaCalendario(reporte.fecha)}`}
           {nuevo && (
             <StatusChip dot={false} tone="info" className="ml-1.5 align-middle">
               Nuevo
@@ -154,7 +154,7 @@ function ReporteRow({
                 <>
                   <span aria-hidden="true">·</span>
                   <VoidControl
-                    nombre={`avance del ${formatFechaCalendario(reporte.fecha)}`}
+                    nombre={`avance del ${fechaCalendario(reporte.fecha)}`}
                     pending={deleting}
                     error={null}
                     onConfirm={onVoid}

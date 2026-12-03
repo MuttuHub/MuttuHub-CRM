@@ -20,7 +20,7 @@ import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { InlineError, SELECT_CLASS } from "@/components/proyectos/ui";
 import { Radar } from "@/components/proyectos/radar";
 import { Tacometro } from "@/components/proyectos/tacometro";
-import { ESTADO_PROYECTO_META, formatFechaCalendario } from "@/components/proyectos/project-display";
+import { ESTADO_PROYECTO_META } from "@/components/proyectos/project-display";
 import { formatPct } from "@/components/proyectos/project-kpis-panel";
 import { SemaforoChip } from "@/components/proyectos/semaforo-chip";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -45,6 +45,7 @@ import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
 import type { EstadoProyecto } from "@prisma/client";
 import { etiquetaClienteProyecto } from "@/lib/proyectos/posicion-propia";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const ESTADOS: EstadoProyecto[] = ["PLANIFICACION", "BORRADOR", "EN_EJECUCION", "SUSPENDIDO", "CERRADO", "CANCELADO"];
 const CURVA_ERROR = "No pudimos cargar la curva S. Inténtalo de nuevo.";
@@ -187,7 +188,7 @@ function Resumen({ data }: { data: NonNullable<ReturnType<typeof useProjectsPort
   const total = estados.reduce((suma, [, cantidad]) => suma + cantidad, 0);
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-      <StatTile label="Proyectos" value={total} foot={datosAl(formatFechaCalendario(data.corte))} />
+      <StatTile label="Proyectos" value={total} foot={datosAl(fechaCalendario(data.corte))} />
       <StatTile
         label="Avance real promedio"
         value={formatPct(agregado.tecnico.avance_real)}

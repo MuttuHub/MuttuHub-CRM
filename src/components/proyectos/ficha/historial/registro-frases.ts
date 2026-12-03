@@ -6,7 +6,7 @@
 
 import type { UiTone } from "@/lib/catalogs";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
-import { diaMes } from "@/components/proyectos/ficha/historial/fechas";
+import { diaMes } from "@/lib/format/fechas";
 
 /** The «Mostrar» filters: every described movement falls in one of them; the rest only in «Todo». */
 export type TipoMovimiento = "avances" | "gastos" | "anulaciones" | "plan" | "otros";
@@ -119,13 +119,19 @@ function enActividad(actividadId: string | undefined, ctx: ContextoFrases): stri
   return codigo ? ` en la actividad ${codigo}` : "";
 }
 
+/** «05 nov» for the calendar `fecha` of a ledger value; empty when it has none. */
+function diaDe(valor: unknown): string {
+  const dia = typeof valor === "string" ? diaMes(valor) : "—";
+  return dia === "—" ? "" : dia;
+}
+
 function conFecha(valor: unknown): string {
-  const dia = diaMes(valor);
+  const dia = diaDe(valor);
   return dia ? `, con fecha ${dia}` : "";
 }
 
 function delDia(valor: unknown): string {
-  const dia = diaMes(valor);
+  const dia = diaDe(valor);
   return dia ? ` del ${dia}` : "";
 }
 

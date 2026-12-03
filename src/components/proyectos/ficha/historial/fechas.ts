@@ -1,71 +1,24 @@
-// Short dates and times of the redesigned Documentos and Historial tabs («02 nov 2026», «05 nov», «9:50 p. m.»,
-// «Jueves 05 nov 2026»). Instants (`created_at`) are read in Bogotá time; calendar dates (`YYYY-MM-DD`, or that
-// date at UTC midnight) are read as they are, so they never move one day back. Pure functions, no I/O.
+// Day headings and times of the redesigned Historial tab («Jueves 05 nov 2026», «9:50 p. m.»). The dates themselves
+// come from `src/lib/format/fechas.ts` (formato-fechas T2); this file only adds the weekday, the grouping key and the
+// time of an instant, all read in Bogotá time. Pure functions, no I/O.
+
+import { fechaInstante } from "@/lib/format/fechas";
 
 const ZONA = "America/Bogota";
 const SIN_DATO = "—";
-const FECHA = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/;
-
-type Partes = { dia: string; mes: string; anio: string; semana: string };
-
-function partes(fecha: Date, timeZone: string): Partes {
-  const valores = new Intl.DateTimeFormat("es-CO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    weekday: "long",
-    timeZone,
-  }).formatToParts(fecha);
-  const de = (tipo: Intl.DateTimeFormatPartTypes) => valores.find((parte) => parte.type === tipo)?.value ?? "";
-  return { dia: de("day"), mes: de("month").replace(".", ""), anio: de("year"), semana: de("weekday") };
-}
-
-/** A calendar date (`2026-11-05`, or `2026-11-05T00:00:00.000Z`) as a UTC `Date`; `null` otherwise. */
-function fechaCalendario(valor: string): Date | null {
-  const match = FECHA.exec(valor);
-  if (!match) return null;
-  const fecha = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return Number.isNaN(fecha.getTime()) ? null : fecha;
-}
+const DIA_SEMANA = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: ZONA });
 
 function instante(valor: string): Date | null {
   const fecha = new Date(valor);
   return Number.isNaN(fecha.getTime()) ? null : fecha;
 }
 
-/** «02 nov 2026» for an instant (Bogotá). */
-export function fechaCorta(valor: string | null | undefined): string {
-  const fecha = valor ? instante(valor) : null;
-  if (!fecha) return SIN_DATO;
-  const { dia, mes, anio } = partes(fecha, ZONA);
-  return `${dia} ${mes} ${anio}`;
-}
-
-/** «05 oct 2026» for a calendar date (`YYYY-MM-DD`, read in UTC so it never shifts a day); an instant falls back to Bogotá. */
-export function fechaDia(valor: string | null | undefined): string {
-  if (!valor) return SIN_DATO;
-  const calendario = fechaCalendario(valor);
-  const fecha = calendario ?? instante(valor);
-  if (!fecha) return SIN_DATO;
-  const { dia, mes, anio } = partes(fecha, calendario ? "UTC" : ZONA);
-  return `${dia} ${mes} ${anio}`;
-}
-
-/** «05 nov» for a calendar date (the date of a report, not when it was typed). */
-export function diaMes(valor: unknown): string {
-  if (typeof valor !== "string") return "";
-  const fecha = fechaCalendario(valor) ?? instante(valor);
-  if (!fecha) return "";
-  const { dia, mes } = partes(fecha, fechaCalendario(valor) ? "UTC" : ZONA);
-  return `${dia} ${mes}`;
-}
-
 /** «Jueves 05 nov 2026» for the day of an instant (Bogotá). */
 export function tituloDia(valor: string): string {
   const fecha = instante(valor);
   if (!fecha) return SIN_DATO;
-  const { dia, mes, anio, semana } = partes(fecha, ZONA);
-  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${dia} ${mes} ${anio}`;
+  const semana = DIA_SEMANA.format(fecha);
+  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${fechaInstante(fecha)}`;
 }
 
 /** `YYYY-MM-DD` of an instant in Bogotá: the key that groups the Historial by day. */

@@ -48,7 +48,7 @@ describe("PortafolioKpis", () => {
 
     expect(within(tile("kpi-atrasadas")).getByText("Actividades atrasadas")).toBeInTheDocument()
     expect(within(tile("kpi-atrasadas")).getByText("2")).toBeInTheDocument()
-    expect(within(tile("kpi-atrasadas")).getByText(/al corte del 11 de oct de 2026/)).toBeInTheDocument()
+    expect(within(tile("kpi-atrasadas")).getByText(/al corte del 11 oct 2026/)).toBeInTheDocument()
   })
 
   it("keeps the standard money format below one million", () => {

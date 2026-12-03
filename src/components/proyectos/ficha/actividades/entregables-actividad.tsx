@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { HelpHint } from "@/components/ui/help-hint";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
 import { CaptureSurface } from "@/components/proyectos/capture-surface";
 import { EjecucionAvanceForm } from "@/components/proyectos/ejecucion-avance-form";
 import { AdjuntarArchivoControl, type AdjuntarArchivoMutation } from "@/components/proyectos/adjuntar-soporte";
@@ -28,6 +27,7 @@ import {
 } from "@/hooks/projects";
 import { cn } from "@/lib/utils";
 import { AYUDA_ENTREGABLES, ENLACE_ACCION, formatNumero } from "./formato";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const ADJUNTAR_MEDIO_ERROR = "No pudimos adjuntar el medio. Inténtalo de nuevo.";
 
@@ -331,7 +331,7 @@ function AvanceRow({
     <li data-testid="ejecucion-avance" className="flex min-w-0 flex-col gap-1 rounded-[8px] bg-panel px-2.5 py-1.5 text-[12.5px]">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="text-ink-700">
-          {formatFechaCalendario(avance.fecha)} ·{" "}
+          {fechaCalendario(avance.fecha)} ·{" "}
           <span className={anulado ? "text-ink-500" : "font-semibold text-ink-900"}>
             {formatNumero(Number(avance.cantidad))} {unidad}
           </span>
@@ -340,7 +340,7 @@ function AvanceRow({
           <StatusChip dot={false} tone={badge.tone}>{badge.label}</StatusChip>
           {canVoid && !anulado && (
             <VoidControl
-              nombre={`avance ${formatFechaCalendario(avance.fecha)}`}
+              nombre={`avance ${fechaCalendario(avance.fecha)}`}
               pending={deleting}
               error={null}
               onConfirm={onVoid}

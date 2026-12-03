@@ -14,10 +14,9 @@ import {
   ORIGEN_PROYECTO_META,
   describeAuditValue,
   etiquetaCampoAuditoria,
-  formatFechaCalendario,
-  formatFechaHora,
   humanizarEspanol,
 } from "@/components/proyectos/project-display";
+import { fechaCalendario, fechaHora } from "@/lib/format/fechas";
 
 export type NombresPorId = ReadonlyMap<string, string>;
 
@@ -84,8 +83,8 @@ function formatearTexto(valor: string, nombres: NombresPorId): string {
   if (UUID.test(valor)) return nombres.get(valor) ?? "";
   const mes = mesLegible(valor);
   if (mes) return mes;
-  if (INSTANTE.test(valor)) return formatFechaHora(valor);
-  if (FECHA.test(valor)) return formatFechaCalendario(valor);
+  if (INSTANTE.test(valor)) return fechaHora(valor);
+  if (FECHA.test(valor)) return fechaCalendario(valor);
   if (DECIMAL.test(valor)) return formatCOP(toCents(valor));
   if (ENUM.test(valor)) return enumLegible(valor);
   return valor;

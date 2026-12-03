@@ -6,7 +6,7 @@
 "use client";
 
 import { useState } from "react";
-import { fechaCorta } from "@/components/proyectos/ficha/historial/fechas";
+import { fechaInstante } from "@/lib/format/fechas";
 import { CAMPO_LABEL } from "@/components/proyectos/ficha/historial/campos";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { SolicitudesVacias, usePuedeSolicitarModificacion } from "@/components/proyectos/project-modificaciones";
@@ -114,7 +114,7 @@ function VersionesContent({ proyectoId }: { proyectoId: string }) {
 
 function TarjetaVersion({ version, vigente }: { version: ProjectVersion; vigente: boolean }) {
   const quien = version.aprobado_por.nombre ?? "Usuario no disponible";
-  const aprobada = `Aprobada por ${quien} el ${fechaCorta(version.aprobado_at)}.`;
+  const aprobada = `Aprobada por ${quien} el ${fechaInstante(version.aprobado_at)}.`;
   return (
     <article data-testid="version-tarjeta" className="surface-tile p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">

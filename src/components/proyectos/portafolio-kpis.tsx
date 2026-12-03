@@ -7,13 +7,13 @@
 "use client";
 
 import { InlineError } from "@/components/proyectos/ui";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
 import { EmptyState } from "@/components/ui/empty-state";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectListRow, ProjectsPortfolio } from "@/hooks/projects";
 import { formatMillones } from "@/lib/format/millones";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const KPIS_ERROR = "No pudimos cargar el resumen del portafolio. Inténtalo de nuevo.";
 const GRID = "grid grid-cols-2 gap-3 lg:grid-cols-4";
@@ -94,7 +94,7 @@ export function PortafolioKpis({
         className={TILE}
         label="Actividades atrasadas"
         value={numero.format(atrasadas)}
-        hint={`Vencidas al corte del ${formatFechaCalendario(portafolio.corte)}`}
+        hint={`Vencidas al corte del ${fechaCalendario(portafolio.corte)}`}
       />
     </div>
   );

@@ -18,7 +18,7 @@ Branch: `feat/formato-fechas` (from main 765c7b39) · Delivery: one PR per modul
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S1–S4, A1 | inline | done | RED: module missing; GREEN fechas.test.ts 22/22 |
-| T2 | S1, S4 | inline | pending | |
+| T2 | S1, S4 | delegated (context backstop) | done | RED 9/109 · GREEN 1922/1922 (123 files) |
 | T3 | S1, S4 | inline | pending | |
 | T4 | S1, S4 | inline | pending | |
 | T5 | S5 | inline | pending | |
@@ -30,3 +30,4 @@ T1: `src/lib/format/fechas.ts` + tests. T2: migrate Proyectos. T3: migrate CRM. 
 - **L1** (2026-12-03) user: «dale» (start 1.4 after the docs PR #257); «recomendada» (September = «sep»).
 - **L2** (2026-12-03) map: 19 files call `toLocaleDateString` / `Intl.DateTimeFormat` directly; 8 helpers: `formatFechaCalendario`, `formatFechaHora` (`src/components/proyectos/project-display.ts:137,172`), `fechaCorta` (`ficha/actividades/formato.ts:12`, «25 oct», own months with «sept»), `fechaCorta`/`fechaDia` (`ficha/historial/fechas.ts`, built from parts in Bogotá/UTC), `formatFecha`/`formatFechaDia`/`formatFechaHora` (`src/hooks/crm.ts:1125-1170`), `fechaCorta` (`src/lib/email.ts:29`, ISO for the engine — not a display date). Risk: item 6 only where a module has no test on its dates; visible text changes are requested (S1).
 - **L3** (2026-12-03) T1: `src/lib/format/fechas.ts` — `fechaCalendario` («05 oct 2026», UTC), `fechaInstante` (Bogotá), `fechaHora` («05 oct 2026, 2:30 p. m.»), `diaMes` («25 oct»), `mesAnio` («oct 2026»), `fechaLarga` («5 de octubre de 2026», calendario or instante). Month names are our own; `Intl` only gives numeric Bogotá parts. Impossible days and bad input show «—».
+- **L4** (2026-12-03) T2 (writer, context backstop): Proyectos migrated, 42 files under `src/components/proyectos` and `src/lib/proyectos`. Calendar → `fechaCalendario`/`diaMes`; instants → `fechaInstante`/`fechaHora` (now Bogotá time instead of the browser's zone, S4); periods → `mesAnio`; `components/proyectos/print/project-print-sheet.tsx` → `fechaLarga` (printed sheet, S1). Deleted `formatFechaHora` (project-display), `actividades/formato.fechaCorta` («sept»), `historial/fechas` `fechaCorta`/`fechaDia`/`diaMes`. Kept `formatFechaCalendario` as a wrapper for `src/components/reportes/*` (3 importers, later task). Left as deliberate: the expense table's compact «15/10/26» (open question to the user), full-month headings («octubre 2026») in the S-curve and the change ledger, `historial/fechas.hora` (`toLocaleTimeString`, T5). GREEN: vitest 123 files 1922/1922; tsc 0; eslint 0 errors.

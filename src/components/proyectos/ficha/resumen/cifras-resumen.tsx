@@ -19,7 +19,7 @@ import { useProjectKpis, type ColorSemaforo, type ProjectKpis, type ProjectListR
 import { toneFromSemaforo } from "@/lib/estado-tone";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { toDayNumber, todayInBogota } from "@/lib/proyectos/weeks";
-import { diaMes, fechaDia } from "@/components/proyectos/ficha/historial/fechas";
+import { diaMes, fechaCalendario } from "@/lib/format/fechas";
 
 const KPIS_ERROR = "No pudimos cargar el estado del proyecto. Inténtalo de nuevo.";
 
@@ -42,15 +42,11 @@ const AYUDA_CLASS = "after:-inset-3";
 
 const nf = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 
-/** «05 nov»: la fecha de corte sin año, como en el prototipo. */
-function fechaCorta(iso: string): string {
-  return diaMes(iso);
-}
-
 /** Distancia en puntos entre lo programado y lo real, a la fecha de corte. */
 function fraseDesviacion(real: number, programado: number, corte: string): string {
   const puntos = Math.round((programado - real) * 10) / 10;
-  const al = `al ${fechaCorta(corte)}.`;
+  // «05 nov»: the corte without its year, as in the prototype.
+  const al = `al ${diaMes(corte)}.`;
   if (puntos === 0) return `Va igual a lo programado ${al}`;
   const n = Math.abs(puntos);
   const unidad = n === 1 ? "punto" : "puntos";
@@ -283,7 +279,7 @@ function CifraTiempo({ proyecto, corte }: { proyecto: ProjectListRow; corte: str
       titulo="Tiempo"
       cabecera={
         <span className="hidden text-[12.5px] text-ink-600 tabular-nums sm:inline">
-          {`${fechaDia(proyecto.fecha_inicio)} → ${fechaDia(proyecto.fecha_fin)}`}
+          {`${fechaCalendario(proyecto.fecha_inicio)} → ${fechaCalendario(proyecto.fecha_fin)}`}
         </span>
       }
     >
