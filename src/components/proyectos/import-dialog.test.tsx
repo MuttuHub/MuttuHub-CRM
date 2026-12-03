@@ -32,7 +32,28 @@ const PROYECTO: ProjectListRow = {
 }
 
 const RESUMEN = { objetivos: 1, actividades: 4, entregables: 7, indicadores: 2, rubros: 8, celdas_programacion: 0 }
-const REEMPLAZA = { objetivos: 2, actividades: 3, entregables: 4, indicadores: 1 }
+const conteo = (crear: number, actualizar = 0, sin_cambios = 0, conservados = 0) => ({
+  crear,
+  actualizar,
+  sin_cambios,
+  conservados,
+})
+/** Re-import over a live structure: some rows match by code, some are new, some are absent from the Excel. */
+const FUSION = {
+  objetivos: conteo(1, 2, 0, 1),
+  actividades: conteo(3, 1, 2, 0),
+  entregables: conteo(0, 0, 4, 2),
+  indicadores: conteo(1, 0, 1, 0),
+  lineas: conteo(2, 1, 0, 1),
+}
+/** First import: the project has no structure yet, so everything is created. */
+const FUSION_NUEVA = {
+  objetivos: conteo(1),
+  actividades: conteo(4),
+  entregables: conteo(7),
+  indicadores: conteo(2),
+  lineas: conteo(8),
+}
 const ADVERTENCIA = {
   regla: "W-01",
   hoja: "4. Actividades",
@@ -256,10 +277,10 @@ describe("ImportDialog", () => {
   })
 
   describe("validate then confirm", () => {
-    it("validates in dry-run mode and shows the summary with what will be replaced", async () => {
+    it("validates in dry-run mode and shows the summary with what will be updated, added and kept", async () => {
       const user = userEvent.setup()
       setup([
-        jsonResponse({ importado: false, valido: true, resumen: RESUMEN, reemplaza: REEMPLAZA, advertencias: [ADVERTENCIA] }),
+        jsonResponse({ importado: false, valido: true, resumen: RESUMEN, fusion: FUSION, advertencias: [ADVERTENCIA] }),
       ])
       const dialogo = await abrirYElegir(user, xlsx())
 
@@ -272,9 +293,16 @@ describe("ImportDialog", () => {
       expect(resumen).toHaveTextContent("2 indicadores")
       expect(resumen).toHaveTextContent("8 líneas de presupuesto")
       expect(resumen).not.toHaveTextContent("programación")
-      expect(within(dialogo).getByTestId("import-reemplaza")).toHaveTextContent(
-        "Se reemplazará: 2 objetivos, 3 actividades, 4 entregables y 1 indicador.",
+      const fusion = within(dialogo).getByTestId("import-fusion")
+      expect(fusion).toHaveTextContent("Se actualizan: 2 objetivos, 1 actividad y 1 línea de presupuesto.")
+      expect(fusion).toHaveTextContent(
+        "Se agregan: 1 objetivo, 3 actividades, 1 indicador y 2 líneas de presupuesto.",
       )
+      expect(fusion).toHaveTextContent(
+        "Se conservan tal cual porque no vienen en el Excel: 1 objetivo, 2 entregables y 1 línea de presupuesto.",
+      )
+      expect(fusion).toHaveTextContent("Sin cambios: 2 actividades, 4 entregables y 1 indicador.")
+      expect(within(dialogo).queryByText(/se reemplazará/i)).not.toBeInTheDocument()
       expect(within(dialogo).getByTestId("import-advertencias")).toHaveTextContent("No encontramos al responsable.")
 
       const [url, init] = postCalls()[0] as [string, RequestInit]
@@ -286,11 +314,44 @@ describe("ImportDialog", () => {
       expect(JSON.stringify(init.headers ?? {})).not.toMatch(/content-type/i)
     })
 
+    it("reads as a first import when the project has no structure yet (only adds)", async () => {
+      const user = userEvent.setup()
+      setup([jsonResponse({ importado: false, valido: true, resumen: RESUMEN, fusion: FUSION_NUEVA, advertencias: [] })])
+      const dialogo = await abrirYElegir(user, xlsx())
+
+      await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
+
+      const fusion = await within(dialogo).findByTestId("import-fusion")
+      expect(fusion).toHaveTextContent(
+        "Se agregan: 1 objetivo, 4 actividades, 7 entregables, 2 indicadores y 8 líneas de presupuesto.",
+      )
+      expect(fusion).not.toHaveTextContent(/se actualizan|se conservan|sin cambios/i)
+    })
+
+    it("says there is nothing to change when every row is identical", async () => {
+      const user = userEvent.setup()
+      const igual = {
+        objetivos: conteo(0, 0, 1),
+        actividades: conteo(0, 0, 1),
+        entregables: conteo(0, 0, 0),
+        indicadores: conteo(0, 0, 0),
+        lineas: conteo(0, 0, 0),
+      }
+      setup([jsonResponse({ importado: false, valido: true, resumen: RESUMEN, fusion: igual, advertencias: [] })])
+      const dialogo = await abrirYElegir(user, xlsx())
+
+      await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
+
+      const fusion = await within(dialogo).findByTestId("import-fusion")
+      expect(fusion).toHaveTextContent("Sin cambios: 1 objetivo y 1 actividad.")
+      expect(fusion).not.toHaveTextContent(/se actualizan|se agregan|se conservan/i)
+    })
+
     it("confirms with a second POST that is not a dry run, then toasts, refreshes and closes", async () => {
       const user = userEvent.setup()
       setup([
-        jsonResponse({ importado: false, valido: true, resumen: RESUMEN, reemplaza: REEMPLAZA, advertencias: [] }),
-        jsonResponse({ importado: true, lote_id: "lote-1", resumen: RESUMEN, advertencias: [] }),
+        jsonResponse({ importado: false, valido: true, resumen: RESUMEN, fusion: FUSION, advertencias: [] }),
+        jsonResponse({ importado: true, lote_id: "lote-1", resumen: RESUMEN, fusion: FUSION, advertencias: [] }),
       ])
       const invalidate = vi.spyOn(queryClient, "invalidateQueries")
       const dialogo = await abrirYElegir(user, xlsx())
@@ -313,7 +374,7 @@ describe("ImportDialog", () => {
     it("shows the server message when the confirmation is refused (409)", async () => {
       const user = userEvent.setup()
       setup([
-        jsonResponse({ importado: false, valido: true, resumen: RESUMEN, reemplaza: REEMPLAZA, advertencias: [] }),
+        jsonResponse({ importado: false, valido: true, resumen: RESUMEN, fusion: FUSION, advertencias: [] }),
         jsonResponse({ error: "Solo se puede importar una plantilla en un proyecto en Borrador.", code: "INVALID_STATE" }, 409),
       ])
       const dialogo = await abrirYElegir(user, xlsx())
@@ -410,6 +471,20 @@ describe("ImportDialog", () => {
     await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
 
     expect(await within(dialogo).findByRole("alert")).toHaveTextContent("El archivo supera el límite de 4 MB.")
+  })
+
+  it("describes the import as an update by code that keeps what the Excel does not bring", async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(screen.getByRole("button", { name: /importar plantilla/i }))
+    const dialogo = await screen.findByRole("dialog")
+
+    expect(dialogo).toHaveTextContent(
+      "Actualiza el borrador por código (OE1, A1.1, rubro): lo que tiene el mismo código se sobrescribe, lo nuevo se agrega y lo que el Excel no trae se conserva tal cual.",
+    )
+    expect(dialogo).toHaveTextContent("En la hoja «2. Proyecto», una celda vacía conserva el valor actual.")
+    expect(dialogo).toHaveTextContent("Los gastos, avances, soportes y la bitácora nunca se tocan.")
+    expect(dialogo).not.toHaveTextContent(/reemplaza/i)
   })
 
   it("explains the Excel flow behind a help button in the template step", async () => {

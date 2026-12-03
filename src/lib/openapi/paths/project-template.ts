@@ -51,6 +51,26 @@ const ReporteSchema = registry.register(
   }),
 );
 
+const FusionConteoSchema = z.object({
+  crear: z.number().int().openapi({ description: "Códigos nuevos: se agregan." }),
+  actualizar: z.number().int().openapi({ description: "Mismo código con cambios: se sobrescriben." }),
+  sin_cambios: z.number().int().openapi({ description: "Mismo código y mismos valores." }),
+  conservados: z.number().int().openapi({ description: "Filas vivas que el Excel no menciona: se conservan tal cual." }),
+});
+
+const FusionSchema = registry.register(
+  "FusionImportacionPlantilla",
+  z.object({
+    objetivos: FusionConteoSchema,
+    actividades: FusionConteoSchema,
+    entregables: FusionConteoSchema,
+    indicadores: FusionConteoSchema,
+    lineas: FusionConteoSchema.openapi({
+      description: "Líneas del presupuesto casadas por código de actividad + rubro; una línea heredada sin actividad siempre se conserva.",
+    }),
+  }).openapi({ description: "Qué hace la importación con cada tabla, casando por código." }),
+);
+
 const ImportResultSchema = registry.register(
   "ResultadoImportacionPlantilla",
   z.discriminatedUnion("importado", [
@@ -58,18 +78,14 @@ const ImportResultSchema = registry.register(
       importado: z.literal(false),
       valido: z.literal(true),
       resumen: ResumenImportacionSchema,
-      reemplaza: z.object({
-        objetivos: z.number().int(),
-        actividades: z.number().int(),
-        entregables: z.number().int(),
-        indicadores: z.number().int(),
-      }).openapi({ description: "Filas vivas que la importación reemplazaría (borrado lógico)." }),
+      fusion: FusionSchema,
       advertencias: z.array(HallazgoSchema),
     }),
     z.object({
       importado: z.literal(true),
       lote_id: z.string().uuid().openapi({ description: "Lote de auditoría de toda la importación." }),
       resumen: ResumenImportacionSchema,
+      fusion: FusionSchema,
       advertencias: z.array(HallazgoSchema),
     }),
   ]),
@@ -108,16 +124,18 @@ registry.registerPath({
   method: "post",
   path: "/api/v1/projects/{id}/import",
   tags: ["Projects"],
-  summary: "Importa la plantilla Excel y reemplaza el borrador de forma atómica",
+  summary: "Importa la plantilla Excel y actualiza el borrador por código de forma atómica",
   description:
     `${WRITE_NOTE} Multipart con el archivo en \`archivo\` (se acepta \`file\`), máximo 4 MB; el archivo no se almacena. Con ` +
-    "`modo=validar` (o `?dry_run=1`) solo valida y devuelve el resumen y lo que se reemplazaría, sin escribir nada. Aplicar " +
-    "ejecuta el escritor una sola vez en una sola transacción, todo o nada, con un único lote de auditoría `IMPORTAR`: " +
-    "reemplaza estructura (borrado lógico), líneas del presupuesto, fechas, líneas estratégicas y municipios; `valor_total` queda " +
-    "como la suma de las líneas. Una línea que la plantilla repite (misma actividad por código y mismo rubro) se conserva con su " +
-    "programación; una que deja por fuera se elimina con su programación. Una plantilla de la versión anterior (presupuesto por " +
-    "rubro u hoja 8. Programación) responde 400 con el reporte. Orden de errores: 404 -> 403 -> 409 -> 413 -> 400. Un proyecto " +
-    "con avances, mediciones o beneficiarios registrados, o que perdería una línea con gastos, responde 409.",
+    "`modo=validar` (o `?dry_run=1`) solo valida y devuelve el resumen y la `fusion` (por tabla: cuántas filas se crean, se " +
+    "actualizan, quedan sin cambios y se conservan), sin escribir nada. Aplicar ejecuta el escritor una sola vez en una sola " +
+    "transacción, todo o nada, con un único lote de auditoría `IMPORTAR`. La importación actualiza por código (OE1, A1.1; las " +
+    "líneas del presupuesto por código de actividad + rubro): lo que coincide se sobrescribe, lo nuevo se agrega y lo que el " +
+    "Excel no menciona se conserva tal cual. En la hoja 2. Proyecto una celda con valor sobrescribe el campo y una celda vacía " +
+    "conserva el valor actual. `valor_total` queda como la suma de las líneas. Gastos, avances, soportes y bitácora nunca se " +
+    "tocan. Una plantilla de la versión anterior (presupuesto por rubro u hoja 8. Programación) responde 400 con el reporte. " +
+    "Responde 409 CONFLICT si el proyecto ya tiene avances, mediciones o registros de beneficiarios (no ocurre en Borrador). " +
+    "Orden de errores: 404 -> 403 -> 409 -> 413 -> 400.",
   security: [{ sessionCookie: [] }],
   request: {
     params: ProjectParams,

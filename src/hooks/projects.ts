@@ -2360,14 +2360,21 @@ export type ImportResumen = {
   celdas_programacion: number;
 };
 
-export type ImportReemplaza = Pick<ImportResumen, "objetivos" | "actividades" | "entregables" | "indicadores">;
+/**
+ * What the re-import does to one table, matched by code: `crear` = new codes, `actualizar` = same code with
+ * changes, `sin_cambios` = same code and same values, `conservados` = live rows the Excel does not mention
+ * (kept as they are).
+ */
+export type ImportFusionConteo = { crear: number; actualizar: number; sin_cambios: number; conservados: number };
+
+export type ImportFusion = Record<"objetivos" | "actividades" | "entregables" | "indicadores" | "lineas", ImportFusionConteo>;
 
 /** `POST /import` con `modo=validar`: nada se escribió. */
 export type ImportValidacion = {
   importado: false;
   valido: true;
   resumen: ImportResumen;
-  reemplaza: ImportReemplaza;
+  fusion: ImportFusion;
   advertencias: ReportePlantilla["advertencias"];
 };
 
@@ -2376,6 +2383,7 @@ export type ImportAplicada = {
   importado: true;
   lote_id: string;
   resumen: ImportResumen;
+  fusion: ImportFusion;
   advertencias: ReportePlantilla["advertencias"];
 };
 

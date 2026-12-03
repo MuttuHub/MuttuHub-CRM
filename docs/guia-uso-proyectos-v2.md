@@ -141,8 +141,9 @@ Aquí se carga la estructura:
 Dos formas de cargarla:
 
 - **A mano**, con los botones de agregar de cada nivel.
-- **Desde Excel:** **Descargar plantilla**, llenarla y **Importar plantilla**. La importación muestra una vista previa y
-  valida antes de escribir; si hay errores, indica **regla, fila, columna, valor y mensaje**. Se acepta `.xlsx` de hasta
+- **Desde Excel:** **Descargar plantilla** (viene precargada con lo que el proyecto ya tiene), editarla e **Importar
+  plantilla**. Se puede repetir las veces que haga falta mientras el proyecto está en Borrador: cada importación
+  **actualiza** por código, no reemplaza. La importación muestra una vista previa y valida antes de escribir; si hay errores, indica **regla, fila, columna, valor y mensaje**. Se acepta `.xlsx` de hasta
   4 MB. Si el presupuesto suma distinto del **Valor total** de la hoja Proyecto, no es un error: se importa la suma
   del presupuesto como valor total (advertencia **W-02**) y se recalcula la diferencia con la oportunidad.
 
@@ -173,9 +174,19 @@ Los códigos son únicos dentro de cada hoja; varias líneas o municipios se sep
 | **7. Presupuesto** | Código de actividad · Rubro · Valor | Una fila por combinación de actividad y rubro: una actividad puede tener uno o varios rubros. La actividad debe existir en la hoja 4 (V-06), el rubro debe estar activo y la misma combinación no se repite (V-11, con fila y columna). Valor ≥ 0. El valor total del proyecto es la suma de las líneas. |
 | **8. Catálogos** | Rubros · Líneas estratégicas · Municipios · Unidades | Listas de los desplegables. La hoja está protegida: no se edita. |
 
-Al confirmar, la plantilla completa **reemplaza** la estructura, el presupuesto, las fechas, las líneas y los
-municipios del borrador (el cliente no cambia). Una línea de presupuesto que ya no viene se elimina con su
-programación, y si tiene gastos registrados la importación se rechaza. **El sistema propone la programación mensual**
+Al confirmar, la plantilla **actualiza el borrador por código** (OE1, A1.1; las líneas de presupuesto por código de
+actividad + rubro):
+
+- lo que tiene el **mismo código** se sobrescribe con lo del Excel;
+- lo que trae un **código nuevo** se agrega;
+- lo que el proyecto tiene y el Excel **no trae se conserva tal cual** (no se borra nada);
+- en la hoja **2. Proyecto**, una celda con valor sobrescribe el campo (las listas de líneas y municipios del Excel
+  pasan a ser las del proyecto) y una **celda vacía conserva el valor actual**. El cliente no cambia;
+- los **gastos, avances, soportes y la bitácora nunca se tocan**.
+
+Antes de confirmar, la vista previa dice cuántos objetivos, actividades, entregables, indicadores y líneas de
+presupuesto **se actualizan**, **se agregan**, **se conservan** porque no vienen en el Excel y cuáles quedan **sin
+cambios**. En un proyecto sin estructura todo aparece como «Se agregan». **El sistema propone la programación mensual**
 de cada línea en proporción a los días que su actividad ocupa en cada mes (pesos enteros; lo que sobra va al último
 mes); una transversal se reparte parejo por mes. Una línea cuya programación ya suma su valor la conserva (el ajuste
 del Gestor no se pierde al reimportar). La importación quita la confirmación de la programación. Si hay errores, **no se escribe nada**: la vista previa
