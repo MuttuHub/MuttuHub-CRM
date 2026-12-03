@@ -280,8 +280,8 @@ describe("ProjectEstructura", () => {
       expect(act).toHaveTextContent("ACT-1")
       expect(act).toHaveTextContent("Taller de formación")
       expect(act).toHaveTextContent("Semanas 1–3")
-      expect(act).toHaveTextContent("05 de ene de 2026")
-      expect(act).toHaveTextContent("25 de ene de 2026")
+      expect(act).toHaveTextContent("05 ene 2026")
+      expect(act).toHaveTextContent("25 ene 2026")
       expect(act).toHaveTextContent("Peso 2,5")
       // AJ-02: the weight is its duration in weeks, so there is nothing a «Peso manual» badge could mark.
       expect(act).not.toHaveTextContent("Peso manual")

@@ -10,7 +10,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { LoaderCircle } from "lucide-react";
 import { EtiquetasField, alternarEtiqueta } from "@/components/crm/etiquetas-field";
 import { CampoLineas, CampoMunicipios } from "@/components/proyectos/nuevo-proyecto/campos-proyecto";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
 import { CAPTURE_TEXTAREA } from "@/components/proyectos/ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +41,7 @@ import {
 } from "@/lib/proyectos/editar-datos-generales";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { alternarLinea, alternarPrincipal } from "@/lib/proyectos/proyecto-general";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 /** S2: the project value is derived, the same copy as the budget screen. */
 const VALOR_DERIVADO = "Se calcula sumando las líneas del presupuesto.";
@@ -313,7 +313,7 @@ function SoloLectura({
         <div>
           <dt className="text-[12px] font-semibold text-ink-600">Fechas</dt>
           <dd className="font-mono text-ink-900 tabular-nums">
-            {formatFechaCalendario(proyecto.fecha_inicio)} – {formatFechaCalendario(proyecto.fecha_fin)}
+            {fechaCalendario(proyecto.fecha_inicio)} – {fechaCalendario(proyecto.fecha_fin)}
           </dd>
         </div>
         <div>

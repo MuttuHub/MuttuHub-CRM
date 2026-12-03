@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ProjectCurve, ProjectCurvePoint } from "@/hooks/projects";
+import { mesAnio } from "@/lib/format/fechas";
 
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -34,12 +35,6 @@ function formatPct(value: number): string {
 /** Signed difference in percentage points: `3.1` -> `"+3,1 puntos"`, `-4` -> `"-4 puntos"`. */
 function formatPp(value: number): string {
   return `${value > 0 ? "+" : ""}${PCT.format(value)} puntos`;
-}
-
-/** `"2026-08"` -> `"ago 2026"`. */
-function formatPeriodo(periodo: string): string {
-  const mes = MESES_CORTOS[Number(periodo.slice(5, 7)) - 1] ?? periodo.slice(5, 7);
-  return `${mes} ${periodo.slice(0, 4)}`;
 }
 
 /* ── SVG geometry (fixed viewBox: no DOM measurement) ───────────────────── */
@@ -94,7 +89,7 @@ export function CurveSChart({ curva }: { curva: ProjectCurve | null }) {
               Ejecutado
             </span>
             <span className="text-ink-500">
-              Datos al {formatPeriodo(curva.corte)}. El plan técnico de ese mes se mide hasta esa fecha.
+              Datos al {mesAnio(curva.corte)}. El plan técnico de ese mes se mide hasta esa fecha.
             </span>
           </div>
 
@@ -230,7 +225,7 @@ function CurvaMensualTable({ puntos, corte }: { puntos: readonly ProjectCurvePoi
       <TableBody>
         {puntos.map((p) => (
           <TableRow key={p.periodo}>
-            <TableCell>{p.periodo === corte ? `${formatPeriodo(p.periodo)} (parcial)` : formatPeriodo(p.periodo)}</TableCell>
+            <TableCell>{p.periodo === corte ? `${mesAnio(p.periodo)} (parcial)` : mesAnio(p.periodo)}</TableCell>
             <TableCell numeric>{formatPct(p.tecnico.planeado)}</TableCell>
             <TableCell numeric>{p.tecnico.ejecutado === null ? "—" : formatPct(p.tecnico.ejecutado)}</TableCell>
             <TableCell numeric>

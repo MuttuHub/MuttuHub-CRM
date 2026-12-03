@@ -42,7 +42,6 @@ import { PortafolioFiltros, contarFiltros } from "@/components/proyectos/portafo
 import { PortafolioKpis } from "@/components/proyectos/portafolio-kpis";
 import {
   ESTADO_PROYECTO_META,
-  formatFechaCalendario,
 } from "@/components/proyectos/project-display";
 import { formatPct } from "@/components/proyectos/project-kpis-panel";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -63,11 +62,12 @@ import {
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
 import { etiquetaClienteProyecto } from "@/lib/proyectos/posicion-propia";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const SIN_DATO = "—";
 
 function formatRango(inicio: string | null, fin: string | null): string {
-  return `${formatFechaCalendario(inicio)} – ${formatFechaCalendario(fin)}`;
+  return `${fechaCalendario(inicio)} – ${fechaCalendario(fin)}`;
 }
 
 /** Los decimales llegan como string: `toCents` los pasa a centavos exactos. */

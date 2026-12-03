@@ -14,6 +14,7 @@ import type { AccionAuditoria, EstadoProyecto, OrigenProyecto } from "@prisma/cl
 import type { UiTone } from "@/lib/catalogs";
 import { diferenciaRealPlanPp } from "@/lib/proyectos/avance";
 import { cuentaTecnico, type TipoActividad } from "@/lib/proyectos/actividad";
+import { fechaCalendario, mesAnio } from "@/lib/format/fechas";
 
 /** Etiqueta y tono de cada estado; aún no viven en src/lib/catalogs.ts. */
 export const ESTADO_PROYECTO_META: Record<EstadoProyecto, { label: string; tone: UiTone }> = {
@@ -124,64 +125,13 @@ export function etiquetaEntidadAuditoria(entidad: string): string {
   return ENTIDAD_AUDITORIA_META[entidad] ?? humanizarNombre(entidad);
 }
 
-const SIN_DATO = "—";
-
 /**
- * `fecha_inicio`/`fecha_fin` son fechas de calendario (`YYYY-MM-DD`), no
- * instantes: `new Date("2026-01-05")` las lee como medianoche UTC y en
- * Colombia (UTC-5) mostrarían el día anterior. Por eso se arma la fecha en UTC
- * y se formatea en UTC — nunca con una conversión local, que es el error que
- * esta función existe para evitar. Un `Date` (columna `@db.Date` leída por el
- * driver) usa también sus componentes UTC. Exportada para sus pruebas.
+ * Calendar date (`YYYY-MM-DD`, or a `@db.Date`) -> «05 oct 2026». Kept as a thin wrapper of
+ * `fechaCalendario` (src/lib/format/fechas.ts) only for the Reportes pages that still import it
+ * (formato-fechas T3/T4); new code calls `fechaCalendario` directly.
  */
 export function formatFechaCalendario(value: string | Date | null | undefined): string {
-  if (value === null || value === undefined) return SIN_DATO;
-
-  let fecha: Date;
-  if (value instanceof Date) {
-    fecha = value;
-  } else {
-    const [year, month, day] = value.split("-").map(Number);
-    if (!year || !month || !day) return SIN_DATO;
-    fecha = new Date(Date.UTC(year, month - 1, day));
-    // Descarta días imposibles ("2026-02-30") en vez de dejar que Date los
-    // desborde al mes siguiente y muestre una fecha que no existe.
-    if (
-      fecha.getUTCFullYear() !== year ||
-      fecha.getUTCMonth() !== month - 1 ||
-      fecha.getUTCDate() !== day
-    ) {
-      return SIN_DATO;
-    }
-  }
-  if (Number.isNaN(fecha.getTime())) return SIN_DATO;
-
-  return fecha.toLocaleDateString("es-CO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-/**
- * Instante ISO del libro -> fecha y hora legibles. A diferencia de
- * `formatFechaCalendario`, `created_at` es un instante real (no una fecha de
- * calendario), así que se formatea en la zona local del navegador.
- */
-export function formatFechaHora(value: string | Date | null | undefined): string {
-  if (value === null || value === undefined) return SIN_DATO;
-
-  const fecha = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(fecha.getTime())) return SIN_DATO;
-
-  return fecha.toLocaleString("es-CO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return fechaCalendario(value);
 }
 
 const CAMPO_AUDITORIA_META: Record<string, string> = {
@@ -332,13 +282,9 @@ export function formatDiferenciaPp(desviacionPp: number): string {
   return `${value > 0 ? "+" : ""}${PP.format(value)} puntos`;
 }
 
-const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
-/** `"2026-10"` -> `"oct 2026"`; lo que no tenga forma de periodo (AAAA-MM) se muestra tal cual. */
+/** `"2026-10"` -> `"oct 2026"` (`mesAnio`); lo que no tenga forma de periodo (AAAA-MM) se muestra tal cual. */
 export function mesLegible(periodo: string): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(periodo);
-  const mes = match ? MESES_CORTOS[Number(match[2]) - 1] : undefined;
-  return match && mes ? `${mes} ${match[1]}` : periodo;
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(periodo) ? mesAnio(periodo) : periodo;
 }
 
 /**

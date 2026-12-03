@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { AyudaBase, BASE_NO_DISPONIBLE, ETIQUETA_BASE, ETIQUETA_CORTE, OpcionesBase, SemaforoProvisional, datosAl } from "@/components/proyectos/vocabulario-seguimiento";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { EmptyBlock, InlineError, KpiCard, MetricBar, MetricRow, MetricTile, SELECT_CLASS, SectionHeader } from "@/components/proyectos/ui";
-import { formatDiferenciaPp, formatFechaCalendario } from "@/components/proyectos/project-display";
+import { formatDiferenciaPp } from "@/components/proyectos/project-display";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -23,6 +23,7 @@ import {
   type ProjectListRow,
 } from "@/hooks/projects";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const KPIS_ERROR = "No pudimos cargar los indicadores. Inténtalo de nuevo.";
 export const KPIS_NO_MEDIBLE_NOTE =
@@ -124,7 +125,7 @@ function KpiTiles({ kpis }: { kpis: ProjectKpis }) {
   const { tecnico, financiero, cronograma, entregables, indicadores } = kpis;
   return (
     <div className="mt-2 flex flex-col gap-2.5">
-      <p className="text-[12px] text-ink-500">{datosAl(formatFechaCalendario(kpis.corte))}</p>
+      <p className="text-[12px] text-ink-500">{datosAl(fechaCalendario(kpis.corte))}</p>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {tecnico && (
           <MetricTile testId="kpi-tecnico" color={tecnico.color} chipPrefix="Semáforo técnico">

@@ -13,6 +13,7 @@ import {
   calcularTecnico,
   type ActividadTecnicaInput,
 } from "./avance"
+import { fechaCalendario } from "@/lib/format/fechas"
 import { vencidaSinTerminar } from "./estado-actividad"
 import { esObservado, type EstadoGasto } from "./gastos"
 import { formatCOP, type Cents } from "./money"
@@ -136,16 +137,10 @@ function ultimaMedicion(mediciones: readonly MedicionInput[], corte: IsoDate): M
   return vivas.length === 0 ? null : vivas[vivas.length - 1]
 }
 
-/** `2026-09-30` -> `30 sept 2026` (es-CO, calendar date read in UTC so it never shifts a day). */
+/** `2026-09-30` -> `30 sep 2026` (calendar date read in UTC so it never shifts a day); not a date -> as it came. */
 function fechaLegible(iso: IsoDate): string {
-  const [year, month, day] = iso.split("-").map(Number)
-  if (!year || !month || !day) return iso
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("es-CO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+  const texto = fechaCalendario(iso)
+  return texto === "—" ? iso : texto
 }
 
 /** Free text goes before a colon: drop its own trailing period so it never reads "Compra.:". */

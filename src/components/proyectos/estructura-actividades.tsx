@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatFechaCalendario, esGestionDelProyecto } from "@/components/proyectos/project-display";
+import { esGestionDelProyecto } from "@/components/proyectos/project-display";
 import { EstructuraEntregables } from "@/components/proyectos/estructura-entregables";
 import { AddButton, INVALID_NUMBER, RowActions, StructureForm, TextField, errorMessage, formError, parseNumber } from "@/components/proyectos/estructura-ui";
 import { EmptyBlock, InlineError, SectionHeader } from "@/components/proyectos/ui";
@@ -32,6 +32,7 @@ import {
   type ProjectActivity,
   type ProjectListRow,
 } from "@/hooks/projects";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const SIN_FECHAS_HINT = "Define las fechas del proyecto antes de crear actividades.";
 const SIN_RESPONSABLE = "none";
@@ -168,8 +169,8 @@ function ActivitySummary({
           <span className="font-semibold">{actividad.nombre}</span>
         </p>
         <p className="mt-0.5 text-[12px] text-ink-600">
-          {formatSemanas(actividad)} · {formatFechaCalendario(actividad.fecha_inicio)} –{" "}
-          {formatFechaCalendario(actividad.fecha_fin)}
+          {formatSemanas(actividad)} · {fechaCalendario(actividad.fecha_inicio)} –{" "}
+          {fechaCalendario(actividad.fecha_fin)}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-600">
           <span>Peso {formatPeso(actividad.peso)}</span>

@@ -110,7 +110,7 @@ describe("construirAtencion", () => {
       const items = construirAtencion(
         input({ avances: [{ id: "av1", entregable_id: "e1", fecha: "2026-02-10", tiene_soporte: false }] }),
       )
-      expect(items[0].detalle).toMatch(/^Avance del 10 (de )?feb(\.)?( de)? 2026 sin soporte adjunto\.$/)
+      expect(items[0].detalle).toMatch(/^Avance del 10 feb 2026 sin soporte adjunto\.$/)
       expect(items[0].detalle).not.toMatch(/\d{4}-\d{2}-\d{2}/)
     })
 
@@ -210,9 +210,9 @@ describe("construirAtencion", () => {
         "Solicitud de modificación pendiente",
         "Solicitud de modificación pendiente",
       ])
-      expect(items[0].detalle).toMatch(/^Traslado entre rubros: solicitada por Ana Pérez el 10 (de )?nov(\.)?( de)? 2026\.$/)
+      expect(items[0].detalle).toMatch(/^Traslado entre rubros: solicitada por Ana Pérez el 10 nov 2026\.$/)
       // The requester's name is an audit pointer without a foreign key: it may no longer resolve.
-      expect(items[1].detalle).toMatch(/^Cronograma: solicitada el 10 (de )?nov(\.)?( de)? 2026\.$/)
+      expect(items[1].detalle).toMatch(/^Cronograma: solicitada el 10 nov 2026\.$/)
     })
   })
 

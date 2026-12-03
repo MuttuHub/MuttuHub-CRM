@@ -2,17 +2,8 @@
 
 import type { EstadoActividad, ProjectActivityReport } from "@/hooks/projects";
 
-const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
-
 export function formatNumero(value: number): string {
   return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(value);
-}
-
-/** «25 oct» from a calendar `YYYY-MM-DD` (the year is implied by the project). */
-export function fechaCorta(value: string): string {
-  const [, month, day] = value.slice(0, 10).split("-").map(Number);
-  if (!month || !day) return value;
-  return `${day} ${MESES_CORTOS[month - 1] ?? ""}`.trim();
 }
 
 export function esFinalizada(estado: EstadoActividad): boolean {

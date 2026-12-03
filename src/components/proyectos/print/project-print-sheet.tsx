@@ -14,7 +14,8 @@ import {
   fraseFinanciera,
   fraseTecnica,
 } from "@/components/proyectos/ficha/ficha-resumen";
-import { ESTADO_PROYECTO_META, formatFechaCalendario } from "@/components/proyectos/project-display";
+import { ESTADO_PROYECTO_META } from "@/components/proyectos/project-display";
+import { fechaLarga } from "@/lib/format/fechas";
 import { KPIS_NO_MEDIBLE_NOTE, formatPct } from "@/components/proyectos/project-kpis-panel";
 import {
   useProject,
@@ -66,10 +67,9 @@ function formatMonto(value: string | null): string {
   return value === null ? SIN_DATO : formatCOP(toCents(value));
 }
 
+/** A printed page writes its dates in full («5 de octubre de 2026», formato-fechas S1). */
 function fechaDeGeneracion(): string {
-  return new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Bogota" }).format(
-    new Date(),
-  );
+  return fechaLarga(new Date(), "instante");
 }
 
 /* ── Contenedor ────────────────────────────────────────────────────────── */
@@ -183,8 +183,8 @@ function Encabezado({ proyecto }: { proyecto: ProjectListRow }) {
         <Campo label="Estado" value={ESTADO_PROYECTO_META[proyecto.estado].label} />
         <Campo label="Responsable" value={proyecto.responsable?.nombre ?? SIN_DATO} />
         <Campo label="Valor total" value={formatMonto(proyecto.valor_total)} mono />
-        <Campo label="Inicio" value={formatFechaCalendario(proyecto.fecha_inicio)} />
-        <Campo label="Fin" value={formatFechaCalendario(proyecto.fecha_fin)} />
+        <Campo label="Inicio" value={fechaLarga(proyecto.fecha_inicio)} />
+        <Campo label="Fin" value={fechaLarga(proyecto.fecha_fin)} />
         {proyecto.beneficiarios_meta !== null && (
           <Campo label="Beneficiarios" value={formatEntero(proyecto.beneficiarios_meta)} mono />
         )}
@@ -217,7 +217,7 @@ function EstadoTecnico({ proyecto }: { proyecto: ProjectListRow }) {
       <>
         <p className="text-[13px]">
           <span className="font-semibold">{SALUD_LABEL[tecnico.color]}</span>
-          <span className="text-ink-700"> · corte al {formatFechaCalendario(kpis.corte)}</span>
+          <span className="text-ink-700"> · corte al {fechaLarga(kpis.corte)}</span>
         </p>
         <p className="mt-1 text-[12.5px] leading-relaxed text-ink-800">{fraseTecnica(tecnico, items)}</p>
       </>

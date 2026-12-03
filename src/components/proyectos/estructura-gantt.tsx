@@ -9,7 +9,7 @@
 
 import { ChartGantt, TriangleAlert } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatFechaCalendario, esGestionDelProyecto } from "@/components/proyectos/project-display";
+import { esGestionDelProyecto } from "@/components/proyectos/project-display";
 import {
   useProjectActivities,
   useProjectObjectives,
@@ -22,18 +22,15 @@ import { GRUPO_GESTION } from "@/lib/proyectos/actividad";
 import { weekStart } from "@/lib/proyectos/weeks";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "@/components/proyectos/ui";
+import { diaMes, fechaCalendario } from "@/lib/format/fechas";
 
 const LOAD_ERROR = "No pudimos cargar el cronograma. Inténtalo de nuevo.";
 /** Ancho mínimo de una columna de semana: por debajo, la grilla se desplaza en horizontal. */
 const MIN_COLUMNA_PX = 48;
 
-const MES_CORTO = new Intl.DateTimeFormat("es-CO", { month: "short", timeZone: "UTC" });
-
-/** "5 ene": inicio de la semana `n` (calendario UTC, sin desfase por zona horaria). */
+/** "05 ene": inicio de la semana `n` (fecha de calendario, sin desfase por zona horaria). */
 function etiquetaSemana(fechaInicio: string, semana: number): string {
-  const [year, month, day] = weekStart(fechaInicio, semana).split("-").map(Number);
-  const mes = MES_CORTO.format(new Date(Date.UTC(year, month - 1, day))).replace(".", "");
-  return `${day} ${mes}`;
+  return diaMes(weekStart(fechaInicio, semana));
 }
 
 /** `sinTitulo`: dentro de la pestaña Actividades el selector de vistas ya titula el Gantt. */
@@ -171,7 +168,7 @@ function GanttBody({
 
 function Barra({ barra, actividad }: { barra: GanttBarra; actividad: ProjectActivity | undefined }) {
   const fechas = actividad
-    ? `${formatFechaCalendario(actividad.fecha_inicio)} – ${formatFechaCalendario(actividad.fecha_fin)}`
+    ? `${fechaCalendario(actividad.fecha_inicio)} – ${fechaCalendario(actividad.fecha_fin)}`
     : "";
   return (
     <div

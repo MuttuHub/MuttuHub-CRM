@@ -9,7 +9,6 @@ import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { ToneBadge } from "@/components/crm/shared";
 import { SolicitarModificacion, TIPO_MODIFICACION_LABEL } from "@/components/proyectos/modificacion-form";
-import { formatFechaHora } from "@/components/proyectos/project-display";
 import { CAMPO_LABEL } from "@/components/proyectos/ficha/historial/campos";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { InlineError } from "@/components/proyectos/ui";
@@ -31,6 +30,7 @@ import {
 import { PROJECT_MEMBER_ROLES, canApproveModification, canManageProjects } from "@/lib/permissions";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import type { UiTone } from "@/lib/catalogs";
+import { fechaHora } from "@/lib/format/fechas";
 
 const LISTA_ERROR = "No pudimos cargar las solicitudes de modificación. Inténtalo de nuevo.";
 const MODIFICACIONES_BORRADOR_HINT =
@@ -183,7 +183,7 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
                   <ToneBadge tone={meta.tone} label={meta.label} />
                   <span className="text-[12.5px] font-semibold text-ink-900">{TIPO_MODIFICACION_LABEL[solicitud.tipo]}</span>
                   <span className="text-[11.5px] text-ink-500">
-                    {solicitud.solicitado_por.nombre ?? "Usuario no disponible"} · {formatFechaHora(solicitud.solicitado_at)}
+                    {solicitud.solicitado_por.nombre ?? "Usuario no disponible"} · {fechaHora(solicitud.solicitado_at)}
                   </span>
                 </div>
                 <p className="mt-1 text-[13px] text-ink-800">{solicitud.motivo}</p>
@@ -203,7 +203,7 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
                 {solicitud.estado !== "PENDIENTE" && (
                   <p className="mt-1.5 text-[12px] text-ink-600">
                     {solicitud.estado === "APROBADA" ? "Aprobada" : "Rechazada"} por {solicitud.decidido_por?.nombre ?? "Usuario no disponible"}
-                    {solicitud.decidido_at ? ` · ${formatFechaHora(solicitud.decidido_at)}` : ""}
+                    {solicitud.decidido_at ? ` · ${fechaHora(solicitud.decidido_at)}` : ""}
                     {solicitud.version_numero !== null ? ` · Versión ${solicitud.version_numero}` : ""}
                     {solicitud.comentario_decision ? ` — ${solicitud.comentario_decision}` : ""}
                   </p>

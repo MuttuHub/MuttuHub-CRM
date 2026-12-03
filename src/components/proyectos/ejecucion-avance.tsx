@@ -24,10 +24,10 @@ import {
   ENLACE_ACCION,
   ayudaTope,
   esFinalizada,
-  fechaCorta,
   formatNumero,
   ultimoVigente,
 } from "@/components/proyectos/ficha/actividades/formato";
+import { diaMes } from "@/lib/format/fechas";
 import {
   useActivityReports,
   type ProjectActivity,
@@ -233,7 +233,7 @@ export function EjecucionAvance({
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-600">
           {!finalizada && tecnico.color && <SemaforoChip color={tecnico.color} />}
           {vencida && fin ? (
-            <StatusChip dot={false} tone="destructivo">Vencida el {fechaCorta(fin)}</StatusChip>
+            <StatusChip dot={false} tone="destructivo">Vencida el {diaMes(fin)}</StatusChip>
           ) : (
             <EstadoChip estado={tecnico.estado} />
           )}

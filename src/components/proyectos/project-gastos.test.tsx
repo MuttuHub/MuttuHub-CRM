@@ -331,7 +331,7 @@ describe("ProjectGastos", () => {
       setup({ gastos: [gasto("g1", { periodo: "2026-12", periodo_modificado: true }), gasto("g2")] })
       const lista = await screen.findByTestId("gastos-lista")
       const filas = await within(lista).findAllByTestId("gasto-fila")
-      expect(filas[0]).toHaveTextContent("FE-0123 · 15/10/26")
+      expect(filas[0]).toHaveTextContent("FE-0123 · 15 oct 2026")
       const periodo = within(filas[0]).getByText("2026-12").closest("td") as HTMLElement
       const marca = within(periodo).getByText("Periodo modificado")
       expect(marca).toHaveAttribute("title", "Periodo 2026-12")

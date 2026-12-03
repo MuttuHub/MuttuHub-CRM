@@ -31,7 +31,7 @@ import { canManageProjects } from "@/lib/permissions";
 import { estaCongelado } from "@/lib/proyectos/transiciones-estado";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
-import { fechaDia } from "@/components/proyectos/ficha/historial/fechas";
+import { fechaCalendario } from "@/lib/format/fechas";
 import { etiquetaClienteProyecto } from "@/lib/proyectos/posicion-propia";
 
 /** Pestañas a las que el Resumen puede llevar. */
@@ -279,7 +279,7 @@ function DatosGenerales({
         <Dato label="Origen">{proyecto.origen ? ORIGEN_PROYECTO_META[proyecto.origen] : SIN_DATO}</Dato>
         {conFechas && (
           <Dato label="Fechas" mono>
-            {`${fechaDia(proyecto.fecha_inicio)} → ${fechaDia(proyecto.fecha_fin)}`}
+            {`${fechaCalendario(proyecto.fecha_inicio)} → ${fechaCalendario(proyecto.fecha_fin)}`}
             {proyecto.duracion_semanas !== null &&
               ` · ${proyecto.duracion_semanas === 1 ? "1 semana" : `${proyecto.duracion_semanas} semanas`}`}
           </Dato>

@@ -8,8 +8,9 @@
 
 import { SemaforoChip } from "@/components/proyectos/semaforo-chip";
 import { AyudaBase, ETIQUETA_BASE, OpcionesBase, SemaforoProvisional, datosAl } from "@/components/proyectos/vocabulario-seguimiento";
-import { formatDiferenciaPp, formatFechaCalendario } from "@/components/proyectos/project-display";
+import { formatDiferenciaPp } from "@/components/proyectos/project-display";
 import type { ProjectBase, ProjectTechnicalStatus } from "@/hooks/projects";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 function formatPct(value: number): string {
   return `${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 }).format(value)} %`;
@@ -34,7 +35,7 @@ export function SemaforoTecnico({
         <SemaforoChip color={tecnico.color} prefix="Semáforo técnico" />
         {tecnico.umbrales.confirmado === false && <SemaforoProvisional />}
         <span className="text-[12px] text-ink-500">
-          {datosAl(formatFechaCalendario(tecnico.corte))}
+          {datosAl(fechaCalendario(tecnico.corte))}
         </span>
         {onBaseChange && (
           <span className="ml-auto flex items-center gap-1">

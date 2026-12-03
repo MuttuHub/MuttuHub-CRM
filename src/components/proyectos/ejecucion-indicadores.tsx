@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToneBadge } from "@/components/crm/shared";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
 import { AdjuntarArchivoControl, type AdjuntarArchivoMutation } from "@/components/proyectos/adjuntar-soporte";
 import { SIN_SOPORTE_TEXT } from "@/components/proyectos/gasto-form";
 import { VoidControl, errorMessage, formError, parseNumber } from "@/components/proyectos/estructura-ui";
@@ -28,6 +27,7 @@ import {
   type Tendencia,
 } from "@/hooks/projects";
 import { todayInBogota } from "@/lib/proyectos/weeks";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 /** Mensaje de respaldo cuando `useAttachMedicionMedio` falla sin `Error.message` propio. */
 const ADJUNTAR_MEDIO_ERROR = "No pudimos adjuntar el medio. Inténtalo de nuevo.";
@@ -233,7 +233,7 @@ function MedicionRow({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="text-ink-700">
           <span className="font-mono text-[11px] text-ink-500 tabular-nums">
-            {formatFechaCalendario(medicion.fecha)}
+            {fechaCalendario(medicion.fecha)}
           </span>{" "}
           <span className={anulada ? "text-ink-500 line-through" : "font-semibold text-ink-900"}>
             {formatNumero(medicion.valor)} {unidad}
@@ -243,7 +243,7 @@ function MedicionRow({
           {anulada && <ToneBadge tone="neutro" label="Anulada" />}
           {error && <InlineError message={error} />}
           {canVoid && !anulada && (
-            <VoidControl nombre={`medición ${formatFechaCalendario(medicion.fecha)}`} pending={deleting} error={null} onConfirm={onVoid} />
+            <VoidControl nombre={`medición ${fechaCalendario(medicion.fecha)}`} pending={deleting} error={null} onConfirm={onVoid} />
           )}
         </span>
       </div>

@@ -118,14 +118,14 @@ describe("ProjectModificaciones", () => {
     expect(tarjetas.map((t) => t.getAttribute("data-estado"))).toEqual(["PENDIENTE", "RECHAZADA", "APROBADA"])
     expect(tarjetas[0]).toHaveTextContent("Mover transporte a dotación")
     expect(tarjetas[0]).toHaveTextContent("Traslado entre rubros")
-    expect(tarjetas[0]).toHaveTextContent("Carla Coordinadora")
+    expect(tarjetas[0]).toHaveTextContent("Carla Coordinadora · 12 oct 2026, 10:00 a. m.")
     expect(tarjetas[0]).toHaveTextContent("R12")
     expect(tarjetas[0]).toHaveTextContent("$ 24.000.000")
     expect(tarjetas[0]).toHaveTextContent("$ 23.000.000")
     expect(tarjetas[0]).toHaveTextContent("Semana final")
     expect(tarjetas[1]).toHaveTextContent("No hay presupuesto")
     expect(tarjetas[1]).toHaveTextContent("Gina Gerente")
-    expect(tarjetas[2]).toHaveTextContent("Versión 1")
+    expect(tarjetas[2]).toHaveTextContent("Aprobada por Gina Gerente · 10 oct 2026, 10:00 a. m. · Versión 1")
   })
 
   it("T13: separates every part of a line key, not only the first one", async () => {

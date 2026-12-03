@@ -30,7 +30,7 @@ import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyBlock, InlineError } from "@/components/proyectos/ui";
 import { SubirDocumentoDialog } from "@/components/proyectos/ficha/subir-documento-dialog";
-import { fechaCorta } from "@/components/proyectos/ficha/historial/fechas";
+import { fechaInstante } from "@/lib/format/fechas";
 import { useCurrentUser } from "@/hooks/kanban";
 import { PROJECT_MEMBER_ROLES, canManageProjects } from "@/lib/permissions";
 import {
@@ -480,7 +480,7 @@ function GrupoDocumentos({
                       <span className="md:hidden"> · </span>
                     </>
                   )}
-                  <span className="md:block">{fechaCorta(soporte.created_at)}</span>
+                  <span className="md:block">{fechaInstante(soporte.created_at)}</span>
                 </span>
                 <span className="mt-1 flex items-center gap-2 md:mt-0 md:justify-end">
                   <Button

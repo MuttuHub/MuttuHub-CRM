@@ -31,7 +31,7 @@ describe("SemaforoTecnico", () => {
     expect(semaforo).toHaveTextContent("57,1 %")
     // desviacion_pp is plan - real (57,1 - 21,4); the card shows real - plan, so it is behind by -35,7.
     expect(semaforo).toHaveTextContent("-35,7 puntos")
-    expect(semaforo).toHaveTextContent("25 de oct de 2026")
+    expect(semaforo).toHaveTextContent("25 oct 2026")
   })
 
   it("shows a positive deviation when the project is ahead of the plan", () => {

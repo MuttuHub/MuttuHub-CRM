@@ -14,7 +14,6 @@ import { CircleCheckBig } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { FieldValue } from "@/components/crm/shared";
 import { BaselineApproval } from "@/components/proyectos/baseline-approval";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
 import { SectionHeader } from "@/components/proyectos/ui";
 import {
   useProjectActivities,
@@ -27,6 +26,7 @@ import {
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
 import { etiquetaClienteProyecto } from "@/lib/proyectos/posicion-propia";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 type Conteo = { data: readonly unknown[] | undefined; isError: boolean };
 
@@ -54,7 +54,7 @@ export function PasoRevision({ proyecto }: { proyecto: ProjectListRow }) {
           <FieldValue label="Responsable" value={proyecto.responsable?.nombre ?? "Sin asignar"} />
           <FieldValue
             label="Fechas"
-            value={`${formatFechaCalendario(proyecto.fecha_inicio)} → ${formatFechaCalendario(proyecto.fecha_fin)}`}
+            value={`${fechaCalendario(proyecto.fecha_inicio)} → ${fechaCalendario(proyecto.fecha_fin)}`}
             mono
           />
           <FieldValue label="Objetivos" value={textoConteo(objetivos)} mono />

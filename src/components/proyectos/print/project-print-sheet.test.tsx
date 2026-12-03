@@ -120,13 +120,13 @@ describe("ProjectPrintSheet", () => {
     expect(encabezado).toHaveTextContent("Fortalecimiento")
     expect(encabezado).toHaveTextContent("Alcaldía de Barranquilla")
     expect(encabezado).toHaveTextContent("En ejecución")
-    expect(encabezado).toHaveTextContent("05 de ene de 2026")
-    expect(encabezado).toHaveTextContent("30 de mar de 2026")
+    expect(encabezado).toHaveTextContent("5 de enero de 2026")
+    expect(encabezado).toHaveTextContent("30 de marzo de 2026")
     expect(encabezado).toHaveTextContent("$ 180.000.000")
     expect(encabezado).toHaveTextContent("Acompañamiento a la alcaldía.")
     expect(encabezado).toHaveTextContent("Beneficiarios")
     expect(encabezado).toHaveTextContent("1.200")
-    expect(screen.getByTestId("imprimir-generado")).toHaveTextContent(/Generado el/)
+    expect(screen.getByTestId("imprimir-generado")).toHaveTextContent(/^Generado el \d{1,2} de [a-z]+ de \d{4}/)
   })
 
   it("prints the technical status with real vs planned progress and the cause sentence", async () => {

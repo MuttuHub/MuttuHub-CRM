@@ -69,6 +69,10 @@ describe("registro de cambios: sentences", () => {
     expect(
       describirEntrada(fila({ entidad: "medicion", valor_nuevo: { indicador_id: "ind-1", valor: "12.5", fecha: "2026-11-02" } }), ctx)?.predicado,
     ).toBe("registró la medición 12,5 del indicador I2, con fecha 02 nov.")
+    // September is «sep», never the «sept» some ICU versions write (formato-fechas S2).
+    expect(
+      describirEntrada(fila({ entidad: "medicion", valor_nuevo: { indicador_id: "ind-1", valor: "1", fecha: "2026-09-02" } }), ctx)?.predicado,
+    ).toBe("registró la medición 1 del indicador I2, con fecha 02 sep.")
   })
 
   it("reads the plan changes: request, approval, rejection and versions", () => {

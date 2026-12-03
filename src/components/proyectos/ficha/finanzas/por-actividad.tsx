@@ -21,7 +21,7 @@ import { useId, useState, type ReactNode } from "react";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { useIsMobile } from "@/components/proyectos/capture-surface";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
-import { formatFechaHora, mesLegible } from "@/components/proyectos/project-display";
+import { mesLegible } from "@/components/proyectos/project-display";
 import { SemaforoChip } from "@/components/proyectos/semaforo-chip";
 import { usePermisosGastos } from "@/components/proyectos/ficha/finanzas/gastos-comun";
 import { CAPTURE_TEXTAREA, EmptyBlock, InlineError } from "@/components/proyectos/ui";
@@ -52,6 +52,7 @@ import { GRUPO_GESTION } from "@/lib/proyectos/actividad";
 import { etiquetaObjetivo } from "@/lib/proyectos/objetivo";
 import { formatCOP, formatPercent, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
+import { fechaHora } from "@/lib/format/fechas";
 
 const ACTIVIDAD_ERROR = "No pudimos cargar la vista por actividad. Inténtalo de nuevo.";
 const AYUDA_SALDO =
@@ -562,7 +563,7 @@ function NotaCierre({ fila }: { fila: ActividadRow }) {
       data-testid="actividad-cierre-nota"
       className="mt-1 max-w-[42ch] text-[12px] font-normal whitespace-normal text-ink-600"
     >
-      {fila.cerrada_at ? `Gastos cerrados el ${formatFechaHora(fila.cerrada_at)}. ` : "Gastos cerrados. "}
+      {fila.cerrada_at ? `Gastos cerrados el ${fechaHora(fila.cerrada_at)}. ` : "Gastos cerrados. "}
       {fila.nota_cierre}
     </p>
   );
@@ -593,7 +594,7 @@ function AccionesCierre({
   const enCurso = cerrar.isPending || reabrir.isPending;
   // `""` = la fila «Sin actividad» (no es una actividad): así el id es un `string` también dentro de `enviar`.
   const activityId = fila.actividad_id ?? "";
-  const estado = fila.cerrada ? `Cerrada el ${formatFechaHora(fila.cerrada_at)}` : null;
+  const estado = fila.cerrada ? `Cerrada el ${fechaHora(fila.cerrada_at)}` : null;
 
   // D4 «Sin actividad»: esa fila no es una actividad y no tiene cierre que ofrecer.
   if (activityId === "") return <span className="text-[12px] text-ink-500">—</span>;

@@ -489,9 +489,9 @@ describe("EjecucionAvance", () => {
 
       expect(await screen.findByText("Historial de avances")).toBeInTheDocument()
       const [primero, segundo] = await screen.findAllByTestId("ejecucion-reporte")
-      expect(primero).toHaveTextContent("70 % · Laura Jiménez · 20 de oct de 2026")
+      expect(primero).toHaveTextContent("70 % · Laura Jiménez · 20 oct 2026")
       expect(primero).toHaveTextContent("Sin soporte")
-      expect(segundo).toHaveTextContent("30 % · Ana Pérez · 10 de oct de 2026")
+      expect(segundo).toHaveTextContent("30 % · Ana Pérez · 10 oct 2026")
       expect(segundo).toHaveTextContent("Se ejecutó el taller inicial; falta el acta firmada.")
       expect(segundo).toHaveTextContent("Con soporte")
       expect(segundo).not.toHaveTextContent("6e9fd0f1-a71e-46a3-bef1-cd53487deccd")

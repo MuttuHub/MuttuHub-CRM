@@ -9,13 +9,13 @@ import { ProjectCreateForm, type CreatedProject } from "@/components/proyectos/p
 import {
   ESTADO_PROYECTO_META,
   ORIGEN_PROYECTO_META,
-  formatFechaCalendario,
 } from "@/components/proyectos/project-display";
 import { EmptyBlock } from "@/components/proyectos/ui";
 import { StatusChip } from "@/components/ui/status-chip";
 import type { ProjectListRow } from "@/hooks/projects";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { etiquetaClienteProyecto } from "@/lib/proyectos/posicion-propia";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const SIN_DATO = "—";
 
@@ -52,8 +52,8 @@ export function PasoGeneralCreado({ proyecto }: { proyecto: ProjectListRow }) {
         <FieldValue label="Origen" value={proyecto.origen ? ORIGEN_PROYECTO_META[proyecto.origen] : SIN_DATO} />
         <FieldValue label="Cliente" value={etiquetaClienteProyecto(proyecto)} />
         <FieldValue label="Responsable" value={proyecto.responsable?.nombre ?? "Sin asignar"} />
-        <FieldValue label="Fecha de inicio" value={formatFechaCalendario(proyecto.fecha_inicio)} mono />
-        <FieldValue label="Fecha de fin" value={formatFechaCalendario(proyecto.fecha_fin)} mono />
+        <FieldValue label="Fecha de inicio" value={fechaCalendario(proyecto.fecha_inicio)} mono />
+        <FieldValue label="Fecha de fin" value={fechaCalendario(proyecto.fecha_fin)} mono />
         <FieldValue
           label="Valor total"
           value={

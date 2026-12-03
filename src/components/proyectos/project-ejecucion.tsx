@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { AvisoSoloConsulta, InlineError, MetricRow, SELECT_CLASS, SectionHeader } from "@/components/proyectos/ui";
 import { SemaforoChip } from "@/components/proyectos/semaforo-chip";
-import { formatFechaCalendario, esGestionDelProyecto } from "@/components/proyectos/project-display";
+import { esGestionDelProyecto } from "@/components/proyectos/project-display";
 import { EjecucionAvance } from "@/components/proyectos/ejecucion-avance";
 import { EjecucionIndicadores } from "@/components/proyectos/ejecucion-indicadores";
 import { SemaforoTecnico } from "@/components/proyectos/semaforo-tecnico";
@@ -45,6 +45,7 @@ import { PROJECT_MEMBER_ROLES, canManageProjects } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { FiltroChip } from "@/components/proyectos/ficha/filtro-chip";
 import { etiquetaObjetivo } from "@/lib/proyectos/objetivo";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 const TECNICO_ERROR = "No pudimos cargar el semáforo técnico. Inténtalo de nuevo.";
 const ACTIVIDADES_ERROR = "No pudimos cargar las actividades. Inténtalo de nuevo.";
@@ -202,7 +203,7 @@ function OpcionesAvanzadas({
           </label>
           <AyudaBase />
         </span>
-        <span>{datosAl(formatFechaCalendario(corte))} (hoy)</span>
+        <span>{datosAl(fechaCalendario(corte))} (hoy)</span>
       </div>
       <CurvaSeccion proyecto={proyecto} base={base} corte={corte} seguimiento canWrite={canWrite} />
     </Disclosure>
@@ -656,7 +657,7 @@ function AvancePorObjetivo({ proyectoId, tecnico }: { proyectoId: string; tecnic
           </li>
         ))}
       </ul>
-      <p className="mt-1.5 text-[11.5px] text-ink-500">Relleno = avance real · marca = planeado al corte ({formatFechaCalendario(tecnico.corte)}).</p>
+      <p className="mt-1.5 text-[11.5px] text-ink-500">Relleno = avance real · marca = planeado al corte ({fechaCalendario(tecnico.corte)}).</p>
     </section>
   );
 }
