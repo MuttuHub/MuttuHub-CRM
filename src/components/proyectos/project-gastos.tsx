@@ -326,10 +326,10 @@ function SoporteGasto({
   onVer,
 }: Pick<FilaProps, "proyectoId" | "gasto" | "permisos"> & { onVer: (soporteId: string) => void }) {
   if (!gasto.soportes) return <span className="text-ink-500">—</span>;
-  // S2: el soporte de un gasto importado viene aparte; lo adjunta quien lo registró mientras sea editable.
+  // S2: el soporte de un gasto importado viene aparte. Lo adjunta cualquier miembro del proyecto (decisión de la PO,
+  // docs/informe-pendientes-2026-11-27.md §7, punto 2), no solo quien lo registró, mientras sea editable.
   const puedeAdjuntar =
     permisos.puedeRegistrar &&
-    gasto.registrado_por_id === permisos.usuarioId &&
     (gasto.estado === "REGISTRADO" || gasto.estado === "RECHAZADO") &&
     gasto.soportes.length < MAX_SOPORTES_POR_GASTO;
   return (

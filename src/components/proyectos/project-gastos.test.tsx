@@ -3,7 +3,7 @@
 // qué controles aparecen según rol, membresía, estado del proyecto y autoría del gasto.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createElement, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -364,6 +364,24 @@ describe("ProjectGastos", () => {
       const fila = await screen.findByTestId("gasto-fila")
       expect(fila).toHaveTextContent("900123456")
       expect(within(fila).getByRole("button", { name: "Ver soporte factura.pdf" })).toBeInTheDocument()
+    })
+
+    // PO decision (docs/informe-pendientes-2026-11-27.md §7, item 2): «Cualquier miembro del proyecto» attaches the
+    // support of an expense someone else registered, while it is REGISTRADO or RECHAZADO.
+    it("offers «Adjuntar archivo» to a member who did not register the expense", async () => {
+      setup({ rol: "COORDINADOR", miembro: true, gastos: [gasto("g1", { registrado_por_id: "otro" })] })
+      const fila = await screen.findByTestId("gasto-fila")
+      expect(within(fila).getByRole("button", { name: "Adjuntar archivo" })).toBeInTheDocument()
+    })
+
+    it("does not offer «Adjuntar archivo» to a non-member nor on a VALIDADO expense", async () => {
+      setup({ rol: "COORDINADOR", miembro: false, gastos: [gasto("g1")] })
+      const fila = await screen.findByTestId("gasto-fila")
+      expect(within(fila).queryByRole("button", { name: "Adjuntar archivo" })).not.toBeInTheDocument()
+      cleanup()
+      setup({ rol: "COORDINADOR", miembro: true, gastos: [gasto("g2", { estado: "VALIDADO" })] })
+      const otra = await screen.findByTestId("gasto-fila")
+      expect(within(otra).queryByRole("button", { name: "Adjuntar archivo" })).not.toBeInTheDocument()
     })
 
     it("renders no identification number and no support for an actor without access (RNF-03)", async () => {
@@ -886,14 +904,13 @@ describe("ProjectGastos", () => {
       expect(await screen.findByRole("button", { name: "Adjuntar archivo" })).toBeInTheDocument()
     })
 
-    it("hides it on other users' expenses, VALIDADO and ANULADO ones, and at 5 supports", async () => {
+    it("hides it on VALIDADO and ANULADO expenses and at 5 supports", async () => {
       const cinco = Array.from({ length: 5 }, (_, i) => ({
         id: `s${i}`, nombre: `f${i}.pdf`, tipo: "archivo", url_externa: null, tipo_mime: "application/pdf", tamano_bytes: 1, subido_por_id: "yo", created_at: "2026-10-16T12:00:00.000Z",
       }))
       setup({
         usuarioId: "yo",
         gastos: [
-          propio({ id: "a", registrado_por_id: "otro" }),
           propio({ id: "b", estado: "VALIDADO" }),
           propio({ id: "c", estado: "ANULADO" }),
           propio({ id: "d", soportes: cinco, soportes_count: 5 }),

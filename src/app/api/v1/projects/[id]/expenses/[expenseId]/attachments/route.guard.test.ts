@@ -59,10 +59,12 @@ afterEach(() => vi.clearAllMocks());
 describe("attach: who may attach", () => {
   const cases: [string, Usuario, boolean, number][] = [
     ["registrant GERENCIA", reg, false, 201],
-    ["other GERENCIA", U("g2", "GERENCIA"), false, 403],
-    ["other ADMINISTRADOR", U("a1", "ADMINISTRADOR"), false, 403],
+    // PO decision (docs/informe-pendientes-2026-11-27.md §7, item 2): «Cualquier miembro del proyecto», plus managers.
+    ["other GERENCIA", U("g2", "GERENCIA"), false, 201],
+    ["other ADMINISTRADOR", U("a1", "ADMINISTRADOR"), false, 201],
     ["COORDINADOR non-member", U("c1", "COORDINADOR"), false, 403],
-    ["COORDINADOR member not registrant", U("c1", "COORDINADOR"), true, 403],
+    ["COORDINADOR member not registrant", U("c1", "COORDINADOR"), true, 201],
+    ["COLABORADOR member not registrant", U("col-1", "COLABORADOR"), true, 201],
     ["COLABORADOR (registrant id)", U("reg-1", "COLABORADOR"), false, 403],
   ];
   for (const [name, user, miembro, status] of cases) {

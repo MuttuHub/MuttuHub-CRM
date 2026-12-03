@@ -365,8 +365,8 @@ en ese estado.
   porque es el único soporte que la plantilla puede cargar. Admite uno o varios enlaces en la misma celda, separados
   por punto y coma; cada uno debe empezar por `http://` o `https://` o la fila también se rechaza, con su fila y su
   columna. Una fila con dos enlaces válidos crea el gasto con dos soportes. Un archivo generado antes de que existiera
-  esta columna se rechaza completo: hay que descargar la plantilla nueva. Para adjuntar archivos, quien registró el
-  gasto los suma después con **Adjuntar archivo** (archivo o enlace, hasta 5); al elegir un archivo se ve su nombre con
+  esta columna se rechaza completo: hay que descargar la plantilla nueva. Para adjuntar archivos, cualquier miembro
+  del proyecto los suma después con **Adjuntar archivo** (archivo o enlace, hasta 5); al elegir un archivo se ve su nombre con
   la opción de **Quitar**.
 - **Anular** un gasto está disponible para Administrador y Gerencia y exige un **motivo**. El gasto anulado sigue en la
   lista y deja de sumar al ejecutado.
