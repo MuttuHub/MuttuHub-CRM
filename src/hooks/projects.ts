@@ -2365,7 +2365,7 @@ export type ImportResumen = {
  * changes, `sin_cambios` = same code and same values, `conservados` = live rows the Excel does not mention
  * (kept as they are).
  */
-export type ImportFusionConteo = { crear: number; actualizar: number; sin_cambios: number; conservados: number };
+type ImportFusionConteo = { crear: number; actualizar: number; sin_cambios: number; conservados: number };
 
 export type ImportFusion = Record<"objetivos" | "actividades" | "entregables" | "indicadores" | "lineas", ImportFusionConteo>;
 

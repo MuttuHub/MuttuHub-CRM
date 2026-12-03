@@ -785,7 +785,7 @@ function fusionarLineas(pedidas: readonly LineaPedida[], vivas: readonly LineaVi
 }
 
 /** L5: what a re-import does to one table, as the preview and the apply answer it. */
-export type ConteoTabla = { crear: number; actualizar: number; sin_cambios: number; conservados: number };
+type ConteoTabla = { crear: number; actualizar: number; sin_cambios: number; conservados: number };
 export type ConteoFusion = Record<"objetivos" | "actividades" | "entregables" | "indicadores" | "lineas", ConteoTabla>;
 
 function conteoDeFusion(fusion: Fusion, lineas: ReturnType<typeof fusionarLineas>): ConteoFusion {
