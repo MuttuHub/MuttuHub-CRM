@@ -44,6 +44,61 @@ export type ContextoValidacion = {
   lineas: { id: string; codigo: string; nombre: string; activo: boolean }[]
   municipios: { id: string; nombre: string; departamento: string; codigoDane: string | null; activo: boolean }[]
   usuarios: { id: string; email: string }[]
+  /**
+   * Re-import (odd/tasks/reimportar-plantilla.md S3, S4): the project's live structure the Excel merges into.
+   * Absent on a first import (a project without structure): every rule then reads the Excel alone, as before.
+   */
+  existente?: EstructuraExistente
+}
+
+/** What the project already has, by code. Budget lines carry the rubro code and the amount in cents. */
+export type EstructuraExistente = {
+  proyecto: {
+    fechaInicio: string | null
+    fechaFin: string | null
+    beneficiariosMeta: number | null
+    /** Tokens the V-04 resolvers accept: líneas by code («LE03»), municipios as «Nombre (Departamento)». */
+    lineas: string[]
+    municipios: string[]
+  }
+  objetivos: { codigo: string }[]
+  actividades: { codigo: string; objetivoCodigo: string | null; tipo: TipoActividad; semanaInicio: number; semanaFin: number }[]
+  entregables: { codigo: string; actividadCodigo: string }[]
+  indicadores: { codigo: string; objetivoCodigo: string }[]
+  lineas: { actividadCodigo: string | null; rubroCodigo: string; cents: Cents }[]
+}
+
+/** The project's rows the Excel does not name (by code): kept as they are by the re-import. */
+function conservados<T extends { codigo: string }>(vivos: readonly T[], p: ParsedTemplate, key: (typeof HOJAS_CODIGO)[number]): T[] {
+  const enExcel = codigosDe(p, key)
+  return vivos.filter((vivo) => !enExcel.has(vivo.codigo.trim().toLowerCase()))
+}
+
+/** «… no existe en la hoja X», plus «ni en el proyecto» on a re-import. */
+function noExiste(que: string, hoja: string, c: ContextoValidacion): string {
+  return `${que} no existe en la hoja ${hoja}${c.existente ? " ni en el proyecto" : ""}.`
+}
+
+/**
+ * S3 (option A, 2026-12-03): on a re-import an empty cell of «1. Proyecto» keeps the project's value, so it is
+ * filled from the project before the rules run. Typed cells are left alone. The total is never filled: it is the
+ * budget sum (EV-01).
+ */
+export function completarProyecto(p: ParsedTemplate, e: EstructuraExistente | undefined): ParsedTemplate {
+  if (!e) return p
+  const vacia = (valor: Celda["valor"]) => textoDe(valor) === ""
+  const completa = structuredClone(p)
+  const celdas = completa.proyecto
+  if (vacia(celdas.fechaInicio.valor) && e.proyecto.fechaInicio) celdas.fechaInicio.valor = e.proyecto.fechaInicio
+  if (vacia(celdas.fechaFin.valor) && e.proyecto.fechaFin) celdas.fechaFin.valor = e.proyecto.fechaFin
+  if (vacia(celdas.metaBeneficiarios.valor) && e.proyecto.beneficiariosMeta !== null) {
+    celdas.metaBeneficiarios.valor = e.proyecto.beneficiariosMeta
+  }
+  if (vacia(celdas.lineas.valor) && e.proyecto.lineas.length > 0) celdas.lineas.valor = e.proyecto.lineas.join("; ")
+  if (vacia(celdas.municipios.valor) && e.proyecto.municipios.length > 0) {
+    celdas.municipios.valor = e.proyecto.municipios.join("; ")
+  }
+  return completa
 }
 
 /** One user-facing finding, located on the sheet (rows are 1-based Excel rows). */
@@ -578,7 +633,7 @@ export function tipoActividadDe(fila: Fila): TipoActividad | null {
 }
 
 /** V-06 for one activity row: a valid type, and an objective only on a Normal activity. */
-function referenciaObjetivo(fila: Fila, objetivos: Set<string>): ErrorPlantilla | null {
+function referenciaObjetivo(fila: Fila, objetivos: Set<string>, c: ContextoValidacion): ErrorPlantilla | null {
   const tipo = tipoActividadDe(fila)
   if (tipo === null) {
     const celdaTipo = celdaDe(fila, "Tipo")
@@ -606,60 +661,60 @@ function referenciaObjetivo(fila: Fila, objetivos: Set<string>): ErrorPlantilla 
     )
   }
   if (objetivos.has(referencia.toLowerCase())) return null
-  return error("V-06", HOJAS.actividades, fila.fila, celda?.columna ?? "B", referencia || null, `El objetivo «${referencia}» no existe en la hoja ${HOJAS.objetivos}.`)
+  return error("V-06", HOJAS.actividades, fila.fila, celda?.columna ?? "B", referencia || null, noExiste(`El objetivo «${referencia}»`, HOJAS.objetivos, c))
 }
 
 function codigosDe(p: ParsedTemplate, key: (typeof HOJAS_CODIGO)[number]): Set<string> {
   return new Set(p[key].map((fila) => textoCelda(fila, "Código").toLowerCase()).filter((codigo) => codigo !== ""))
 }
 
-export function v06(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[] {
-  void _c
+export function v06(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
   const errores: ErrorPlantilla[] = []
+  // S4: on a re-import a reference may name a code only the project has (the Excel merges into it).
+  const conProyecto = (codigos: Set<string>, vivos: readonly { codigo: string }[] | undefined) =>
+    new Set([...codigos, ...(vivos ?? []).map((vivo) => vivo.codigo.trim().toLowerCase())])
+  const objetivos = conProyecto(codigosDe(p, "objetivos"), c.existente?.objetivos)
+  const actividades = conProyecto(codigosDe(p, "actividades"), c.existente?.actividades)
 
   if (estructuraOk(p, "actividades") && estructuraOk(p, "objetivos")) {
-    const objetivos = codigosDe(p, "objetivos")
     for (const fila of p.actividades) {
-      const hallazgo = referenciaObjetivo(fila, objetivos)
+      const hallazgo = referenciaObjetivo(fila, objetivos, c)
       if (hallazgo) errores.push(hallazgo)
     }
   }
 
   if (estructuraOk(p, "entregables") && estructuraOk(p, "actividades")) {
-    const actividades = codigosDe(p, "actividades")
     for (const fila of p.entregables) {
       const celda = celdaDe(fila, "Código actividad")
       const referencia = textoDe(celda?.valor)
       if (!actividades.has(referencia.toLowerCase())) {
         errores.push(
-          error("V-06", HOJAS.entregables, fila.fila, celda?.columna ?? "B", referencia || null, `La actividad «${referencia}» no existe en la hoja ${HOJAS.actividades}.`),
+          error("V-06", HOJAS.entregables, fila.fila, celda?.columna ?? "B", referencia || null, noExiste(`La actividad «${referencia}»`, HOJAS.actividades, c)),
         )
       }
     }
   }
 
-  // S5: «la actividad existe» — a budget line names an activity of this same template.
+  // S5: «la actividad existe» — a budget line names an activity of this same template (or of the project, S4).
   if (estructuraOk(p, "presupuesto") && estructuraOk(p, "actividades")) {
-    const actividades = codigosDe(p, "actividades")
     for (const fila of p.presupuesto) {
       const celda = celdaDe(fila, "Código de actividad")
       const referencia = textoDe(celda?.valor)
       if (!actividades.has(referencia.toLowerCase())) {
         errores.push(
-          error("V-06", HOJAS.presupuesto, fila.fila, celda?.columna ?? "A", referencia || null, `La actividad «${referencia}» no existe en la hoja ${HOJAS.actividades}.`),
+          error("V-06", HOJAS.presupuesto, fila.fila, celda?.columna ?? "A", referencia || null, noExiste(`La actividad «${referencia}»`, HOJAS.actividades, c)),
         )
       }
     }
   }
 
   if (estructuraOk(p, "indicadores") && estructuraOk(p, "objetivos")) {
-    const objetivos = codigosDe(p, "objetivos")
     for (const fila of p.indicadores) {
       const celda = celdaDe(fila, "Código objetivo")
       const referencia = textoDe(celda?.valor)
       if (!objetivos.has(referencia.toLowerCase())) {
         errores.push(
-          error("V-06", HOJAS.indicadores, fila.fila, celda?.columna ?? "B", referencia || null, `El objetivo «${referencia}» no existe en la hoja ${HOJAS.objetivos}.`),
+          error("V-06", HOJAS.indicadores, fila.fila, celda?.columna ?? "B", referencia || null, noExiste(`El objetivo «${referencia}»`, HOJAS.objetivos, c)),
         )
       }
     }
@@ -672,8 +727,7 @@ export function v06(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
 // V-07 — weeks inside the project duration
 // ---------------------------------------------------------------------------
 
-export function v07(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[] {
-  void _c
+export function v07(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
   if (!estructuraOk(p, "actividades") || !estructuraOk(p, "proyecto")) return []
 
   const inicio = parseFechaCelda(p.proyecto.fechaInicio.valor)
@@ -702,6 +756,16 @@ export function v07(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
     const resultado = validarSemanas(semanaInicio, semanaFin, duracion)
     if (!resultado.ok) {
       errores.push(error("V-07", HOJAS.actividades, fila.fila, celdaFin?.columna ?? "E", `${semanaInicio}-${semanaFin}`, resultado.message))
+    }
+  }
+
+  // S4: an activity the Excel keeps (not in the sheet) must still fit the project's (possibly new) dates.
+  for (const viva of conservados(c.existente?.actividades ?? [], p, "actividades")) {
+    const resultado = validarSemanas(viva.semanaInicio, viva.semanaFin, duracion)
+    if (!resultado.ok) {
+      errores.push(
+        error("V-07", HOJAS.actividades, null, null, viva.codigo, `La actividad «${viva.codigo}» del proyecto (no viene en el Excel): ${resultado.message}`),
+      )
     }
   }
 
@@ -834,10 +898,13 @@ export function vH2(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
 // V-08 — every Normal activity has at least one deliverable (a Transversal needs none, EV-02)
 // ---------------------------------------------------------------------------
 
-export function v08(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[] {
-  void _c
+export function v08(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
   if (!estructuraOk(p, "actividades") || !estructuraOk(p, "entregables")) return []
-  const conEntregables = new Set(p.entregables.map((fila) => textoCelda(fila, "Código actividad").toLowerCase()))
+  // S4: the deliverables the Excel keeps (not in the sheet) still count for their activity.
+  const conEntregables = new Set([
+    ...p.entregables.map((fila) => textoCelda(fila, "Código actividad").toLowerCase()),
+    ...conservados(c.existente?.entregables ?? [], p, "entregables").map((e) => e.actividadCodigo.trim().toLowerCase()),
+  ])
   const errores: ErrorPlantilla[] = []
   for (const fila of p.actividades) {
     // EV-02: «Una actividad transversal no requiere entregables».
@@ -848,6 +915,12 @@ export function v08(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
         error("V-08", HOJAS.actividades, fila.fila, celdaDe(fila, "Código")?.columna ?? "A", codigo, `La actividad «${codigo}» no tiene entregables.`),
       )
     }
+  }
+  for (const viva of conservados(c.existente?.actividades ?? [], p, "actividades")) {
+    if (viva.tipo === "TRANSVERSAL" || conEntregables.has(viva.codigo.trim().toLowerCase())) continue
+    errores.push(
+      error("V-08", HOJAS.actividades, null, null, viva.codigo, `La actividad «${viva.codigo}» del proyecto (no viene en el Excel) se queda sin entregables.`),
+    )
   }
   return errores
 }
@@ -913,10 +986,15 @@ export function v09(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
 // V-10 — every objective has at least one activity
 // ---------------------------------------------------------------------------
 
-export function v10(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[] {
-  void _c
+export function v10(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
   if (!estructuraOk(p, "objetivos") || !estructuraOk(p, "actividades")) return []
-  const conActividades = new Set(p.actividades.map((fila) => textoCelda(fila, "Código objetivo").toLowerCase()))
+  // S4: the activities the Excel keeps (not in the sheet) still count for their objective.
+  const conActividades = new Set([
+    ...p.actividades.map((fila) => textoCelda(fila, "Código objetivo").toLowerCase()),
+    ...conservados(c.existente?.actividades ?? [], p, "actividades").flatMap((a) =>
+      a.objetivoCodigo ? [a.objetivoCodigo.trim().toLowerCase()] : [],
+    ),
+  ])
   const errores: ErrorPlantilla[] = []
   for (const fila of p.objetivos) {
     const codigo = textoCelda(fila, "Código")
@@ -925,6 +1003,12 @@ export function v10(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
         error("V-10", HOJAS.objetivos, fila.fila, celdaDe(fila, "Código")?.columna ?? "A", codigo, `El objetivo «${codigo}» no tiene actividades.`),
       )
     }
+  }
+  for (const vivo of conservados(c.existente?.objetivos ?? [], p, "objetivos")) {
+    if (conActividades.has(vivo.codigo.trim().toLowerCase())) continue
+    errores.push(
+      error("V-10", HOJAS.objetivos, null, null, vivo.codigo, `El objetivo «${vivo.codigo}» del proyecto (no viene en el Excel) se queda sin actividades.`),
+    )
   }
   return errores
 }
@@ -1013,7 +1097,7 @@ export function v11(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] 
  * The template total and the budget sum, or `null` when either cannot be read. An empty total counts as 0:
  * not typed (EV-01).
  */
-function totalYSuma(p: ParsedTemplate): { total: Cents; suma: Cents } | null {
+function totalYSuma(p: ParsedTemplate, c: ContextoValidacion): { total: Cents; suma: Cents } | null {
   if (!estructuraOk(p, "presupuesto") || !estructuraOk(p, "proyecto")) return null
   const leido = leerDecimal(p.proyecto.valorTotal.valor)
   if (!leido.ok && leido.motivo !== "vacio") return null
@@ -1023,6 +1107,14 @@ function totalYSuma(p: ParsedTemplate): { total: Cents; suma: Cents } | null {
   for (const fila of p.presupuesto) {
     const asignado = leerDecimal(celdaDe(fila, "Valor")?.valor)
     if (asignado.ok && asignado.cents >= ZERO) asignados.push(asignado.cents)
+  }
+  // S4/S8: the project total is the sum of every line after the merge, so the lines the Excel keeps count too.
+  const enExcel = new Set(
+    p.presupuesto.map((fila) => `${textoCelda(fila, "Código de actividad").toLowerCase()}|${codigoRubroDe(celdaDe(fila, "Rubro")?.valor)}`),
+  )
+  for (const linea of c.existente?.lineas ?? []) {
+    const clave = `${(linea.actividadCodigo ?? "").trim().toLowerCase()}|${linea.rubroCodigo}`
+    if (linea.actividadCodigo === null || !enExcel.has(clave)) asignados.push(linea.cents)
   }
   return { total: total.cents, suma: sumCents(asignados) }
 }
@@ -1037,9 +1129,8 @@ function mensajeDiferencia(total: Cents, suma: Cents): string {
  * budget is the value the project tracks, so the import takes its sum (W-02).
  * EV-01: with the total not typed (0 or empty) an empty budget is still reported.
  */
-export function v12(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[] {
-  void _c
-  const cifras = totalYSuma(p)
+export function v12(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
+  const cifras = totalYSuma(p, c)
   if (!cifras || cifras.suma !== ZERO) return []
 
   if (cifras.total <= ZERO) {
@@ -1060,9 +1151,8 @@ export function v12(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
 }
 
 /** W-02 (warning, never blocking): the budget sum replaces a different template total. */
-export function w02(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[] {
-  void _c
-  const cifras = totalYSuma(p)
+export function w02(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
+  const cifras = totalYSuma(p, c)
   // EV-01: a total left at 0 or empty was never typed, so there is nothing to replace.
   if (!cifras || cifras.total <= ZERO || cifras.suma === ZERO || cifras.suma === cifras.total) return []
 

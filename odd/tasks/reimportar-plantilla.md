@@ -21,7 +21,7 @@ Branch: `feat/reimportar-plantilla` (from main fceea8c4) · Delivery: ask-on-ris
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S2, S7 | inline | done | RED: module missing; GREEN fusion.test.ts 8/8 |
-| T2 | S4 | inline | pending | |
+| T2 | S3, S4 | inline | done | RED 9/10 failed; GREEN validate-reimport 10/10, validate+mapear 112/112 |
 | T3 | S2, S3, S6, S8, S9, S10 | inline | pending | |
 | T4 | S5 | inline | pending | |
 | T5 | S1 | inline | pending | |
@@ -33,3 +33,4 @@ T1: pure merge (plan × live rows → updates / creates / kept). T2: validation 
 - **L1** (2026-12-03) user: «bueno dale» (start 1.1 from block 1); «dale la recomendada?» (option A for the Proyecto sheet: a cell with a value overwrites, an empty cell keeps).
 - **L2** (2026-12-03) map: the writer is `importarPlantilla` (`src/lib/api/plantilla-import.ts:540-776`); replace = `borrarEstructura` soft-delete (:563-564) + `crearEstructura`; budget lines matched by `activityCode|rubro_id`, absent ones hard-deleted (409 if they have gastos); preview `contarReemplazo` (:155-164); dialog `src/components/proyectos/import-dialog.tsx` («Se reemplazará…»). V-06/V-08/V-10 (`validate.ts:616,837,916`) assume the workbook is the whole structure. The template no longer exports entregable tipo de medio / indicador unidad (`columns.ts:77-79`). Tests pinning replace: `plantilla-import.test.ts:124,203`, `prisma/plantilla-import.invariant.test.ts:597`, `import-dialog.test.tsx:259`. BORRADOR cannot have gastos/avances (execution writes need EN_EJECUCION). Risk: item 1 (rewrites how stored structure rows change on import).
 - **L3** (2026-12-03) T1: `src/lib/proyectos/plantilla/fusion.ts` `fusionarEstructura(plan, viva, nuevoId)` → per table `crear` / `actualizar` (only real changes, with antes/despues) / `sinCambios` / `conservados`, plus merged code→id maps. A matched objective keeps its order, new ones go after the last; amounts compared as numbers; empty «tipo de medio» / indicador «unidad» keep the live value (S7). S8 moves to T3 (the writer sums the final lines).
+- **L4** (2026-12-03) T2: `ContextoValidacion.existente?: EstructuraExistente` (absent on a first import: every rule unchanged). V-06 resolves against Excel ∪ project codes («… ni en el proyecto»); V-07 checks kept activities against the dates; V-08/V-10 count kept rows and report a kept activity/objective left empty (fila null); V-12/W-02 add the kept lines (and legacy lines) to the sum. S3 via `completarProyecto(parsed, existente)`: empty Proyecto cells are filled from the project before the rules and the plan run.
