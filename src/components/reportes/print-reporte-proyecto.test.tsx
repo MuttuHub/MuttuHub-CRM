@@ -33,7 +33,7 @@ describe("PrintReporteProyecto", () => {
 
     expect(useReporteProyecto).toHaveBeenCalledWith("p1")
     expect(screen.getByRole("heading", { level: 1, name: "Reporte de proyecto · PRY-0007 Moda circular" })).toBeInTheDocument()
-    expect(screen.getByText("Posición propia · 2 aliados · Corte 26 de nov de 2026")).toBeInTheDocument()
+    expect(screen.getByText("Posición propia · 2 aliados · Corte 26 nov 2026")).toBeInTheDocument()
     for (const titulo of ["Resumen", "Aliados", "Oportunidades", "Bitácora", "Tareas"]) {
       expect(screen.getByRole("region", { name: titulo })).toBeInTheDocument()
     }

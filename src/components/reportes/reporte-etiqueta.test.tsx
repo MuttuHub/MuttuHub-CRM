@@ -140,7 +140,7 @@ describe("ReporteEtiquetaContenido", () => {
     expect(within(clientes).getByRole("columnheader", { name: "Oportunidades abiertas" })).toBeInTheDocument()
 
     const acme = within(clientes).getByRole("row", { name: /Acme/ })
-    expect(within(acme).getByText("28 de oct de 2026")).toBeInTheDocument()
+    expect(within(acme).getByText("28 oct 2026")).toBeInTheDocument()
     expect(within(acme).queryByText("Más de 15 días sin interacción")).toBeNull()
 
     const beta = within(clientes).getByRole("row", { name: /Beta Fundación/ })

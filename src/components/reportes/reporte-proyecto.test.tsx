@@ -73,7 +73,7 @@ describe("ReporteProyectoTab", () => {
 
     expect(useReporteProyecto).toHaveBeenLastCalledWith("p1")
     expect(screen.getByRole("combobox", { name: "Proyecto" })).toHaveTextContent("PRY-0007 · Moda circular")
-    expect(screen.getByText("Posición propia · 2 aliados · Corte 26 de nov de 2026")).toBeInTheDocument()
+    expect(screen.getByText("Posición propia · 2 aliados · Corte 26 nov 2026")).toBeInTheDocument()
   })
 
   it("opens the printable project report in the same tab (S17)", () => {
@@ -148,7 +148,7 @@ describe("ReporteProyectoContenido", () => {
     expect(within(telar).getByText("Financiador")).toBeInTheDocument()
     expect(within(telar).getByText("Comprometido")).toBeInTheDocument()
     expect(within(telar).getByText(/600\.000/)).toBeInTheDocument()
-    expect(within(telar).getByText("20 de nov de 2026")).toBeInTheDocument()
+    expect(within(telar).getByText("20 nov 2026")).toBeInTheDocument()
 
     const alcaldia = within(aliados).getByRole("row", { name: /Alcaldía de Itagüí/ })
     expect(within(alcaldia).getByText("Aliado")).toBeInTheDocument()

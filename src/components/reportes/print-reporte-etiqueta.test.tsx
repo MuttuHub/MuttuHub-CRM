@@ -34,7 +34,7 @@ describe("PrintReporteEtiqueta", () => {
 
     expect(useReporteEtiqueta).toHaveBeenCalledWith({ etiqueta: "Comercial", desde: "2026-10-01", hasta: "2026-10-31" })
     expect(screen.getByRole("heading", { level: 1, name: "Reporte por etiqueta · Comercial" })).toBeInTheDocument()
-    expect(screen.getByText("Del 01 de oct de 2026 al 31 de oct de 2026 · Corte 31 de oct de 2026")).toBeInTheDocument()
+    expect(screen.getByText("Del 01 oct 2026 al 31 oct 2026 · Corte 31 oct 2026")).toBeInTheDocument()
     expect(screen.getAllByText("Ruta del emprendimiento").length).toBeGreaterThan(0)
     expect(screen.getByTestId("print-sheet-footer")).toHaveTextContent("Muttu Hub · Reporte por etiqueta · Comercial")
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1))

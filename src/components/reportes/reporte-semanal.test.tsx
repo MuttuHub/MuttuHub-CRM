@@ -25,7 +25,7 @@ describe("ReporteSemanalTab", () => {
   it("renders every section of the week from the server data", () => {
     render(<ReporteSemanalTab />)
 
-    expect(screen.getByText("Semana del 19 de oct de 2026 al 25 de oct de 2026")).toBeInTheDocument()
+    expect(screen.getByText("Semana del 19 oct 2026 al 25 oct 2026")).toBeInTheDocument()
 
     const proyectos = screen.getByRole("region", { name: "Portafolio por proyecto" })
     const fila = within(proyectos).getByRole("row", { name: /PRY-0001/ })
