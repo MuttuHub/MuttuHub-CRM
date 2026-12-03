@@ -1,0 +1,35 @@
+# Reimportar la plantilla: actualizar por código
+
+Objective: re-importing the project template on a BORRADOR project updates by code instead of replacing the structure (docs/pendientes.md 1.1).
+Branch: `feat/reimportar-plantilla` (from main fceea8c4) · Delivery: ask-on-risk · Runner: vitest (unit), vitest on `.env.local` (live-DB invariants), Playwright e2e in CI.
+
+## Specs
+
+- **S1** — PO decision (docs/informe-pendientes-2026-11-27.md §7, row 1), verbatim: «si ya existe el proyecto y se sube una plantilla, me imagino que para actualizar, debe mantener toda la info y si existe alguna modificación, sobreescribir para actualizar»; lo que falta en el Excel «Se conserva tal cual». Se casa por código (OE1, A1.1, rubro, línea): lo que coincide se sobrescribe, lo nuevo se agrega, lo ausente se conserva y la vista previa lo avisa. Gastos, avances, soportes y bitácora nunca se tocan.
+- **S2** — Row sheets (Objetivos, Actividades, Entregables, Indicadores, Presupuesto): matched by code (trimmed, case-insensitive; a budget line by activity code + rubro). A match keeps its row id and gets the Excel's values; a new code is created; a live row absent from the Excel is kept unchanged.
+- **S3** — Sheet «1. Proyecto» (user 2026-12-03, «dale la recomendada?» to option A): a cell with a value overwrites the project's field (the municipios / líneas lists in the Excel become the project's lists); an empty cell keeps the current value.
+- **S4** — Validation runs on the merged result: cross-sheet references resolve against the Excel plus the project's live rows; «every objective has an activity» and «every Normal activity has a deliverable» are checked on the merged structure.
+- **S5** — The preview says what will happen instead of «Se reemplazará»: how many rows are updated, added and kept (not in the Excel), per entity.
+- **S6** — Gastos, avances, soportes and bitácora are never touched (BORRADOR only, ADM/GER only — unchanged).
+- **S7** — Values the current template no longer carries (entregable «Tipo de medio exigido», indicador «Unidad») are kept on matched rows, not blanked.
+- **S8** — `valor_total` is the sum of all live budget lines after the merge (kept + updated + new).
+- **S9** — The PO structure import (`src/lib/api/estructura-po-import.ts`) keeps its replace behavior; shared helpers are not changed for it.
+- **S10** — Audit: one lote per import; overwritten fields record old → new; created rows record the new value; the summary row says updated / added / kept.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+|---|---|---|---|---|
+| T1 | S2, S7 | inline | done | RED: module missing; GREEN fusion.test.ts 8/8 |
+| T2 | S4 | inline | pending | |
+| T3 | S2, S3, S6, S8, S9, S10 | inline | pending | |
+| T4 | S5 | inline | pending | |
+| T5 | S1 | inline | pending | |
+
+T1: pure merge (plan × live rows → updates / creates / kept). T2: validation on the merged structure. T3: upsert writer + live-DB invariants. T4: preview API, dialog, OpenAPI, user guide. T5: e2e re-import round trip.
+
+## Log
+
+- **L1** (2026-12-03) user: «bueno dale» (start 1.1 from block 1); «dale la recomendada?» (option A for the Proyecto sheet: a cell with a value overwrites, an empty cell keeps).
+- **L2** (2026-12-03) map: the writer is `importarPlantilla` (`src/lib/api/plantilla-import.ts:540-776`); replace = `borrarEstructura` soft-delete (:563-564) + `crearEstructura`; budget lines matched by `activityCode|rubro_id`, absent ones hard-deleted (409 if they have gastos); preview `contarReemplazo` (:155-164); dialog `src/components/proyectos/import-dialog.tsx` («Se reemplazará…»). V-06/V-08/V-10 (`validate.ts:616,837,916`) assume the workbook is the whole structure. The template no longer exports entregable tipo de medio / indicador unidad (`columns.ts:77-79`). Tests pinning replace: `plantilla-import.test.ts:124,203`, `prisma/plantilla-import.invariant.test.ts:597`, `import-dialog.test.tsx:259`. BORRADOR cannot have gastos/avances (execution writes need EN_EJECUCION). Risk: item 1 (rewrites how stored structure rows change on import).
+- **L3** (2026-12-03) T1: `src/lib/proyectos/plantilla/fusion.ts` `fusionarEstructura(plan, viva, nuevoId)` → per table `crear` / `actualizar` (only real changes, with antes/despues) / `sinCambios` / `conservados`, plus merged code→id maps. A matched objective keeps its order, new ones go after the last; amounts compared as numbers; empty «tipo de medio» / indicador «unidad» keep the live value (S7). S8 moves to T3 (the writer sums the final lines).
