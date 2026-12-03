@@ -138,7 +138,7 @@ describe("re-import: the budget counts the lines the Excel keeps (V-12, W-02)", 
   })
 })
 
-describe("re-import: an empty cell of «1. Proyecto» keeps the project's value (S3)", () => {
+describe("re-import: an empty cell of «2. Proyecto» keeps the project's value (S3)", () => {
   it("fills empty dates, goal, lines and municipios from the project, and leaves typed cells alone", async () => {
     const p = await parsed()
     p.proyecto.fechaInicio.valor = null

@@ -80,7 +80,7 @@ function noExiste(que: string, hoja: string, c: ContextoValidacion): string {
 }
 
 /**
- * S3 (option A, 2026-12-03): on a re-import an empty cell of «1. Proyecto» keeps the project's value, so it is
+ * S3 (option A, 2026-12-03): on a re-import an empty cell of «2. Proyecto» keeps the project's value, so it is
  * filled from the project before the rules run. Typed cells are left alone. The total is never filled: it is the
  * budget sum (EV-01).
  */
