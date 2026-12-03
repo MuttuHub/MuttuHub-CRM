@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-01 · `main` en `94a5580a`
+**Corte:** 2026-12-03 · `main` en `9931237`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -12,8 +12,8 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 | # | Qué | Estado en el código |
 |---|---|---|
 | 1.1 | Reimportar la plantilla sobre un proyecto existente: actualiza por código, conserva lo que la plantilla no trae y sobrescribe lo que cambió | `src/app/api/v1/projects/[id]/import/route.ts:127` todavía reemplaza. Decisión 2026-12-01: solo en BORRADOR, escribe directo («dale esta bien»); en ejecución el Excel armará una solicitud de modificación (ver 3.14) |
-| 1.2 | Cualquier miembro del proyecto puede adjuntar soportes de un gasto | `src/app/api/v1/projects/[id]/expenses/[expenseId]/attachments/route.ts:48` todavía exige `registrado_por_id` |
-| 1.3 | Etiqueta «OE1» para los objetivos | `src/components/proyectos/ficha/finanzas/por-actividad.tsx:245` todavía escribe `Objetivo ${codigo}` |
+| 1.2 | Cualquier miembro del proyecto puede adjuntar soportes de un gasto | Hecho en PR #255 (verificador independiente: PASS); falta merge |
+| 1.3 | Etiqueta «OE1» para los objetivos | Hecho en PR #254 (CI en verde); falta merge |
 | 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza) | no hay un formateador único |
 | 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
 | 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
@@ -45,9 +45,9 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 3.10 | Advertencia de V2: una tarea ligada solo al proyecto pierde el proyecto al cambiar de oportunidad | `odd/tasks/producto-pendientes-2026-11.md:117` |
 | 3.11 | Diseño v6 sin cerrar (espera diseño): relleno y línea de corte del Gantt, barras de Metas, curva S agregada del portafolio | `odd/tasks/v2-projects-v6-sections.md:155,175` |
 | 3.12 | Ficha `[id]`: título y h1, caso amarillo/rojo en el seed, test con id no UUID (menor) | `odd/archive/v2-projects-ficha-page.md:125` |
-| 3.13 | Plantilla: sugerir el G.1 Transversal. PR #249 abierto el 2026-12-01 (rebase sobre `main`, 157 tests de plantilla en verde); falta su CI tras #251 y el merge | PR #249 |
 | 3.14 | Feature nueva: en un proyecto en ejecución, subir la plantilla arma una solicitud de modificación (diferencias validadas, aprobación, versión nueva) en vez de escribir directo. Decidido 2026-12-01 («dale esta bien») | sesión 2026-12-01 |
 | 3.15 | Subejecución: ¿precio global o legalización del total (Q4, DP-03)? El usuario: «Debería ser la 2da opción», luego «dejemosla pendiente … para confirmar con laurina». Hoy «Ahorro» se muestra por actividad (`por-actividad.tsx:91`) y no existe «Saldo por devolver» del proyecto | `odd/tasks/v2-projects-sdd.md:3567` |
+| 3.16 | Consultar a la PO: no hay forma de quitar un soporte de un gasto. Si se adjunta el archivo equivocado, la única salida es anular el gasto y registrarlo de nuevo (no existe ruta de borrado; `supports/[supportId]` no atiende soportes de gastos). Ya era así antes de #255 | verificador de #255, 2026-12-03 |
 
 ## 4. CRM
 
@@ -55,7 +55,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 |---|---|---|
 | 4.1 | C1b: reskin de Aliados (lista y detalle) | `odd/tasks/v7-alignment.md:21` |
 | 4.2 | V8: avisos del verificador (a)–(f). La regla 2 («30 días sin contacto») queda **encendida** en producción (decidido) | `odd/tasks/producto-pendientes-2026-11.md:98-104` |
-| 4.3 | V5: el catálogo de municipios está completo en producción (verificado por el usuario el 2026-12-01), el riesgo del selector vacío queda descartado. Sigue: los renombres no se propagan; avisos A1–A4. Municipio del cliente dependiente del departamento: PR #250 (rama `feat/cliente-municipio`, ensayo sobre la copia del 2026-11-30: 42/42 clientes vivos con «Ubicación» llenos). Antes de producción: ensayo sobre un dump fresco | `odd/tasks/cliente-municipio.md` |
+| 4.3 | V5: los renombres del catálogo de municipios no se propagan a los clientes; avisos A1–A4 | `odd/tasks/producto-pendientes-2026-11.md:143-150` |
 | 4.4 | `aria-disabled` en la tarjeta del kanban (bloquea el e2e `permisos-colaborador`) | `src/components/kanban/task-card.tsx:271` |
 | 4.5 | Backlog de UX de la reunión 2026-10-28 | `docs/archive/pendientes/mejoras-ux-reunion-2026-10-28.md` |
 
