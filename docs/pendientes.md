@@ -12,8 +12,8 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 | # | Qué | Estado en el código |
 |---|---|---|
 | 1.1 | Reimportar la plantilla sobre un proyecto existente: actualiza por código, conserva lo que la plantilla no trae y sobrescribe lo que cambió | `src/app/api/v1/projects/[id]/import/route.ts:127` todavía reemplaza. Decisión 2026-12-01: solo en BORRADOR, escribe directo («dale esta bien»); en ejecución el Excel armará una solicitud de modificación (ver 3.14) |
-| 1.2 | Cualquier miembro del proyecto puede adjuntar soportes de un gasto | `src/app/api/v1/projects/[id]/expenses/[expenseId]/attachments/route.ts:48` todavía exige `registrado_por_id` |
-| 1.3 | Etiqueta «OE1» para los objetivos | `src/components/proyectos/ficha/finanzas/por-actividad.tsx:245` todavía escribe `Objetivo ${codigo}` |
+| 1.2 | Cualquier miembro del proyecto puede adjuntar soportes de un gasto | Hecho en PR #255 (verificador independiente: PASS); falta merge |
+| 1.3 | Etiqueta «OE1» para los objetivos | Hecho en PR #254 (CI en verde); falta merge |
 | 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza) | no hay un formateador único |
 | 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
 | 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
@@ -47,6 +47,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 3.12 | Ficha `[id]`: título y h1, caso amarillo/rojo en el seed, test con id no UUID (menor) | `odd/archive/v2-projects-ficha-page.md:125` |
 | 3.14 | Feature nueva: en un proyecto en ejecución, subir la plantilla arma una solicitud de modificación (diferencias validadas, aprobación, versión nueva) en vez de escribir directo. Decidido 2026-12-01 («dale esta bien») | sesión 2026-12-01 |
 | 3.15 | Subejecución: ¿precio global o legalización del total (Q4, DP-03)? El usuario: «Debería ser la 2da opción», luego «dejemosla pendiente … para confirmar con laurina». Hoy «Ahorro» se muestra por actividad (`por-actividad.tsx:91`) y no existe «Saldo por devolver» del proyecto | `odd/tasks/v2-projects-sdd.md:3567` |
+| 3.16 | Consultar a la PO: no hay forma de quitar un soporte de un gasto. Si se adjunta el archivo equivocado, la única salida es anular el gasto y registrarlo de nuevo (no existe ruta de borrado; `supports/[supportId]` no atiende soportes de gastos). Ya era así antes de #255 | verificador de #255, 2026-12-03 |
 
 ## 4. CRM
 
