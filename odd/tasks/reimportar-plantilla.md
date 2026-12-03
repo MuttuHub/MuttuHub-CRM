@@ -22,9 +22,9 @@ Branch: `feat/reimportar-plantilla` (from main fceea8c4) · Delivery: ask-on-ris
 |---|---|---|---|---|
 | T1 | S2, S7 | inline | done | RED: module missing; GREEN fusion.test.ts 8/8 |
 | T2 | S3, S4 | inline | done | RED 9/10 failed; GREEN validate-reimport 10/10, validate+mapear 112/112 |
-| T3 | S2, S3, S6, S8, S9, S10 | delegated (writer A) | in progress | |
-| T4 | S5 | delegated (writer B) | in progress | |
-| T5 | S1 | inline | pending | |
+| T3 | S2, S3, S6, S8, S9, S10 | delegated (writer A) | done | fdb44053 · RED unit+route 11/45, live DB 6/13 · GREEN 220/220, live DB 15/15 |
+| T4 | S5 | delegated (writer B) | done | 953a5f22 · RED dialog 6/22 · GREEN 22/22, openapi+estructura 103/103 |
+| T5 | S1, S2 | inline | written, CI to run | e2e/proyectos-v2/importar-plantilla.spec.ts |
 
 T1: pure merge (plan × live rows → updates / creates / kept). T2: validation on the merged structure. T3: upsert writer + live-DB invariants. T4: preview API, dialog, OpenAPI, user guide. T5: e2e re-import round trip.
 
@@ -41,3 +41,5 @@ T1: pure merge (plan × live rows → updates / creates / kept). T2: validation 
   - Audit: the final summary row is `entidad: "proyecto", campo: "actualizacion_plantilla"`, `valor_nuevo` = the `fusion` counts (replaces `campo: "reemplazo"` for this import only; the PO structure import keeps «reemplazo»). UI label: «Actualización de plantilla».
   - Route: `existente` is loaded only when the project already has live structure or budget lines; then `completarProyecto` runs before validation and the plan; without it the import behaves like a first import.
   - Routes: T3 and T4 delegated in parallel (writer reason (a): two independent units with disjoint edit surfaces, each several files and 100+ lines; plus the context backstop).
+- **L6** (2026-12-03) Seam check by the parent: both writers stayed inside their surfaces. Combined unit run 14 files 331/331; live DB (plantilla-import, estructura-po-import, clientes-municipio) 25/25; lint clean. `tsc` on a temp config without `.next` found one break outside both surfaces — `scripts/import-plantilla-demo.test.ts` mocked the old return shape — fixed (9/9), then 0 errors. OpenAPI: the history 409 sentence restored (`exigirSinHistorial` is still there). Sheet name corrected to «2. Proyecto» (S3).
+- **L7** (2026-12-03) T5: `e2e/proyectos-v2/importar-plantilla.spec.ts` runs in CI and asserted exactly 3 objectives after importing onto PRY-2026-002, which the demo seed already filled with the CedeTextil structure: under S2 those rows are kept. Rewritten: after the first import O1..O3 and their activities are present (≥ 3 / ≥ 12); a second upload of the same file previews «Sin cambios: 3 objetivos…» with no «Se agregan» / «Se actualizan». Not run locally (needs the seeded stack); CI runs it.
