@@ -19,7 +19,13 @@ describe("fechaCalendario", () => {
     expect(fechaCalendario(new Date(Date.UTC(2026, 9, 5)))).toBe("05 oct 2026")
   })
 
-  it.each([null, undefined, "", "2026-02-30", "no es fecha", new Date("x")])("shows «—» for %j", (valor) => {
+  // CRM date-input columns are `DateTime`, not `@db.Date`: older rows can carry a time of day.
+  it("uses the UTC day of an ISO instant string, like it does for a Date", () => {
+    expect(fechaCalendario("2026-08-01T12:00:00.000Z")).toBe("01 ago 2026")
+    expect(fechaCalendario("2026-08-01T23:59:59.999Z")).toBe("01 ago 2026")
+  })
+
+  it.each([null, undefined, "", "2026-02-30", "2026-02-30T12:00:00Z", "no es fecha", new Date("x")])("shows «—» for %j", (valor) => {
     expect(fechaCalendario(valor as never)).toBe("—")
   })
 

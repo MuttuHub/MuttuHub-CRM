@@ -64,6 +64,7 @@ import {
 import { ALL_ROLES, ROLE_LABELS } from "@/lib/auth/types";
 import { PASSWORD_POLICY_REGEX } from "@/lib/auth/password-policy";
 import { SinConexionCard } from "@/components/shared/sin-conexion-card";
+import { fechaInstante } from "@/lib/format/fechas";
 
 export type UsuarioRow = {
   id: string;
@@ -378,11 +379,7 @@ export function UsersTable({
                       </span>
                     </TableCell>
                     <TableCell className="font-mono text-[12px] text-ink-600">
-                      {new Date(usuario.created_at).toLocaleDateString("es-CO", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {fechaInstante(usuario.created_at)}
                     </TableCell>
                     <TableCell className="pr-4 text-right">
                       <RowMenu

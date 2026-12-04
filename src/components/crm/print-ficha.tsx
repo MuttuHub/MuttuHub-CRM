@@ -16,17 +16,8 @@ import {
   ROL_CONTACTO_LABELS,
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
-import {
-  formatCOP,
-  formatFecha,
-  formatFechaDia,
-  formatFechaHora,
-  type BitacoraEntrada,
-  type ClientDetail,
-  type Contacto,
-  type Oportunidad,
-  type TaskItem,
-} from "@/hooks/crm";
+import { formatCOP, type BitacoraEntrada, type ClientDetail, type Contacto, type Oportunidad, type TaskItem } from "@/hooks/crm";
+import { fechaCalendario, fechaHora, fechaInstante } from "@/lib/format/fechas";
 import { apiGet, ApiError } from "@/lib/api/http";
 
 type LoadState =
@@ -149,7 +140,7 @@ function FichaReporte({ data }: { data: FichaData }) {
         <div className="text-right font-mono text-[11.5px] text-ink-500">
           <p>Ficha impresa el {fechaDelDia()}</p>
           <p className="mt-1">
-            Actualización: {formatFechaHora(cliente.updated_at)}
+            Actualización: {fechaHora(cliente.updated_at)}
           </p>
         </div>
       </header>
@@ -172,7 +163,7 @@ function FichaReporte({ data }: { data: FichaData }) {
           <Campo label="Tamaño de la organización" value={cliente.tamano_org ?? "—"} />
           <Campo label="Ubicación" value={cliente.ubicacion ?? "—"} />
           <Campo label="Canal de contacto inicial" value={cliente.canal_contacto_inicial ?? "—"} />
-          <Campo label="Fecha de primer contacto" value={formatFechaDia(cliente.fecha_primer_contacto)} />
+          <Campo label="Fecha de primer contacto" value={fechaCalendario(cliente.fecha_primer_contacto)} />
           <Campo label="Valor potencial" value={formatCOP(cliente.valor_potencial)} mono />
           <Campo label="Compromisos abiertos" value={String(cliente.compromisos_abiertos)} mono />
           <Campo label="Oportunidades" value={String(cliente.oportunidades_count)} mono />
@@ -237,7 +228,7 @@ function FichaReporte({ data }: { data: FichaData }) {
                 </div>
                 <p className="mt-0.5 text-[11.5px] text-ink-600">
                   {ESTADO_OPORTUNIDAD_LABELS[o.estado]?.label ?? o.estado} · última gestión:{" "}
-                  {formatFechaDia(o.fecha_ultima_gestion)}
+                  {fechaCalendario(o.fecha_ultima_gestion)}
                 </p>
                 <div className="mt-2 space-y-1 text-[12px] text-ink-700">
                   <p><span className="font-bold text-ink-900">Problema:</span> {o.problema_detectado ?? "—"}</p>
@@ -267,7 +258,7 @@ function FichaReporte({ data }: { data: FichaData }) {
                   </p>
                 </div>
                 <p className="mt-0.5 text-[11.5px] text-ink-600">
-                  {t.responsable_nombre} · vence {formatFecha(t.fecha_entrega)}
+                  {t.responsable_nombre} · vence {fechaInstante(t.fecha_entrega)}
                   {t.origen && ` · ${t.origen}`}
                 </p>
                 {t.descripcion && (
@@ -288,7 +279,7 @@ function FichaReporte({ data }: { data: FichaData }) {
             {[...data.bitacora].reverse().map((e) => (
               <li key={e.id} className="rounded-12 border border-ink-200 p-3.5">
                 <p className="font-mono text-[10.5px] text-ink-500">
-                  {e.autor_nombre} · {formatFechaHora(e.created_at)}
+                  {e.autor_nombre} · {fechaHora(e.created_at)}
                 </p>
                 <p className="mt-1 text-[12.5px] leading-relaxed whitespace-pre-wrap text-ink-800">
                   {e.texto}

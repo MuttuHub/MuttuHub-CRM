@@ -7,7 +7,7 @@
 import { CalendarX2, UsersRound } from "lucide-react";
 import type { DashboardFilters } from "@/hooks/dashboard";
 import { useDashboardClientsActivity } from "@/hooks/dashboard";
-import { formatFecha } from "@/hooks/crm";
+import { fechaInstante } from "@/lib/format/fechas";
 import {
   ESTADO_CLIENTE_LABELS,
   PRIORIDAD_CLIENTE_LABELS,
@@ -111,7 +111,7 @@ export function CaraClientesActividad({
                         <span className="font-bold text-ink-950">{c.nombre}</span>
                         {c.ultima_gestion && (
                           <span className="block text-[11px] text-ink-600">
-                            última gestión: {formatFecha(c.ultima_gestion)}
+                            última gestión: {fechaInstante(c.ultima_gestion)}
                           </span>
                         )}
                       </TableCell>

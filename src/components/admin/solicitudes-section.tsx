@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/table";
 import { ALL_ROLES, ROLE_LABELS } from "@/lib/auth/types";
 import { SinConexionCard } from "@/components/shared/sin-conexion-card";
+import { fechaInstante } from "@/lib/format/fechas";
 
 export type SolicitudRow = {
   id: string;
@@ -74,14 +75,6 @@ function origenBadgeClass(origen: string): string {
 
 function origenLabel(origen: string): string {
   return origen === "google" ? "Google" : "Formulario";
-}
-
-function formatFecha(iso: Date | string): string {
-  return new Date(iso).toLocaleDateString("es-CO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 function initials(nombre: string): string {
@@ -244,7 +237,7 @@ export function SolicitudesSection({
                     </span>
                   </TableCell>
                   <TableCell className="font-mono text-[12px] text-ink-600">
-                    {formatFecha(s.created_at)}
+                    {fechaInstante(s.created_at)}
                   </TableCell>
                   <TableCell className="pr-5 text-right">
                     <div className="flex items-center justify-end gap-1.5">
@@ -349,7 +342,7 @@ export function SolicitudesSection({
                       </span>
                     </TableCell>
                     <TableCell className="pr-5 font-mono text-[12px] text-ink-600">
-                      {s.revisado_at ? formatFecha(s.revisado_at) : "—"}
+                      {fechaInstante(s.revisado_at)}
                     </TableCell>
                   </TableRow>
                 );
