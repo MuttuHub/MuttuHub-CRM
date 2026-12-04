@@ -197,12 +197,12 @@ describe("ClientSheet — General tab inline editing (QA audit finding #3)", () 
   })
 
   // Carril Y · Y2 (D2): la ficha mostraba la fecha de primer contacto en ISO crudo. Es un día de
-  // calendario capturado por `<input type="date">` (UTC), así que se muestra con `formatFechaDia`,
+  // calendario capturado por `<input type="date">` (UTC), así que se muestra con `fechaCalendario`,
   // igual que la ficha imprimible.
   it("renders the first contact date as its UTC calendar day, not the raw ISO", () => {
     renderSheet()
 
-    expect(screen.getByText("01 de ago de 2026")).toBeInTheDocument()
+    expect(screen.getByText("01 ago 2026")).toBeInTheDocument()
     expect(screen.queryByText("2026-08-01T12:00:00.000Z")).not.toBeInTheDocument()
   })
 
@@ -210,7 +210,7 @@ describe("ClientSheet — General tab inline editing (QA audit finding #3)", () 
     clienteQuery.data = { ...CLIENTE, puede_editar: false }
     renderSheet()
 
-    expect(screen.getByText("01 de ago de 2026")).toBeInTheDocument()
+    expect(screen.getByText("01 ago 2026")).toBeInTheDocument()
     expect(screen.queryByText("2026-08-01T12:00:00.000Z")).not.toBeInTheDocument()
   })
 
@@ -240,7 +240,7 @@ describe("ClientSheet — General tab inline editing (QA audit finding #3)", () 
     const user = userEvent.setup()
     renderSheet()
 
-    await user.click(screen.getByRole("button", { name: "01 de ago de 2026" }))
+    await user.click(screen.getByRole("button", { name: "01 ago 2026" }))
     expect(screen.getByDisplayValue("2026-08-01")).toBeInTheDocument()
   })
 
@@ -289,7 +289,7 @@ describe("ClientSheet — General tab inline editing (QA audit finding #3)", () 
 
     await user.click(screen.getByRole("tab", { name: "Oportunidades" }))
 
-    expect(await screen.findByText(/Última gestión:/)).toHaveTextContent("01 de ago de 2026")
+    expect(await screen.findByText(/Última gestión:/)).toHaveTextContent("01 ago 2026")
   })
 })
 

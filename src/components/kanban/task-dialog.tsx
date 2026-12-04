@@ -47,7 +47,8 @@ import {
   PRIORIDAD_TAREA_LABELS,
   TASK_TAGS,
 } from "@/lib/catalogs";
-import { formatFechaHora, iniciales } from "@/hooks/crm";
+import { iniciales } from "@/hooks/crm";
+import { fechaHora } from "@/lib/format/fechas";
 import { useTaskTags } from "@/hooks/admin";
 import { saveBlobAs } from "@/hooks/projects";
 import { MAX_FILE_MB } from "@/lib/api/files";
@@ -632,7 +633,7 @@ function CommentSection({ taskId }: { taskId: string }) {
                 </span>
                 {c.autor_nombre}
                 <span className="ml-auto font-mono text-[10.5px] font-medium text-ink-500">
-                  {formatFechaHora(c.created_at)}
+                  {fechaHora(c.created_at)}
                 </span>
               </div>
               <p className="mt-1.5 text-[13px] leading-relaxed text-ink-800">{c.texto}</p>

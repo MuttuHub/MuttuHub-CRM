@@ -20,7 +20,7 @@ import type {
   ProyectoEnEjecucion,
 } from "@/hooks/dashboard";
 import { useDashboardMySummary } from "@/hooks/dashboard";
-import { formatFecha } from "@/hooks/crm";
+import { fechaInstante } from "@/lib/format/fechas";
 import { ESTADO_CLIENTE_LABELS, ESTADO_TAREA_LABELS } from "@/lib/catalogs";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
@@ -356,7 +356,7 @@ function TareaLista({
               </span>
               <span className={estadoClase}>{estado?.label ?? t.estado}</span>
               <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink-600">
-                {formatFecha(t.fecha_entrega)}
+                {fechaInstante(t.fecha_entrega)}
               </span>
             </li>
           );

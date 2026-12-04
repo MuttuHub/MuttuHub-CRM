@@ -63,7 +63,7 @@ describe("InteraccionesFeed", () => {
     expect(card.getByText("Consultoría línea base 2026")).toBeInTheDocument()
     expect(card.getByText("Ana Ríos")).toBeInTheDocument()
     expect(card.getByText(/Llamada de seguimiento con el equipo técnico/)).toBeInTheDocument()
-    expect(card.getByText(/06 de ene de 2026/)).toBeInTheDocument()
+    expect(card.getByText(/06 ene 2026/)).toBeInTheDocument()
   })
 
   it("shows the Próximo paso block only when the entry set one", () => {

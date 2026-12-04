@@ -12,7 +12,8 @@ import {
   LoaderCircle,
   Plus,
 } from "lucide-react";
-import { formatFechaHora, iniciales } from "@/hooks/crm";
+import { iniciales } from "@/hooks/crm";
+import { fechaHora } from "@/lib/format/fechas";
 import { useAccesos } from "@/hooks/admin";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -154,7 +155,7 @@ export function AccesosSection() {
                 <TableRow key={acceso.id} className="hover:bg-ink-100/60">
                   <TableCell className="pl-5">
                     <span className="block font-mono text-[12px] tabular-nums text-ink-800">
-                      {formatFechaHora(acceso.created_at)}
+                      {fechaHora(acceso.created_at)}
                     </span>
                     <span className="mt-0.5 block text-[11px] text-ink-500">
                       {formatRelativo(acceso.created_at)}

@@ -31,24 +31,8 @@ import {
   ESTADO_OPORTUNIDAD_LABELS,
   ROL_CONTACTO_LABELS,
 } from "@/lib/catalogs";
-import {
-  formatFecha,
-  useAddLogEntry,
-  useBitacora,
-  useConvertOportunidad,
-  useCreateContacto,
-  useCreateOportunidad,
-  useTasksByClient,
-  useTasksByOportunidad,
-  useUpdateContacto,
-  useUpdateOportunidad,
-  useUpdateTarea,
-  useUsers,
-  type Contacto,
-  type Oportunidad,
-  type OportunidadInput,
-  type TaskItem,
-} from "@/hooks/crm";
+import { useAddLogEntry, useBitacora, useConvertOportunidad, useCreateContacto, useCreateOportunidad, useTasksByClient, useTasksByOportunidad, useUpdateContacto, useUpdateOportunidad, useUpdateTarea, useUsers, type Contacto, type Oportunidad, type OportunidadInput, type TaskItem } from "@/hooks/crm";
+import { fechaInstante } from "@/lib/format/fechas";
 import { EtiquetasField, alternarEtiqueta } from "@/components/crm/etiquetas-field";
 import { ToneBadge } from "@/components/crm/shared";
 import { useCurrentUser } from "@/hooks/kanban";
@@ -853,14 +837,14 @@ export function OportunidadLifecycleDialog({
               <p className="text-[11px] font-bold tracking-[0.06em] text-ink-500 uppercase">
                 Fecha de envío de propuesta
               </p>
-              <p className="text-[13px] text-ink-800">{formatFecha(oportunidad.fecha_envio_propuesta)}</p>
+              <p className="text-[13px] text-ink-800">{fechaInstante(oportunidad.fecha_envio_propuesta)}</p>
             </div>
             {oportunidad.fase === "EJECUCION" && (
               <div>
                 <p className="text-[11px] font-bold tracking-[0.06em] text-ink-500 uppercase">
                   Fecha de adjudicación
                 </p>
-                <p className="text-[13px] text-ink-800">{formatFecha(oportunidad.fecha_adjudicacion)}</p>
+                <p className="text-[13px] text-ink-800">{fechaInstante(oportunidad.fecha_adjudicacion)}</p>
               </div>
             )}
           </div>

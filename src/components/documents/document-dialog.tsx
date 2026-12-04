@@ -25,17 +25,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/hooks/kanban";
-import {
-  downloadActiveVersion,
-  downloadDocumentVersion,
-  extensionOf,
-  formatVersionFecha,
-  useDeleteDocument,
-  useDocument,
-  useDocumentVersions,
-  useUploadVersion,
-  type DocumentVersion,
-} from "@/hooks/documents";
+import { downloadActiveVersion, downloadDocumentVersion, extensionOf, useDeleteDocument, useDocument, useDocumentVersions, useUploadVersion, type DocumentVersion } from "@/hooks/documents";
+import { fechaInstante } from "@/lib/format/fechas";
 import { ToneBadge } from "@/components/crm/shared";
 import { ConfirmDialog } from "@/components/crm/entity-dialogs";
 import { FileDropzone } from "@/components/documents/upload-dialog";
@@ -135,9 +126,9 @@ export function DocumentDialog({
             <div className="surface-inner px-4 py-3 text-[12.5px] leading-relaxed text-ink-600">
               Creado por{" "}
               <span className="font-semibold text-ink-800">{documento.autor_nombre}</span> el{" "}
-              {formatVersionFecha(documento.created_at)} · Actualizado con la v
+              {fechaInstante(documento.created_at)} · Actualizado con la v
               {activa?.numero_version ?? "—"} el{" "}
-              {formatVersionFecha(activa?.created_at ?? null)}
+              {fechaInstante(activa?.created_at ?? null)}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -255,7 +246,7 @@ function VersionRow({
           v{version.numero_version}
         </span>
         <span className="truncate text-[12.5px] text-ink-600">
-          {formatVersionFecha(version.created_at)} · {version.subido_por_nombre}
+          {fechaInstante(version.created_at)} · {version.subido_por_nombre}
         </span>
         {activa && <ToneBadge tone="exito" label="Activa" className="shrink-0 !px-2" />}
       </div>

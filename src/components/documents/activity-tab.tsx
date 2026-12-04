@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatVersionFecha, useDocumentActivity } from "@/hooks/documents";
+import { useDocumentActivity } from "@/hooks/documents";
+import { fechaHora } from "@/lib/format/fechas";
 
 const VERBOS: Record<string, string> = {
   crear: "subió",
@@ -23,10 +24,7 @@ function iniciales(nombre: string): string {
 }
 
 function cuando(value: string): string {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  const hora = d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
-  return `${formatVersionFecha(d)} · ${hora}`;
+  return fechaHora(value);
 }
 
 export function ActivityTab() {

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ArrowUpRight, CalendarClock } from "lucide-react";
 import type { DashboardFilters } from "@/hooks/dashboard";
 import { useDashboardTasks } from "@/hooks/dashboard";
-import { formatFecha } from "@/hooks/crm";
+import { fechaInstante } from "@/lib/format/fechas";
 import { ESTADO_TAREA_LABELS } from "@/lib/catalogs";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -176,7 +176,7 @@ export function CaraTareas({ filters }: { filters: DashboardFilters }) {
                       </p>
                     </div>
                     <span className="shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-destructivo">
-                      {formatFecha(v.fecha_entrega)}
+                      {fechaInstante(v.fecha_entrega)}
                     </span>
                   </li>
                 ))}

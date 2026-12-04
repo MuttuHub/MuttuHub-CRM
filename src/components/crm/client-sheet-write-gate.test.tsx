@@ -68,7 +68,6 @@ vi.mock("@/hooks/documents", () => ({
   useDocuments: () => ({ data: { items: [] }, isLoading: false, isError: false }),
   downloadActiveVersion: vi.fn(),
   extensionOf: () => "pdf",
-  formatVersionFecha: () => "—",
 }))
 
 const USERS = [

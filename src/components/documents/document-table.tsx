@@ -33,11 +33,8 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/hooks/kanban";
-import {
-  formatVersionFecha,
-  type DocumentItem,
-  type FolderNode,
-} from "@/hooks/documents";
+import { type DocumentItem, type FolderNode } from "@/hooks/documents";
+import { fechaInstante } from "@/lib/format/fechas";
 import type { DocumentOrder } from "@/lib/api/documents";
 import { etiquetasVisibles } from "@/lib/documents/etiquetas";
 import {
@@ -64,7 +61,7 @@ import { SnippetText } from "@/components/documents/snippet-text";
 function modificado(doc: DocumentItem): { fecha: string; autor: string } {
   const activa = doc.version_activa;
   return {
-    fecha: formatVersionFecha(activa?.created_at ?? doc.updated_at ?? doc.created_at),
+    fecha: fechaInstante(activa?.created_at ?? doc.updated_at ?? doc.created_at),
     autor: activa?.subido_por_nombre ?? doc.autor_nombre,
   };
 }
@@ -259,7 +256,7 @@ function FolderRow({ node, handlers: h }: { node: FolderNode; handlers: FolderHa
         <TableCell className="text-ink-500">—</TableCell>
         <TableCell className="text-right text-ink-500">—</TableCell>
         <TableCell className="text-[12.5px] whitespace-nowrap text-ink-700">
-          {formatVersionFecha(node.created_at)}
+          {fechaInstante(node.created_at)}
         </TableCell>
         <TableCell className="pr-4 text-right">
           <DropdownMenu>

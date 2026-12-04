@@ -8,7 +8,8 @@
 
 import { useState } from "react";
 import { AlertTriangle, LoaderCircle, Plus, ShieldCheck } from "lucide-react";
-import { formatFechaHora, iniciales } from "@/hooks/crm";
+import { iniciales } from "@/hooks/crm";
+import { fechaHora } from "@/lib/format/fechas";
 import { useAuditoria, type AuditAccion, type AuditEntidad } from "@/hooks/admin";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -192,7 +193,7 @@ export function AuditLogSection() {
                 <TableRow key={r.id} className="hover:bg-ink-100/60">
                   <TableCell className="pl-5">
                     <span className="block font-mono text-[12px] tabular-nums text-ink-800">
-                      {formatFechaHora(r.created_at)}
+                      {fechaHora(r.created_at)}
                     </span>
                   </TableCell>
                   <TableCell>
