@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mockViewport } from "@/test/viewport"
 import { ApiError } from "@/lib/api/http"
 import { ProjectList } from "./project-list"
-import { formatFechaCalendario } from "./project-display"
 
 type ProjectsQueryState = {
   isLoading: boolean
@@ -829,24 +828,3 @@ describe("ProjectList", () => {
   })
 })
 
-describe("formatFechaCalendario", () => {
-  it("renders a Date with its UTC components", () => {
-    // Columna @db.Date: el día UTC es el día calendario; nada de conversión local.
-    expect(formatFechaCalendario(new Date(Date.UTC(2026, 0, 5)))).toBe("05 ene 2026")
-    expect(formatFechaCalendario(new Date("2026-03-30T00:00:00.000Z"))).toBe("30 mar 2026")
-  })
-
-  it("renders the same calendar day for the string form", () => {
-    expect(formatFechaCalendario("2026-01-05")).toBe("05 ene 2026")
-  })
-
-  it("renders — for null and undefined", () => {
-    expect(formatFechaCalendario(null)).toBe("—")
-    expect(formatFechaCalendario(undefined)).toBe("—")
-  })
-
-  it("renders — for unparsable or impossible dates", () => {
-    expect(formatFechaCalendario("no-es-fecha")).toBe("—")
-    expect(formatFechaCalendario("2026-02-30")).toBe("—")
-  })
-})

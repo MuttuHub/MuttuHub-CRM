@@ -42,6 +42,18 @@ describe("PrintSheet", () => {
     delete document.fonts
   })
 
+  it("writes the moment the sheet was generated in the long form (S1: impresos y PDF)", () => {
+    render(
+      <PrintSheet title="Tareas del equipo" toolbar={toolbar} ready generatedBy="Mariana Ortiz">
+        <p>contenido del reporte</p>
+      </PrintSheet>,
+    )
+
+    expect(screen.getByTestId("print-sheet-footer")).toHaveTextContent(
+      /Generado el \d{1,2} de [a-záéíóú]+ de \d{4}, \d{1,2}:\d{2} [ap]\. m\. por Mariana Ortiz/,
+    )
+  })
+
   it("renders the header (logo, classification) and footer (report title, generated-by line, note)", () => {
     render(
       <PrintSheet title="Tareas del equipo" toolbar={toolbar} ready generatedBy="Mariana Ortiz">

@@ -14,6 +14,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { PrintToolbar } from "@/components/print/print-toolbar";
 import { apiGet } from "@/lib/api/http";
+import { fechaLargaHora } from "@/lib/format/fechas";
 
 export type PrintClassification = "interno" | "personal";
 
@@ -147,17 +148,6 @@ function useGeneratedBy(given: string | undefined): MeState {
   return given !== undefined ? { settled: true, nombre: given } : me;
 }
 
-function formatGeneratedAt(date: Date): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "America/Bogota",
-  }).format(date);
-}
 
 export function PrintSheet({
   title,
@@ -190,7 +180,7 @@ export function PrintSheet({
         : "Personal"
       : "Interno · Gerencia";
   const generatedLine = ready
-    ? `Generado el ${formatGeneratedAt(new Date())}${me.nombre ? ` por ${me.nombre}` : ""}`
+    ? `Generado el ${fechaLargaHora(new Date())}${me.nombre ? ` por ${me.nombre}` : ""}`
     : null;
   const usageNote = note ?? CLASSIFICATION_NOTE[classification];
   const css = printSheetCss({

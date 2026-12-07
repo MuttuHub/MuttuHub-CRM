@@ -33,9 +33,9 @@ export function PrintReporteSemanal() {
           <header className="mb-6 border-b-2 border-ink-950 pb-4">
             <p className="font-display text-[13px] font-extrabold tracking-[0.14em] text-rose-500 uppercase">Muttu Hub</p>
             <h1 className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink-950">Reporte semanal</h1>
-            <p className="text-[13px] text-ink-600">{etiquetaSemana(data.semana)}</p>
+            <p className="text-[13px] text-ink-600">{etiquetaSemana(data.semana, "impreso")}</p>
           </header>
-          <ReporteSemanalContenido data={data} />
+          <ReporteSemanalContenido data={data} impreso />
         </>
       )}
     </PrintSheet>

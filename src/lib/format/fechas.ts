@@ -66,6 +66,9 @@ function partesInstante(valor: Valor): Partes | null {
 
 const dosDigitos = (n: number) => String(n).padStart(2, "0")
 const corta = (p: Partes) => `${dosDigitos(p.dia)} ${MESES_CORTOS[p.mes - 1]} ${p.anio}`
+const larga = (p: Partes) => `${p.dia} de ${MESES_LARGOS[p.mes - 1]} de ${p.anio}`
+/** «2:30 p. m.»: the 12-hour clock the app shows today through es-CO (assumption A1). */
+const hora12 = (p: Partes) => `${p.hora % 12 === 0 ? 12 : p.hora % 12}:${dosDigitos(p.minuto)} ${p.hora < 12 ? "a. m." : "p. m."}`
 
 /** «05 oct 2026» for a calendar date (`YYYY-MM-DD` or a `@db.Date`): read in UTC, so the day never shifts. */
 export function fechaCalendario(valor: Valor): string {
@@ -82,9 +85,7 @@ export function fechaInstante(valor: Valor): string {
 /** «05 oct 2026, 2:30 p. m.» for a real instant, Bogotá time, 12-hour clock. */
 export function fechaHora(valor: Valor): string {
   const p = partesInstante(valor)
-  if (!p) return SIN_DATO
-  const hora12 = p.hora % 12 === 0 ? 12 : p.hora % 12
-  return `${corta(p)}, ${hora12}:${dosDigitos(p.minuto)} ${p.hora < 12 ? "a. m." : "p. m."}`
+  return p ? `${corta(p)}, ${hora12(p)}` : SIN_DATO
 }
 
 /** «25 oct» for a calendar date whose year is implied (a project's weeks, a chart axis). */
@@ -103,5 +104,24 @@ export function mesAnio(periodo: string | null | undefined): string {
 /** «5 de octubre de 2026» for printed pages and PDFs; `instante` reads a real instant on the Bogotá calendar. */
 export function fechaLarga(valor: Valor, origen: "calendario" | "instante" = "calendario"): string {
   const p = origen === "calendario" ? partesCalendario(valor) : partesInstante(valor)
-  return p ? `${p.dia} de ${MESES_LARGOS[p.mes - 1]} de ${p.anio}` : SIN_DATO
+  return p ? larga(p) : SIN_DATO
+}
+
+/** «5 de octubre de 2026, 2:30 p. m.» for the footer of a printed page («Generado el …»). */
+export function fechaLargaHora(valor: Valor): string {
+  const p = partesInstante(valor)
+  return p ? `${larga(p)}, ${hora12(p)}` : SIN_DATO
+}
+
+/** Where the date is being written: the app's screens, or a printed page / PDF (S1). */
+export type ContextoFechas = "pantalla" | "impreso"
+
+/** S1 in one call: «05 oct 2026» on screen, «5 de octubre de 2026» on printed pages and PDFs. */
+export function fechaSegun(
+  valor: Valor,
+  contexto: ContextoFechas,
+  origen: "calendario" | "instante" = "calendario",
+): string {
+  if (contexto === "impreso") return fechaLarga(valor, origen)
+  return origen === "instante" ? fechaInstante(valor) : fechaCalendario(valor)
 }

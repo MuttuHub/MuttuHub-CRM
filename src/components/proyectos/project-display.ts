@@ -2,9 +2,10 @@
 //
 // `project-list.tsx` enlaza a la ficha (`project-ficha.tsx`), así que la
 // ficha no puede depender del listado: antes importaba de él
-// `ESTADO_PROYECTO_META` y `formatFechaCalendario`, y el ciclo
+// `ESTADO_PROYECTO_META`, y el ciclo
 // listado → ficha → listado invertía el orden natural padre → hijo. Estas
-// piezas son solo de UI (etiqueta, tono y formato de fecha), de modo que viven
+// piezas son solo de UI (etiqueta y tono) y viven acá; el formato de fecha,
+// que antes estaba en esta capa, vive en `src/lib/format/fechas.ts`.
 // acá, en un módulo neutral que ambos componentes importan.
 //
 // No hay acceso a datos ni reglas de autorización en este archivo: el alcance
@@ -14,7 +15,7 @@ import type { AccionAuditoria, EstadoProyecto, OrigenProyecto } from "@prisma/cl
 import type { UiTone } from "@/lib/catalogs";
 import { diferenciaRealPlanPp } from "@/lib/proyectos/avance";
 import { cuentaTecnico, type TipoActividad } from "@/lib/proyectos/actividad";
-import { fechaCalendario, mesAnio } from "@/lib/format/fechas";
+import { mesAnio } from "@/lib/format/fechas";
 
 /** Etiqueta y tono de cada estado; aún no viven en src/lib/catalogs.ts. */
 export const ESTADO_PROYECTO_META: Record<EstadoProyecto, { label: string; tone: UiTone }> = {
@@ -123,15 +124,6 @@ function humanizarNombre(nombre: string): string {
 /** Nombre legible de una entidad del libro; sin traducción, su nombre en sentence case. */
 export function etiquetaEntidadAuditoria(entidad: string): string {
   return ENTIDAD_AUDITORIA_META[entidad] ?? humanizarNombre(entidad);
-}
-
-/**
- * Calendar date (`YYYY-MM-DD`, or a `@db.Date`) -> «05 oct 2026». Kept as a thin wrapper of
- * `fechaCalendario` (src/lib/format/fechas.ts) only for the Reportes pages that still import it
- * (formato-fechas T3/T4); new code calls `fechaCalendario` directly.
- */
-export function formatFechaCalendario(value: string | Date | null | undefined): string {
-  return fechaCalendario(value);
 }
 
 const CAMPO_AUDITORIA_META: Record<string, string> = {

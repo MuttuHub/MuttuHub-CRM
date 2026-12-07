@@ -13,7 +13,8 @@ import { ESTADO_ALIADO_LABEL, ROL_ALIADO_LABEL } from "@/lib/proyectos/aliados-l
 import { Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
-import { ESTADO_PROYECTO_META, formatFechaCalendario } from "@/components/proyectos/project-display";
+import { ESTADO_PROYECTO_META } from "@/components/proyectos/project-display";
+import { fechaSegun, type ContextoFechas } from "@/lib/format/fechas";
 import { formatPct } from "@/components/proyectos/project-kpis-panel";
 import { EmptyBlock, InlineError, SELECT_CLASS } from "@/components/proyectos/ui";
 import { ToneBadge } from "@/components/crm/shared";
@@ -61,8 +62,11 @@ export function proyectoTitulo(data: Pick<ReporteProyecto, "resumen">): string {
 }
 
 /** «Cliente · Corte …»: who the project is for plus the cut-off of the figures. */
-export function proyectoSubtitulo(data: Pick<ReporteProyecto, "resumen" | "corte">): string {
-  return `${data.resumen.cliente} · Corte ${formatFechaCalendario(data.corte)}`;
+export function proyectoSubtitulo(
+  data: Pick<ReporteProyecto, "resumen" | "corte">,
+  contexto: ContextoFechas = "pantalla",
+): string {
+  return `${data.resumen.cliente} · Corte ${fechaSegun(data.corte, contexto)}`;
 }
 
 /** The tab: project picker, actions and the report. `proyectoInicial` comes from the deep link (S17). */
@@ -118,7 +122,8 @@ export function ReporteProyectoTab({ proyectoInicial = "" }: { proyectoInicial?:
 }
 
 /** The report body, shared by the tab and the print view. */
-export function ReporteProyectoContenido({ data }: { data: ReporteProyecto }) {
+export function ReporteProyectoContenido({ data, impreso = false }: { data: ReporteProyecto; impreso?: boolean }) {
+  const fecha = (valor: string | Date | null) => fechaSegun(valor, impreso ? "impreso" : "pantalla");
   const { resumen, tareas } = data;
   const filasTareas = [...tareas.vencidas.map((t) => ({ ...t, vencida: true })), ...tareas.proximas.map((t) => ({ ...t, vencida: false }))];
   const medibles = tareas.resumen.total - tareas.resumen.canceladas;
@@ -176,7 +181,7 @@ export function ReporteProyectoContenido({ data }: { data: ReporteProyecto }) {
                   <Numero>{a.aporte_cop === null ? "—" : formatCOP(toCents(a.aporte_cop))}</Numero>
                   <TableCell className="text-[12.5px]">
                     {a.ultima_interaccion ? (
-                      <span className="font-mono text-[12px] tabular-nums">{formatFechaCalendario(a.ultima_interaccion)}</span>
+                      <span className="font-mono text-[12px] tabular-nums">{fecha(a.ultima_interaccion)}</span>
                     ) : (
                       "Sin interacciones"
                     )}
@@ -238,7 +243,7 @@ export function ReporteProyectoContenido({ data }: { data: ReporteProyecto }) {
             <TableBody>
               {data.bitacora.map((b) => (
                 <TableRow key={b.id}>
-                  <TableCell className="font-mono text-[12px] whitespace-nowrap tabular-nums">{formatFechaCalendario(b.fecha)}</TableCell>
+                  <TableCell className="font-mono text-[12px] whitespace-nowrap tabular-nums">{fecha(b.fecha)}</TableCell>
                   <TableCell className="text-[12.5px]">{b.cliente.nombre}</TableCell>
                   <TableCell className="text-[12.5px]">{TIPO_INTERACCION_LABELS[b.tipo]}</TableCell>
                   <TableCell className="max-w-[320px] text-[12.5px] whitespace-normal">{b.texto}</TableCell>
@@ -276,7 +281,7 @@ export function ReporteProyectoContenido({ data }: { data: ReporteProyecto }) {
                   <TableCell className="text-[12.5px]">{ESTADO_TAREA_LABELS[t.estado].label}</TableCell>
                   <TableCell className="text-[12.5px] whitespace-nowrap">
                     <span className="font-mono text-[12px] tabular-nums">
-                      {t.fecha_entrega ? formatFechaCalendario(t.fecha_entrega) : "Sin fecha"}
+                      {t.fecha_entrega ? fecha(t.fecha_entrega) : "Sin fecha"}
                     </span>
                     {t.vencida && (
                       <span className="ml-2 rounded-full bg-destructivo/15 px-2 py-0.5 text-[11px] font-bold text-destructivo">

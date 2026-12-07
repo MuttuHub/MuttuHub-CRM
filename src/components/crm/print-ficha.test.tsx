@@ -72,6 +72,12 @@ describe("PrintFicha — Oportunidades", () => {
     })
   })
 
+  it("writes the print date in the long form (S1: impresos y PDF)", async () => {
+    render(<PrintFicha clientId="c1" />)
+
+    expect(await screen.findByText(/Ficha impresa el \d{1,2} de [a-záéíóú]+ de \d{4}/)).toBeInTheDocument()
+  })
+
   it("renders fecha_ultima_gestion as its UTC calendar day", async () => {
     render(<PrintFicha clientId="c1" />)
 

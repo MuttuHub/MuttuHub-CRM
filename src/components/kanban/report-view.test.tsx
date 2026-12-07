@@ -215,6 +215,8 @@ describe("ReportView — vencimientos y carga semanal (PR 20)", () => {
     // El caption sr-only y la lista sr-only portan el dato (el Sparkline es
     // aria-hidden y nunca puede ser el único portador).
     expect(screen.getByText(/Carga por semana de entrega \(3 semanas, 9 tareas\)/)).toBeInTheDocument();
+    // Las semanas vienen como días `YYYY-MM-DD`: el rótulo las lee en UTC («03 ago», no «2 ago» ni «2 de ago»).
+    expect(screen.getAllByText(/03 ago – 17 ago/).length).toBeGreaterThan(0);
   });
 });
 

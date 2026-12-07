@@ -21,7 +21,7 @@ import {
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
 import { formatCOP } from "@/hooks/crm";
-import { fechaInstante } from "@/lib/format/fechas";
+import { fechaInstante, fechaLarga } from "@/lib/format/fechas";
 import type {
   DashboardClientsActivity,
   DashboardMySummary,
@@ -532,9 +532,5 @@ function PrintError({
 }
 
 function fechaDelDia(): string {
-  return new Date().toLocaleDateString("es-CO", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return fechaLarga(new Date(), "instante");
 }

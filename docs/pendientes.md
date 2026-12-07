@@ -11,7 +11,7 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 
 | # | Qué | Estado en el código |
 |---|---|---|
-| 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza): «05 oct 2026» en pantalla, «5 de octubre de 2026» en impresos, septiembre «sep» | En curso: formateador `src/lib/format/fechas.ts` y Proyectos hechos (#258). Faltan CRM, kanban/correo/impresión y la regla de ESLint (`odd/tasks/formato-fechas.md`) |
+| 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza): «05 oct 2026» en pantalla, «5 de octubre de 2026» en impresos, septiembre «sep» | En curso: formateador `src/lib/format/fechas.ts`, Proyectos (#258), CRM (#260) y kanban/correo/impresión (rama `feat/formato-fechas-impresos`). Falta la regla de ESLint y sus restos (T5, `odd/tasks/formato-fechas.md`) |
 | 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
 | 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
 

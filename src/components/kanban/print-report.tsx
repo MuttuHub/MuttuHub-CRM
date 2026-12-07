@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PrintSheet } from "@/components/print/print-sheet";
+import { fechaLarga } from "@/lib/format/fechas";
 import { ESTADO_TAREA_LABELS } from "@/lib/catalogs";
 import { apiGet, ApiError } from "@/lib/api/http";
 import type { TaskReportResponse } from "@/hooks/kanban";
@@ -300,9 +301,5 @@ function PrintError({
 }
 
 function fechaDelDia(): string {
-  return new Date().toLocaleDateString("es-CO", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return fechaLarga(new Date(), "instante");
 }

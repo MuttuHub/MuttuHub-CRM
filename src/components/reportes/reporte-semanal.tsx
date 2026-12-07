@@ -11,7 +11,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
-import { formatFechaCalendario } from "@/components/proyectos/project-display";
+import { fechaSegun, type ContextoFechas } from "@/lib/format/fechas";
 import { formatPct } from "@/components/proyectos/project-kpis-panel";
 import { EmptyBlock, InlineError } from "@/components/proyectos/ui";
 import { SemaforoChip } from "@/components/proyectos/semaforo-chip";
@@ -34,8 +34,8 @@ const ERROR_REPORTE = "No pudimos generar el reporte semanal. Inténtalo de nuev
 
 const formatMonto = (value: string | null): string => (value === null ? "—" : formatCOP(toCents(value)));
 
-export function etiquetaSemana(semana: { desde: string; hasta: string }): string {
-  return `Semana del ${formatFechaCalendario(semana.desde)} al ${formatFechaCalendario(semana.hasta)}`;
+export function etiquetaSemana(semana: { desde: string; hasta: string }, contexto: ContextoFechas = "pantalla"): string {
+  return `Semana del ${fechaSegun(semana.desde, contexto)} al ${fechaSegun(semana.hasta, contexto)}`;
 }
 
 /** La pestaña: selector de semana, acciones y el reporte. */
@@ -104,7 +104,8 @@ export function ReporteSemanalTab() {
 }
 
 /** El cuerpo del reporte: lo comparten la pestaña y la vista de impresión. */
-export function ReporteSemanalContenido({ data }: { data: ReporteSemanal }) {
+export function ReporteSemanalContenido({ data, impreso = false }: { data: ReporteSemanal; impreso?: boolean }) {
+  const fecha = (valor: string | Date | null) => fechaSegun(valor, impreso ? "impreso" : "pantalla");
   const total = data.portafolio.total;
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -113,7 +114,7 @@ export function ReporteSemanalContenido({ data }: { data: ReporteSemanal }) {
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-2">
-        <StatTile label="Proyectos" value={data.portafolio.proyectos.length} foot={`Corte ${formatFechaCalendario(data.corte)}`} />
+        <StatTile label="Proyectos" value={data.portafolio.proyectos.length} foot={`Corte ${fecha(data.corte)}`} />
         <StatTile
           label="Avance real promedio"
           value={formatPct(total.tecnico.avance_real)}
