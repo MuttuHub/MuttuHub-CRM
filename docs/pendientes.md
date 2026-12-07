@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-03 · `main` en `765c7b39`
+**Corte:** 2026-12-03 · `main` en `b5b2418b`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -11,7 +11,7 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 
 | # | Qué | Estado en el código |
 |---|---|---|
-| 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza) | no hay un formateador único |
+| 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza): «05 oct 2026» en pantalla, «5 de octubre de 2026» en impresos, septiembre «sep» | En curso: formateador `src/lib/format/fechas.ts` y Proyectos hechos (#258). Faltan CRM, kanban/correo/impresión y la regla de ESLint (`odd/tasks/formato-fechas.md`) |
 | 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
 | 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
 
