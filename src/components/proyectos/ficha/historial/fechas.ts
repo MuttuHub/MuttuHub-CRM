@@ -1,12 +1,11 @@
-// Day headings and times of the redesigned Historial tab («Jueves 05 nov 2026», «9:50 p. m.»). The dates themselves
-// come from `src/lib/format/fechas.ts` (formato-fechas T2); this file only adds the weekday, the grouping key and the
-// time of an instant, all read in Bogotá time. Pure functions, no I/O.
+// Day headings and times of the redesigned Historial tab («Jueves 05 nov 2026», «9:50 p. m.»). The text comes from
+// `src/lib/format/fechas.ts` (formato-fechas T2, T5); this file only capitalises the weekday and keys the days, all read
+// in Bogotá time. Pure functions, no I/O.
 
-import { fechaInstante } from "@/lib/format/fechas";
+import { diaSemana, fechaInstante, horaInstante } from "@/lib/format/fechas";
+import { todayInBogota } from "@/lib/proyectos/weeks";
 
-const ZONA = "America/Bogota";
 const SIN_DATO = "—";
-const DIA_SEMANA = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: ZONA });
 
 function instante(valor: string): Date | null {
   const fecha = new Date(valor);
@@ -17,7 +16,7 @@ function instante(valor: string): Date | null {
 export function tituloDia(valor: string): string {
   const fecha = instante(valor);
   if (!fecha) return SIN_DATO;
-  const semana = DIA_SEMANA.format(fecha);
+  const semana = diaSemana(fecha);
   return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${fechaInstante(fecha)}`;
 }
 
@@ -25,14 +24,10 @@ export function tituloDia(valor: string): string {
 export function claveDia(valor: string): string {
   const fecha = instante(valor);
   if (!fecha) return "";
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit" }).format(
-    fecha,
-  );
+  return todayInBogota(fecha);
 }
 
 /** «9:50 p. m.» for an instant (Bogotá). */
 export function hora(valor: string): string {
-  const fecha = instante(valor);
-  if (!fecha) return SIN_DATO;
-  return fecha.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: ZONA });
+  return horaInstante(valor);
 }

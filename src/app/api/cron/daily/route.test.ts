@@ -423,13 +423,8 @@ describe("POST /api/cron/daily", () => {
 
   describe("V8 automation rules", () => {
     const DAY_MS = 86_400_000;
-    const bogotaDate = (date: Date) =>
-      new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Bogota",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(date);
+    // The Bogotá (UTC-5, no DST) calendar day of an instant, as the ISO key the job writes; no Intl (formato-fechas S5).
+    const bogotaDate = (date: Date) => new Date(date.getTime() - 5 * 3_600_000).toISOString().slice(0, 10);
 
     const reglas = (
       recordar: { activo: boolean; dias: number },

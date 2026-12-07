@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Header } from "./header"
 
 const { nav } = vi.hoisted(() => ({ nav: { pathname: "/" } }))
@@ -29,6 +29,20 @@ function renderHeader() {
 
 beforeEach(() => {
   nav.pathname = "/"
+})
+
+describe("Header greeting date (formato-fechas S1, S3, S4)", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("writes today in Bogotá in the short screen form, from the app's own names", () => {
+    // 02:00 UTC on Friday 07 Aug is still Thursday 06 Aug, 9 p. m., in Bogotá.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-07T02:00:00.000Z"))
+    renderHeader()
+    expect(screen.getByText(/^Jueves 06 ago/)).toBeTruthy()
+  })
 })
 
 describe("Header title", () => {

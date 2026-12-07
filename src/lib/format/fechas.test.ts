@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest"
 
-import { diaMes, fechaCalendario, fechaHora, fechaInstante, fechaLarga, fechaLargaHora, fechaSegun, mesAnio } from "./fechas"
+import {
+  diaMes,
+  diaSemana,
+  fechaCalendario,
+  fechaHora,
+  fechaInstante,
+  fechaLarga,
+  fechaLargaHora,
+  fechaSegun,
+  horaInstante,
+  mesAnio,
+} from "./fechas"
 
 // odd/tasks/formato-fechas.md — S1: «05 oct 2026» en toda la interfaz; «5 de octubre de 2026» en impresos y PDF.
 // S2: September is «sep». S3: never the runtime's ICU wording. S4: calendar dates in UTC, instants in Bogotá.
@@ -58,10 +69,41 @@ describe("fechaHora", () => {
   })
 })
 
+describe("horaInstante and diaSemana (S3: own wording, S4: Bogotá)", () => {
+  it.each([
+    ["2026-11-06T02:50:00.000Z", "9:50 p. m."],
+    ["2026-11-02T15:10:00.000Z", "10:10 a. m."],
+    ["2026-10-05T05:05:00.000Z", "12:05 a. m."],
+  ])("shows the Bogotá time of %j as %j", (valor, esperado) => {
+    expect(horaInstante(valor)).toBe(esperado)
+  })
+
+  it.each([
+    ["2026-11-06T02:50:00.000Z", "jueves"],
+    ["2026-11-02T15:10:00.000Z", "lunes"],
+    ["2026-11-04T12:00:00.000Z", "miércoles"],
+    ["2026-11-08T12:00:00.000Z", "domingo"],
+    ["2026-11-07T12:00:00.000Z", "sábado"],
+  ])("shows the Bogotá weekday of %j as %j", (valor, esperado) => {
+    expect(diaSemana(valor)).toBe(esperado)
+  })
+
+  it("shows «—» for an empty or invalid value", () => {
+    expect(horaInstante(null)).toBe("—")
+    expect(diaSemana("mañana")).toBe("—")
+  })
+})
+
 describe("diaMes and mesAnio", () => {
   it("shows a calendar day without the year", () => {
     expect(diaMes("2026-10-25")).toBe("25 oct")
     expect(diaMes("2026-09-03")).toBe("03 sep")
+  })
+
+  it("shows the Bogotá day of a real instant without the year when asked", () => {
+    expect(diaMes("2026-11-06T02:50:00.000Z", "instante")).toBe("05 nov")
+    expect(diaMes("2026-11-24T15:00:00.000Z", "instante")).toBe("24 nov")
+    expect(diaMes("mañana", "instante")).toBe("—")
   })
 
   it("shows a period YYYY-MM", () => {

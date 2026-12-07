@@ -88,10 +88,27 @@ export function fechaHora(valor: Valor): string {
   return p ? `${corta(p)}, ${hora12(p)}` : SIN_DATO
 }
 
-/** «25 oct» for a calendar date whose year is implied (a project's weeks, a chart axis). */
-export function diaMes(valor: Valor): string {
-  const p = partesCalendario(valor)
+/**
+ * «25 oct» for a date whose year is implied (a project's weeks, a chart axis, a notification). A calendar date by
+ * default; `instante` reads a real instant on the Bogotá calendar.
+ */
+export function diaMes(valor: Valor, origen: "calendario" | "instante" = "calendario"): string {
+  const p = origen === "calendario" ? partesCalendario(valor) : partesInstante(valor)
   return p ? `${dosDigitos(p.dia)} ${MESES_CORTOS[p.mes - 1]}` : SIN_DATO
+}
+
+/** «2:30 p. m.» for the Bogotá time of a real instant, 12-hour clock (A1). */
+export function horaInstante(valor: Valor): string {
+  const p = partesInstante(valor)
+  return p ? hora12(p) : SIN_DATO
+}
+
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] as const
+
+/** «jueves» (lowercase) for the Bogotá weekday of a real instant. */
+export function diaSemana(valor: Valor): string {
+  const p = partesInstante(valor)
+  return p ? DIAS_SEMANA[new Date(Date.UTC(p.anio, p.mes - 1, p.dia)).getUTCDay()] : SIN_DATO
 }
 
 /** «oct 2026» for a period `YYYY-MM`. */
