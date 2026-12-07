@@ -38,7 +38,8 @@ test("gerencia: first-contact date is human readable; «Crear proyecto» opens t
   const fecha = general.locator("dt", { hasText: "Fecha de primer contacto" }).locator("xpath=following-sibling::*[1]");
   const text = (await fecha.innerText()).trim();
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-  expect(text).toMatch(/^\d{1,2} de \p{L}+\.? de \d{4}$/u);
+  // S1: the client sheet shows the canonical short date («01 ago 2026»), never ISO and never the ICU wording.
+  expect(text).toMatch(/^\d{2} (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) \d{4}$/u);
 
   await dialog.getByRole("link", { name: "Crear proyecto" }).click();
   await expect(page).toHaveURL(/\/proyectos\/nuevo\?cliente=/);
