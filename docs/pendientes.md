@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-03 · `main` en `b5b2418b`
+**Corte:** 2026-12-07 · `main` en `e0a1d927`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -11,7 +11,7 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 
 | # | Qué | Estado en el código |
 |---|---|---|
-| 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza): «05 oct 2026» en pantalla, «5 de octubre de 2026» en impresos, septiembre «sep» | En curso: formateador `src/lib/format/fechas.ts`, Proyectos (#258), CRM (#260) y kanban/correo/impresión (rama `feat/formato-fechas-impresos`). Falta la regla de ESLint y sus restos (T5, `odd/tasks/formato-fechas.md`) |
+| 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza): «05 oct 2026» en pantalla, «5 de octubre de 2026» en impresos, septiembre «sep» | **Hecho**: formateador `src/lib/format/fechas.ts`, Proyectos (#258), CRM (#260), kanban/correo/impresión (#261) y la regla de ESLint con su guarda (#262). Detalle en `odd/tasks/formato-fechas.md` |
 | 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
 | 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
 
@@ -25,6 +25,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 2.2 | Prueba rápida en producción de posición propia y etiquetas. El e2e de #244 la cubre en local y en CI, no en producción | `docs/plan-trabajo-2026-11-28.md:9` |
 | 2.4 | Probar una invitación real en producción (T0) | `odd/tasks/po-2026-11-10-proyectos.md:297` |
 | 2.5 | EV-08: la Gestora vuelve a registrar el gasto de $938.000 | informe §3.1 |
+| 2.6 | Revisar en producción los dos cambios visibles de 1.4: el saludo del header («Jueves 06 ago») y las fechas del panel de notificaciones, que ahora leen el día de Bogotá (una entrega guardada a las 00:00Z muestra el día anterior) | #262 |
 
 ## 3. Proyectos
 
@@ -75,6 +76,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 6.5 | Verificación manual de T1, T3–T8, AJ-07 (caso de 6,7 pp), AJ-09 y AJ-10 (parte la cubre el e2e) | versión anterior de esta lista, filas 51-52 |
 | 6.6 | Borrar los clientes «sdd-invariant» de la base local | `odd/tasks/v2-ui-v6-base.md:207` |
 | 6.7 | `src/test/guard-utils.test.ts` «componentSources…» se pasa del timeout de 5 s cuando se corre la suite completa sobre `/mnt/c` (12,9 s); en CI pasa | sesión 2026-12-01 |
+| 6.8 | `e2e` no es un check requerido en `main` (la protección exige `unit` y `build`): un e2e rojo puede mergear, como pasó en #260. Decidir si se marca required | sesión 2026-12-07 |
 
 ## 7. Limpieza de código
 

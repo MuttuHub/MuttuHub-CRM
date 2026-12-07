@@ -18,6 +18,7 @@ import { Bell, CheckCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiDelete, apiGet, apiPatch } from "@/lib/api/http";
 import { ESTADO_TAREA_LABELS } from "@/lib/catalogs";
+import { diaMes } from "@/lib/format/fechas";
 import type { EstadoTarea, OrigenTarea } from "@prisma/client";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -90,13 +91,9 @@ const BUCKETS: { key: BucketKey; label: string; className: string }[] = [
   { key: "proximos3", label: "PRÓXIMOS 3 DÍAS", className: "text-ink-600" },
 ];
 
-/** "5 ago" — fecha corta es-CO sin puntos (T5 lo pasa a `diaMes`). */
+/** «05 ago»: el día de Bogotá de un instante, sin año (formato-fechas S1, S4). */
 function fechaCorta(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date
-    .toLocaleDateString("es-CO", { day: "numeric", month: "short" })
-    .replace(/\./g, "");
+  return diaMes(iso, "instante");
 }
 
 /** Origen del compromiso: los de CRM son "Compromiso", el resto "Tarea". */

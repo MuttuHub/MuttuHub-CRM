@@ -173,6 +173,8 @@ describe("NotificationPanel: grupo PROYECTOS (S6)", () => {
 
     await user.click(await screen.findByRole("button", { name: "Notificaciones, 1 sin leer" }))
     expect(screen.getByText("PROYECTOS")).toBeInTheDocument()
+    // formato-fechas S1/S4: the Bogotá day of the instant, «16 oct», from the app's own month names.
+    expect(screen.getByText("PRY-001 · 16 oct")).toBeInTheDocument()
     expect(screen.getByText("Gasto supera el asignado del rubro")).toBeInTheDocument()
     expect(screen.getByText(/PRY-001/)).toBeInTheDocument()
 

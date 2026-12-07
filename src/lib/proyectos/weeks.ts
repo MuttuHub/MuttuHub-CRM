@@ -126,17 +126,14 @@ export function projectPeriods(inicio: IsoDate, fin: IsoDate): Periodo[] {
   }
 }
 
-const BOGOTA_DATE = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Bogota",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-})
+/** America/Bogota is UTC-5 all year (no daylight saving since 1993). */
+const BOGOTA_OFFSET_MS = 5 * 60 * 60 * 1000
 
 /**
  * "Today" for every date rule in the module, in the America/Bogota calendar.
- * A UTC instant late at night is still the previous day in Colombia.
+ * A UTC instant late at night is still the previous day in Colombia. Plain arithmetic on the UTC parts, no `Intl`
+ * (formato-fechas S5): this is a key, not a display date.
  */
 export function todayInBogota(now: Date = new Date()): IsoDate {
-  return BOGOTA_DATE.format(now)
+  return new Date(now.getTime() - BOGOTA_OFFSET_MS).toISOString().slice(0, 10)
 }

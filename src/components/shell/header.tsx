@@ -7,6 +7,7 @@ import { PAGE_HEADERS, isProjectFichaPath } from "@/lib/nav";
 import { useCurrentUser, type CurrentUser } from "@/hooks/kanban";
 import { useTheme } from "@/hooks/use-theme";
 import { apiGet } from "@/lib/api/http";
+import { diaMes, diaSemana } from "@/lib/format/fechas";
 import { useSidebarStore } from "@/store/sidebar";
 import { RANGO_HEADER_LABELS, RANGO_OPCIONES, useFiltersStore, type RangoFiltro } from "@/store/filters";
 import {
@@ -23,16 +24,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-/** Today as "Jueves 6 de agosto" (es-CO, capitalised, no comma). */
+/** Today in Bogotá as «Jueves 06 ago» (short screen form, S1; the year is implied). */
 function fechaHoy(): string {
   const hoy = new Date();
-  const texto = hoy.toLocaleDateString("es-CO", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  const limpio = texto.replace(/,/g, "").trim();
-  return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+  const semana = diaSemana(hoy);
+  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${diaMes(hoy, "instante")}`;
 }
 
 /** Home subtitle: today's date plus real counts from the notifications snapshot. */
