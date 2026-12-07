@@ -32,6 +32,7 @@ describe("PrintReporteSemanal", () => {
     expect(screen.getByRole("heading", { name: "Reporte semanal" })).toBeInTheDocument()
     expect(screen.getAllByText("Ruta del emprendimiento").length).toBeGreaterThan(0)
     expect(screen.getByTestId("print-sheet-header")).toHaveTextContent("Interno · Gerencia")
+    expect(screen.getByText("Semana del 19 de octubre de 2026 al 25 de octubre de 2026")).toBeInTheDocument()
     expect(screen.getByTestId("print-sheet-footer")).toHaveTextContent("Muttu Hub · Reporte semanal")
     await waitFor(() => expect(screen.getByTestId("print-sheet-footer")).toHaveTextContent("por Mariana Ortiz"))
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1))

@@ -45,9 +45,9 @@ export function PrintReporteProyecto() {
           <header className="mb-6 border-b-2 border-ink-950 pb-4">
             <p className="font-display text-[13px] font-extrabold tracking-[0.14em] text-rose-500 uppercase">Muttu Hub</p>
             <h1 className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink-950">{titulo}</h1>
-            <p className="text-[13px] text-ink-600">{proyectoSubtitulo(data)}</p>
+            <p className="text-[13px] text-ink-600">{proyectoSubtitulo(data, "impreso")}</p>
           </header>
-          <ReporteProyectoContenido data={data} />
+          <ReporteProyectoContenido data={data} impreso />
         </>
       )}
     </PrintSheet>

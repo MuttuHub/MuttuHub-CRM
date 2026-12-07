@@ -51,6 +51,7 @@ describe("PrintReportes", () => {
     render(<PrintReportes />)
 
     expect(await screen.findByRole("heading", { name: "Reporte de tareas" })).toBeInTheDocument()
+    expect(screen.getByText(/generado el \d{1,2} de [a-záéíóú]+ de \d{4}/)).toBeInTheDocument()
     expect(screen.getByText("Tasa de cumplimiento")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Por persona" })).toBeInTheDocument()
     expect(screen.getByText("Laura")).toBeInTheDocument()

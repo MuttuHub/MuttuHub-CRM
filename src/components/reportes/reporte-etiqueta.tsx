@@ -13,7 +13,8 @@ import { NOTA_DIAS_SIN_INTERACCION, NOTA_ETIQUETAS, NOTA_TAREAS_PERIODO } from "
 import { Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
-import { ESTADO_PROYECTO_META, formatFechaCalendario } from "@/components/proyectos/project-display";
+import { ESTADO_PROYECTO_META } from "@/components/proyectos/project-display";
+import { fechaSegun, type ContextoFechas } from "@/lib/format/fechas";
 import { formatPct } from "@/components/proyectos/project-kpis-panel";
 import { EmptyBlock, InlineError, SELECT_CLASS } from "@/components/proyectos/ui";
 import { SemaforoChip } from "@/components/proyectos/semaforo-chip";
@@ -47,17 +48,21 @@ const SIN_INTERACCION = `Más de ${CONTACTO_DIAS_OPTIMO} días sin interacción`
 const formatMonto = (value: string | null): string => (value === null ? "—" : formatCOP(toCents(value)));
 
 /** «Del … al … · Corte …»: the period the user chose plus the cut-off of the project figures. */
-export function etiquetaPeriodo(data: Pick<ReporteEtiqueta, "periodo" | "corte">): string {
+export function etiquetaPeriodo(
+  data: Pick<ReporteEtiqueta, "periodo" | "corte">,
+  contexto: ContextoFechas = "pantalla",
+): string {
   const { desde, hasta } = data.periodo;
+  const fecha = (valor: string | null) => fechaSegun(valor, contexto);
   const periodo =
     desde && hasta
-      ? `Del ${formatFechaCalendario(desde)} al ${formatFechaCalendario(hasta)}`
+      ? `Del ${fecha(desde)} al ${fecha(hasta)}`
       : desde
-        ? `Desde el ${formatFechaCalendario(desde)}`
+        ? `Desde el ${fecha(desde)}`
         : hasta
-          ? `Hasta el ${formatFechaCalendario(hasta)}`
+          ? `Hasta el ${fecha(hasta)}`
           : "Todo el período";
-  return `${periodo} · Corte ${formatFechaCalendario(data.corte)}`;
+  return `${periodo} · Corte ${fecha(data.corte)}`;
 }
 
 /** The tab: tag and period filters, actions and the report. */
@@ -144,8 +149,15 @@ export function ReporteEtiquetaTab() {
   );
 }
 
-/** The report body, shared by the tab and the print view. */
-export function ReporteEtiquetaContenido({ data }: { data: ReporteEtiqueta }) {
+/** The report body, shared by the tab and the print view. `impreso` spells the dates out (S1). */
+export function ReporteEtiquetaContenido({
+  data,
+  impreso = false,
+}: {
+  data: ReporteEtiqueta;
+  impreso?: boolean;
+}) {
+  const fecha = (valor: string | Date | null) => fechaSegun(valor, impreso ? "impreso" : "pantalla");
   const { resumen } = data;
   // Commercial access is told by the payload: without it the opportunities come as null (S5).
   const comercial = data.oportunidades !== null;
@@ -159,7 +171,7 @@ export function ReporteEtiquetaContenido({ data }: { data: ReporteEtiqueta }) {
         <Titulo id="etiqueta-resumen">Resumen</Titulo>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
           <StatTile label="Clientes" value={resumen.clientes} />
-          <StatTile label="Proyectos" value={resumen.proyectos} foot={`Corte ${formatFechaCalendario(data.corte)}`} />
+          <StatTile label="Proyectos" value={resumen.proyectos} foot={`Corte ${fecha(data.corte)}`} />
           <StatTile label="Valor total" mono value={formatMonto(resumen.valor_total)} />
           <StatTile
             label="Ejecución presupuestal"
@@ -245,7 +257,7 @@ export function ReporteEtiquetaContenido({ data }: { data: ReporteEtiqueta }) {
                   <Numero>{c.proyectos}</Numero>
                   {comercial && <Numero>{"oportunidades_abiertas" in c ? c.oportunidades_abiertas : "—"}</Numero>}
                   <TableCell className="text-[12.5px]">
-                    {c.ultima_interaccion ? formatFechaCalendario(c.ultima_interaccion) : "Sin interacciones"}
+                    {c.ultima_interaccion ? fecha(c.ultima_interaccion) : "Sin interacciones"}
                   </TableCell>
                 </TableRow>
               ))}
@@ -300,7 +312,7 @@ export function ReporteEtiquetaContenido({ data }: { data: ReporteEtiqueta }) {
             <TableBody>
               {data.bitacora.map((b) => (
                 <TableRow key={b.id}>
-                  <TableCell className="font-mono text-[12px] whitespace-nowrap tabular-nums">{formatFechaCalendario(b.fecha)}</TableCell>
+                  <TableCell className="font-mono text-[12px] whitespace-nowrap tabular-nums">{fecha(b.fecha)}</TableCell>
                   <TableCell className="text-[12.5px]">{b.cliente.nombre}</TableCell>
                   <TableCell className="text-[12.5px]">{TIPO_INTERACCION_LABELS[b.tipo]}</TableCell>
                   <TableCell className="max-w-[320px] text-[12.5px] whitespace-normal">{b.texto}</TableCell>
@@ -333,7 +345,7 @@ export function ReporteEtiquetaContenido({ data }: { data: ReporteEtiqueta }) {
                   <TableCell className="text-[12.5px]">{ESTADO_TAREA_LABELS[t.estado].label}</TableCell>
                   <TableCell className="text-[12.5px] whitespace-nowrap">
                     <span className="font-mono text-[12px] tabular-nums">
-                      {t.fecha_entrega ? formatFechaCalendario(t.fecha_entrega) : "Sin fecha"}
+                      {t.fecha_entrega ? fecha(t.fecha_entrega) : "Sin fecha"}
                     </span>
                     {t.vencida && (
                       <span className="ml-2 rounded-full bg-destructivo/15 px-2 py-0.5 text-[11px] font-bold text-destructivo">

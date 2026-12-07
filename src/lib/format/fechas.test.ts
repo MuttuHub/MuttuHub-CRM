@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { diaMes, fechaCalendario, fechaHora, fechaInstante, fechaLarga, mesAnio } from "./fechas"
+import { diaMes, fechaCalendario, fechaHora, fechaInstante, fechaLarga, fechaLargaHora, fechaSegun, mesAnio } from "./fechas"
 
 // odd/tasks/formato-fechas.md — S1: «05 oct 2026» en toda la interfaz; «5 de octubre de 2026» en impresos y PDF.
 // S2: September is «sep». S3: never the runtime's ICU wording. S4: calendar dates in UTC, instants in Bogotá.
@@ -78,5 +78,29 @@ describe("fechaLarga (impresos y PDF)", () => {
 
   it("reads an instant in Bogotá when asked", () => {
     expect(fechaLarga("2026-10-06T03:00:00.000Z", "instante")).toBe("5 de octubre de 2026")
+  })
+})
+
+describe("fechaLargaHora (pie de las páginas impresas)", () => {
+  it("adds the Bogotá time in the 12-hour clock", () => {
+    expect(fechaLargaHora("2026-10-06T03:00:00.000Z")).toBe("5 de octubre de 2026, 10:00 p. m.")
+    expect(fechaLargaHora("2026-10-05T05:00:00.000Z")).toBe("5 de octubre de 2026, 12:00 a. m.")
+  })
+
+  it("shows «—» for a missing or impossible value", () => {
+    expect(fechaLargaHora(null)).toBe("—")
+    expect(fechaLargaHora("no-es-fecha")).toBe("—")
+  })
+})
+
+describe("fechaSegun (S1: pantalla corta, impreso largo)", () => {
+  it("writes the short form on screen and the long one on paper", () => {
+    expect(fechaSegun("2026-10-05", "pantalla")).toBe("05 oct 2026")
+    expect(fechaSegun("2026-10-05", "impreso")).toBe("5 de octubre de 2026")
+  })
+
+  it("reads a real instant in Bogotá when asked", () => {
+    expect(fechaSegun("2026-10-06T03:00:00.000Z", "pantalla", "instante")).toBe("05 oct 2026")
+    expect(fechaSegun("2026-10-06T03:00:00.000Z", "impreso", "instante")).toBe("5 de octubre de 2026")
   })
 })

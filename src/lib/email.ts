@@ -8,6 +8,7 @@ import type { Usuario } from "@prisma/client";
 import type { AlertBuckets, AlertItem } from "@/lib/alerts";
 import type { SinContactoItem } from "@/lib/automatizaciones/reglas";
 import { resolveEmailTransport, type SendResult } from "@/lib/email/sender";
+import { fechaCalendario } from "@/lib/format/fechas";
 
 export { RESEND_ENDPOINT } from "@/lib/email/resend";
 export const DAILY_SUBJECT = "Muttu Hub · Resumen diario";
@@ -25,7 +26,7 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** "2026-08-07" (local del servidor — coincidente con el engine). */
+/** "2026-08-07" (local del servidor — coincidente con el engine). Clave de idempotencia, no fecha de pantalla. */
 export function fechaCorta(fecha: Date): string {
   const y = fecha.getFullYear();
   const m = String(fecha.getMonth() + 1).padStart(2, "0");
@@ -67,7 +68,7 @@ function renderSeccion(seccion: Seccion): string {
               <span style="color:${seccion.color}">${estadoLabel(it.estado)}</span></div>
             <div style="font-size:12px;color:#667085;margin-top:4px">
               ${it.cliente_nombre ? `Cliente: ${escapeHtml(it.cliente_nombre)} · ` : ""}
-              Responsable: ${escapeHtml(it.responsable_nombre)} · Entrega: ${fechaCorta(it.fecha_entrega)}
+              Responsable: ${escapeHtml(it.responsable_nombre)} · Entrega: ${fechaCalendario(it.fecha_entrega)}
             </div>
           </td>
         </tr>`,
@@ -96,7 +97,7 @@ function diasTexto(dias: number): string {
 
 function ultimoContactoTexto(item: SinContactoItem): string {
   if (item.ultimo_contacto === null || item.dias_sin_gestion === null) return "Sin contacto registrado";
-  return `Último contacto: ${fechaCorta(item.ultimo_contacto)} (hace ${diasTexto(item.dias_sin_gestion)})`;
+  return `Último contacto: ${fechaCalendario(item.ultimo_contacto)} (hace ${diasTexto(item.dias_sin_gestion)})`;
 }
 
 function renderSinContacto(dias: number, items: SinContactoItem[]): string {

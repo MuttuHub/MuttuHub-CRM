@@ -104,10 +104,10 @@ describe("V8 digest sections and rule e-mails", () => {
     });
     expect(html).toContain("Compromisos que vencen en 2 días");
     expect(html).toContain("Enviar &lt;propuesta&gt;");
-    expect(html).toContain("Entrega: 2026-01-03");
+    expect(html).toContain("Entrega: 03 ene 2026");
     expect(html).toContain("Aliados con 30 días o más sin contacto");
     expect(html).toContain("Fundación &amp; Uno");
-    expect(html).toContain("Último contacto: 2025-11-20 (hace 42 días)");
+    expect(html).toContain("Último contacto: 20 nov 2025 (hace 42 días)");
     expect(html).toContain("Sin contacto registrado");
   });
 
@@ -129,7 +129,7 @@ describe("V8 digest sections and rule e-mails", () => {
 
     const sinContacto = buildSinContactoEmail(cliente, 30);
     expect(sinContacto.subject).toBe("Muttu Hub · Fundación & Uno lleva 30 días o más sin contacto");
-    expect(sinContacto.html).toContain("Último contacto: 2025-11-20 (hace 42 días)");
+    expect(sinContacto.html).toContain("Último contacto: 20 nov 2025 (hace 42 días)");
   });
 });
 

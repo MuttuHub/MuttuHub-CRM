@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ESTADO_TAREA_LABELS } from "@/lib/catalogs";
+import { diaMes } from "@/lib/format/fechas";
 import { useTaskReport, buildTaskQueryString, useCurrentUser, type ReportFilters } from "@/hooks/kanban";
 import {
   BarRow,
@@ -384,12 +385,8 @@ function CargaSemanalCard({ carga }: { carga: { semana: string; cantidad: number
   const total = carga.reduce((acc, c) => acc + c.cantidad, 0);
   if (carga.length === 0) return null;
 
-  const primera = new Date(carga[0].semana);
-  const ultima = new Date(carga[carga.length - 1].semana);
-  const rangoLabel =
-    primera.toLocaleDateString("es-CO", { day: "numeric", month: "short" }) +
-    " – " +
-    ultima.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
+  // Las semanas llegan como días `YYYY-MM-DD`: el rótulo los lee en UTC, sin depender del ICU del runtime (S3).
+  const rangoLabel = diaMes(carga[0].semana) + " – " + diaMes(carga[carga.length - 1].semana);
 
   return (
     <section className="surface p-5 lg:p-6">
@@ -416,8 +413,7 @@ function TendenciaCierreCard({ tendencia }: { tendencia: { semana: string; canti
   // sobre completed_at (PR 21), la marca REAL — no una línea rotulada "cierres
   // por semana" que en realidad grafica "tareas editadas por semana".
   const total = tendencia.reduce((acc, t) => acc + t.cantidad, 0);
-  const ultima = new Date(tendencia[tendencia.length - 1].semana);
-  const ultimaLabel = ultima.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
+  const ultimaLabel = diaMes(tendencia[tendencia.length - 1].semana);
 
   return (
     <section className="surface p-5 lg:p-6">

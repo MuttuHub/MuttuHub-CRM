@@ -228,7 +228,7 @@ describe("RequiereAtencion («Qué falta»)", () => {
     const fila = await screen.findByTestId("atencion-actividad_atrasada")
     expect(fila).toHaveTextContent("Actividad vencida")
     expect(await within(fila).findByText("1.3 Acompañamiento técnico a las unidades")).toBeInTheDocument()
-    // Same calendar format as the rest of the ficha (`formatFechaCalendario`).
+    // Same calendar format as the rest of the ficha (`fechaCalendario`).
     expect(fila).toHaveTextContent("Venció el 25 oct 2026 sin llegar a su meta.")
     expect(await within(fila).findByText(/Le toca a Andrés Torres/)).toBeInTheDocument()
 

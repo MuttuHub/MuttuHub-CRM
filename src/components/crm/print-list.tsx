@@ -16,7 +16,7 @@ import {
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
 import { esVencida, formatCOP, type ClientListResponse } from "@/hooks/crm";
-import { fechaInstante } from "@/lib/format/fechas";
+import { fechaInstante, fechaLarga } from "@/lib/format/fechas";
 import { apiGet, ApiError } from "@/lib/api/http";
 
 type LoadState =
@@ -293,9 +293,5 @@ function PrintError({
 }
 
 function fechaDelDia(): string {
-  return new Date().toLocaleDateString("es-CO", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return fechaLarga(new Date(), "instante");
 }
