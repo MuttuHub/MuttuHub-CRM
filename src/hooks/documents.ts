@@ -754,16 +754,6 @@ export function useDocumentActivity(params: {
 
 /* ── Formatting helpers ────────────────────────────────────────────────── */
 
-/** "5 jul 2026" (sin cero inicial ni punto del mes corto). */
-export function formatVersionFecha(value: string | Date | null | undefined): string {
-  if (!value) return "—";
-  const d = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(d.getTime())) return "—";
-  return d
-    .toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })
-    .replace(/\./g, "");
-}
-
 /* ── Download helpers (fetch-blob -> anchor; covers the 302 redirect) ──── */
 
 export function extensionOf(tipoArchivo: string | null | undefined): string | null {

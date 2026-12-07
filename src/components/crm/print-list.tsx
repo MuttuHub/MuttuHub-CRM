@@ -15,12 +15,8 @@ import {
   PRIORIDAD_CLIENTE_LABELS,
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
-import {
-  esVencida,
-  formatCOP,
-  formatFecha,
-  type ClientListResponse,
-} from "@/hooks/crm";
+import { esVencida, formatCOP, type ClientListResponse } from "@/hooks/crm";
+import { fechaInstante } from "@/lib/format/fechas";
 import { apiGet, ApiError } from "@/lib/api/http";
 
 type LoadState =
@@ -232,7 +228,7 @@ function TablaClientes({ items }: { items: ClientListResponse["items"] }) {
               <td className="py-2.5 align-top">
                 {c.next_compromiso ? (
                   <span className={vencido ? "font-bold text-destructivo" : ""}>
-                    {formatFecha(c.next_compromiso.fecha_entrega)}
+                    {fechaInstante(c.next_compromiso.fecha_entrega)}
                     {vencido && " · vencido"}
                   </span>
                 ) : (

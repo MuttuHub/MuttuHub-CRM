@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusChip } from "@/components/ui/status-chip";
-import { formatFechaHora, iniciales, useInteractions } from "@/hooks/crm";
+import { iniciales, useInteractions } from "@/hooks/crm";
+import { fechaHora } from "@/lib/format/fechas";
 
 /** Spanish label per TipoInteraccion, shared with the dialog and the bitácora. */
 export const TIPO_INTERACCION_LABELS: Record<TipoInteraccion, string> = {
@@ -136,7 +137,7 @@ export function InteraccionesFeed() {
                   </>
                 )}
                 <span className="ml-auto font-mono text-[11.5px] text-ink-500">
-                  {formatFechaHora(e.created_at)}
+                  {fechaHora(e.created_at)}
                 </span>
               </div>
 

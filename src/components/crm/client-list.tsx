@@ -56,16 +56,8 @@ import {
 } from "@/lib/catalogs";
 import { useTaskTags } from "@/hooks/admin";
 import type { EstadoCliente, PrioridadCliente, TipoCliente } from "@prisma/client";
-import {
-  esVencida,
-  formatCOP,
-  formatFecha,
-  useClients,
-  useUsers,
-  type ClientFilters,
-  type ClientListResponse,
-  type ClientListRow,
-} from "@/hooks/crm";
+import { esVencida, formatCOP, useClients, useUsers, type ClientFilters, type ClientListResponse, type ClientListRow } from "@/hooks/crm";
+import { fechaCalendario, fechaInstante } from "@/lib/format/fechas";
 import {
   InitialsAvatar,
   PrioridadChip,
@@ -241,15 +233,10 @@ type ActiveChip = { key: keyof LocalFilters; label: string };
 
 const chipNumberFormatter = new Intl.NumberFormat("es-CO");
 
-/** "12/08" — compact day/month, matching the date inputs' display. */
+/** "12 ago 2026" — `desde`/`hasta` come from `<input type="date">` as calendar days (YYYY-MM-DD). */
 function chipFechaCorta(iso: string): string {
-  // `desde`/`hasta` come from `<input type="date">` as YYYY-MM-DD: read the parts, because
-  // `new Date("YYYY-MM-DD")` is UTC midnight and shows the previous day in UTC-5.
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (parts) return `${parts[3]}/${parts[2]}`;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit" });
+  const texto = fechaCalendario(iso);
+  return texto === "—" ? iso : texto;
 }
 
 function chipValor(v: string): string {
@@ -1074,7 +1061,7 @@ function ClientListView({
                   )}
                 >
                   {cliente.next_compromiso
-                    ? formatFecha(cliente.next_compromiso.fecha_entrega)
+                    ? fechaInstante(cliente.next_compromiso.fecha_entrega)
                     : "—"}
                 </span>
                 {nextVencido && (
@@ -1247,7 +1234,7 @@ function ClientTableView({
                       nextVencido ? "font-bold text-destructivo" : "text-ink-600",
                     )}
                   >
-                    {formatFecha(cliente.next_compromiso.fecha_entrega)}
+                    {fechaInstante(cliente.next_compromiso.fecha_entrega)}
                     {nextVencido && " · Vencido"}
                   </span>
                 ) : (
@@ -1260,12 +1247,12 @@ function ClientTableView({
                 </p>
                 {cliente.ultimo_contacto && (
                   <p className="font-mono text-[11px] text-ink-500 tabular-nums">
-                    {formatFecha(cliente.ultimo_contacto)}
+                    {fechaInstante(cliente.ultimo_contacto)}
                   </p>
                 )}
               </TableCell>
               <TableCell className="font-mono text-[12px] text-ink-600 tabular-nums">
-                {formatFecha(cliente.updated_at)}
+                {fechaInstante(cliente.updated_at)}
               </TableCell>
             </TableRow>
           );
@@ -1360,7 +1347,7 @@ function ClientCard({
                   nextVencido ? "font-bold text-destructivo" : "text-ink-600",
                 )}
               >
-                {formatFecha(cliente.next_compromiso.fecha_entrega)}
+                {fechaInstante(cliente.next_compromiso.fecha_entrega)}
                 {nextVencido && (
                   <span className="inline-flex h-[19px] items-center rounded-full bg-destructivo-bg px-2 text-[10px] font-bold text-destructivo">
                     Vencido

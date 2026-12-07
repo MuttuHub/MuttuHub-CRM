@@ -13,7 +13,8 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { EstadoTarea, FaseOportunidad } from "@prisma/client";
 import { cn } from "@/lib/utils";
-import { esVencida, formatFecha } from "@/hooks/crm";
+import { esVencida } from "@/hooks/crm";
+import { fechaInstante } from "@/lib/format/fechas";
 import { useSubtareas } from "@/hooks/kanban";
 import { PrioridadChip } from "@/components/crm/shared";
 
@@ -165,7 +166,7 @@ function TaskDate({ fecha }: { fecha: string | null }) {
   const vencida = esVencida(fecha);
   return (
     <span className={cn("tabular-nums", vencida && "font-semibold text-destructivo")}>
-      {formatFecha(fecha)}
+      {fechaInstante(fecha)}
       {vencida && " · vencida"}
     </span>
   );

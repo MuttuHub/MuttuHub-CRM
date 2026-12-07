@@ -25,6 +25,7 @@ type Valor = string | Date | null | undefined
 type Partes = { anio: number; mes: number; dia: number; hora: number; minuto: number }
 
 const CALENDARIO = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/
+const INSTANTE_UTC = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 
 /** A calendar date (`YYYY-MM-DD`, or a `@db.Date` read as UTC midnight): its UTC parts, or null for an impossible day. */
 function partesCalendario(valor: Valor): Partes | null {
@@ -32,7 +33,9 @@ function partesCalendario(valor: Valor): Partes | null {
     if (Number.isNaN(valor.getTime())) return null
     return { anio: valor.getUTCFullYear(), mes: valor.getUTCMonth() + 1, dia: valor.getUTCDate(), hora: 0, minuto: 0 }
   }
-  const match = typeof valor === "string" ? CALENDARIO.exec(valor.trim()) : null
+  const texto = typeof valor === "string" ? valor.trim() : ""
+  // A full ISO instant in UTC (a `DateTime` column filled from a date input) counts by its UTC day, as a Date does.
+  const match = CALENDARIO.exec(texto) ?? INSTANTE_UTC.exec(texto)
   if (!match) return null
   const [anio, mes, dia] = [Number(match[1]), Number(match[2]), Number(match[3])]
   const fecha = new Date(Date.UTC(anio, mes - 1, dia))

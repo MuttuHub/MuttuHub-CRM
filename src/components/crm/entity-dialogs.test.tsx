@@ -129,7 +129,7 @@ describe("OportunidadLifecycleDialog", () => {
 
     expect(screen.getByText("Prospección")).toBeInTheDocument()
     expect(screen.getAllByText(/Ganada/i).length).toBeGreaterThan(0)
-    expect(screen.getByText("05 de ene de 2026")).toBeInTheDocument()
+    expect(screen.getByText("05 ene 2026")).toBeInTheDocument()
   })
 
   it("shows the Convertir action when estado is GANADA, fase is PROSPECCION, and not read-only", () => {

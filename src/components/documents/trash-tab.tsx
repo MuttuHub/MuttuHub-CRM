@@ -20,12 +20,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { CurrentUser } from "@/hooks/kanban";
-import {
-  formatVersionFecha,
-  isDuplicateTitleConflict,
-  useRestoreDocument,
-  useTrashedDocuments,
-} from "@/hooks/documents";
+import { isDuplicateTitleConflict, useRestoreDocument, useTrashedDocuments } from "@/hooks/documents";
+import { fechaInstante } from "@/lib/format/fechas";
 import {
   canWriteDocument,
   WRITE_DENIED_REASON,
@@ -138,7 +134,7 @@ export function TrashTab({ user }: { user: CurrentUser | null | undefined }) {
                       </span>
                     </TableCell>
                     <TableCell className="text-[12.5px] whitespace-nowrap text-ink-800">
-                      {formatVersionFecha(doc.deleted_at)}
+                      {fechaInstante(doc.deleted_at)}
                     </TableCell>
                     <TableCell className="text-[12.5px] text-ink-700">
                       {doc.eliminado_por_nombre ?? "—"}

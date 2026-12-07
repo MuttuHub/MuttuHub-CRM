@@ -52,32 +52,8 @@ import {
   ROL_CONTACTO_LABELS,
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
-import {
-  esVencida,
-  formatCOP,
-  formatFecha,
-  formatFechaDia,
-  formatFechaHora,
-  iniciales,
-  useAddLogEntry,
-  useBitacora,
-  useClientDetail,
-  useContacts,
-  useDeleteClient,
-  useDeleteContacto,
-  useDeleteOportunidad,
-  useDeleteTarea,
-  useOpportunities,
-  useTasksByClient,
-  useUpdateClient,
-  useUpdateTareaStatus,
-  useUsers,
-  type ClientDetail,
-  type ClientInput,
-  type Contacto,
-  type Oportunidad,
-  type TaskItem,
-} from "@/hooks/crm";
+import { esVencida, formatCOP, iniciales, useAddLogEntry, useBitacora, useClientDetail, useContacts, useDeleteClient, useDeleteContacto, useDeleteOportunidad, useDeleteTarea, useOpportunities, useTasksByClient, useUpdateClient, useUpdateTareaStatus, useUsers, type ClientDetail, type ClientInput, type Contacto, type Oportunidad, type TaskItem } from "@/hooks/crm";
+import { fechaCalendario, fechaHora, fechaInstante } from "@/lib/format/fechas";
 import {
   FieldValue,
   InitialsAvatar,
@@ -98,12 +74,7 @@ import {
   TIPO_INTERACCION_ORDER,
   TIPO_INTERACCION_TONES,
 } from "@/components/crm/interacciones-feed";
-import {
-  downloadActiveVersion,
-  extensionOf,
-  formatVersionFecha,
-  useDocuments,
-} from "@/hooks/documents";
+import { downloadActiveVersion, extensionOf, useDocuments } from "@/hooks/documents";
 
 type DeleteTarget = { ref: "contacto" | "oportunidad" | "tarea"; id: string } | null;
 
@@ -459,7 +430,7 @@ function SheetHeaderContent({
             <CalendarClock className="size-3.5" strokeWidth={1.9} />
             Próximo compromiso:{" "}
             {cliente.next_compromiso.fecha_entrega
-              ? formatFecha(cliente.next_compromiso.fecha_entrega)
+              ? fechaInstante(cliente.next_compromiso.fecha_entrega)
               : `${cliente.next_compromiso.titulo} · sin fecha`}
             {vencido && " · Vencido"}
           </span>
@@ -467,7 +438,7 @@ function SheetHeaderContent({
           <span className="text-ink-500">Sin compromisos abiertos</span>
         )}
         <span className="ml-auto font-mono text-[11.5px] text-ink-500">
-          Actualizado {formatFechaHora(cliente.updated_at)}
+          Actualizado {fechaHora(cliente.updated_at)}
         </span>
       </div>
     </div>
@@ -747,7 +718,7 @@ function InlineDate({
         <div className="min-w-0">
           <dt id={labelId} className={INLINE_LABEL_CLASS}>{label}</dt>
           <p className="mt-1 px-1.5 py-0.5 text-[13.5px] leading-snug text-ink-900">
-            {formatFechaDia(value)}
+            {fechaCalendario(value)}
           </p>
         </div>
       );
@@ -764,7 +735,7 @@ function InlineDate({
           aria-describedby={labelId}
           className={INLINE_DISPLAY_CLASS}
         >
-          <span className="min-w-0 flex-1 whitespace-pre-wrap">{formatFechaDia(value)}</span>
+          <span className="min-w-0 flex-1 whitespace-pre-wrap">{fechaCalendario(value)}</span>
           <Pencil
             className="mt-0.5 size-3 shrink-0 text-ink-400 opacity-0 group-hover:opacity-100"
             strokeWidth={2}
@@ -1134,7 +1105,7 @@ function OportunidadesTab({
                     <span className="font-mono font-medium text-ink-800">
                       {formatCOP(o.valor_estimado_cop)}
                     </span>
-                    <span>Última gestión: {formatFechaDia(o.fecha_ultima_gestion)}</span>
+                    <span>Última gestión: {fechaCalendario(o.fecha_ultima_gestion)}</span>
                   </p>
                   <EtiquetasChips etiquetas={o.etiquetas} className="mt-2" />
                 </div>
@@ -1283,7 +1254,7 @@ function CompromisosTab({
                     )}
                   >
                     {t.fecha_entrega
-                      ? `${formatFecha(t.fecha_entrega)}${vencida && abierta ? " · Vencido" : ""}`
+                      ? `${fechaInstante(t.fecha_entrega)}${vencida && abierta ? " · Vencido" : ""}`
                       : "Sin fecha límite"}
                   </p>
                 </div>
@@ -1440,7 +1411,7 @@ function BitacoraTab({ clientId, readOnly }: { clientId: string; readOnly?: bool
                 </span>
                 <span className="text-[11.5px] font-semibold text-ink-800">{e.autor_nombre}</span>
                 <span aria-hidden="true" className="text-[11.5px] text-ink-500">·</span>
-                <span className="font-mono text-[11.5px] text-ink-500">{formatFechaHora(e.created_at)}</span>
+                <span className="font-mono text-[11.5px] text-ink-500">{fechaHora(e.created_at)}</span>
               </div>
               <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-ink-800">
                 {e.texto}
@@ -1518,7 +1489,7 @@ function DocumentosTab({ clientId, readOnly }: { clientId: string; readOnly?: bo
                 </p>
                 <p className="text-[12px] text-ink-600">
                   {doc.version_activa
-                    ? `v${doc.version_activa.numero_version} · ${formatVersionFecha(doc.version_activa.created_at)}`
+                    ? `v${doc.version_activa.numero_version} · ${fechaInstante(doc.version_activa.created_at)}`
                     : "sin versión"}
                 </p>
               </div>

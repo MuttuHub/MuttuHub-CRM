@@ -76,7 +76,7 @@ describe("PrintFicha — Oportunidades", () => {
     render(<PrintFicha clientId="c1" />)
 
     const line = await screen.findByText(/última gestión:/)
-    expect(line).toHaveTextContent("01 de ago de 2026")
+    expect(line).toHaveTextContent("01 ago 2026")
   })
 })
 

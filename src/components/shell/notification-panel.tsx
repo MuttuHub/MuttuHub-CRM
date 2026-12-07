@@ -90,7 +90,7 @@ const BUCKETS: { key: BucketKey; label: string; className: string }[] = [
   { key: "proximos3", label: "PRÓXIMOS 3 DÍAS", className: "text-ink-600" },
 ];
 
-/** "5 ago" — fecha corta es-CO sin puntos (mismo criterio que formatVersionFecha). */
+/** "5 ago" — fecha corta es-CO sin puntos (T5 lo pasa a `diaMes`). */
 function fechaCorta(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";

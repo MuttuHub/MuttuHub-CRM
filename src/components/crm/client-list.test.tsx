@@ -51,7 +51,7 @@ vi.mock("next/navigation", () => ({
 }))
 
 // Partial mock: the data hooks are replaced, the pure helpers (esVencida, formatCOP,
-// formatFecha, iniciales) stay real so their assertions exercise the production logic.
+// iniciales) stay real so their assertions exercise the production logic.
 vi.mock("@/hooks/crm", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/crm")>()),
   useClients: (...args: Parameters<typeof useClientsMock>) => useClientsMock(...args),
@@ -458,8 +458,8 @@ expect(useClientsMock).toHaveBeenLastCalledWith({
     searchParamsMap.set("desde", "2026-08-01")
     searchParamsMap.set("hasta", "2026-09-01")
     render(<ClientList />)
-    expect(screen.getByText("Desde: 01/08")).toBeInTheDocument()
-    expect(screen.getByText("Hasta: 01/09")).toBeInTheDocument()
+    expect(screen.getByText("Desde: 01 ago 2026")).toBeInTheDocument()
+    expect(screen.getByText("Hasta: 01 sep 2026")).toBeInTheDocument()
   })
 
   it("shows the plural-only-count Filtros button when nothing is active", () => {
