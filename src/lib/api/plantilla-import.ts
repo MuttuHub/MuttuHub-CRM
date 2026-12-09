@@ -553,7 +553,7 @@ type EstructuraReader = Pick<
 >;
 
 /** A live budget line, matched by activity code + rubro code. A legacy line has no activity. */
-type LineaViva = {
+export type LineaViva = {
   id: string;
   actividadId: string | null;
   actividadCodigo: string | null;
@@ -564,7 +564,7 @@ type LineaViva = {
 };
 
 /** The project's live (not soft-deleted) structure and its budget lines. */
-async function leerViva(
+export async function leerViva(
   client: EstructuraReader,
   proyectoId: string,
 ): Promise<{ viva: EstructuraViva; lineas: LineaViva[] }> {
@@ -757,7 +757,7 @@ type LineaPedida = PlanImportacion["presupuesto"][number];
 type LineaCasada = { viva: LineaViva; pedida: LineaPedida };
 
 /** S2: the plan's budget lines against the live ones, by activity code + rubro; legacy lines are always kept. */
-function fusionarLineas(pedidas: readonly LineaPedida[], vivas: readonly LineaViva[]) {
+export function fusionarLineas(pedidas: readonly LineaPedida[], vivas: readonly LineaViva[]) {
   const claveLinea = (actividadCodigo: string, rubroCodigo: string) => `${claveCodigo(actividadCodigo)}|${rubroCodigo}`;
   const porClave = new Map<string, LineaViva>();
   for (const viva of vivas) {

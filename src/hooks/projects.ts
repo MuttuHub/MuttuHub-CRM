@@ -2914,7 +2914,10 @@ export function useRequestModification(projectId: string): UseMutationResult<Pro
   });
 }
 
-/** Aprueba una solicitud: crea la versión N y cambia presupuesto, programación y estructura. */
+/**
+ * Aprueba una solicitud: crea la versión N y cambia presupuesto, programación y estructura. Una plantilla (3.14)
+ * también crea y quita objetivos, líneas estratégicas y municipios (estos dos viajan en la ficha del proyecto).
+ */
 export function useApproveModification(projectId: string): UseMutationResult<unknown, Error, string> {
   const qc = useQueryClient();
   return useMutation({
@@ -2930,6 +2933,7 @@ export function useApproveModification(projectId: string): UseMutationResult<unk
         projectQueryKeys.versions(projectId),
         ["projects", "version-compare", projectId],
         projectQueryKeys.detail(projectId),
+        projectQueryKeys.objectives(projectId),
         projectQueryKeys.activities(projectId),
         projectQueryKeys.deliverables(projectId),
         projectQueryKeys.indicators(projectId),

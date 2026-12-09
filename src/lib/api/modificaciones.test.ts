@@ -10,7 +10,7 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/api/versiones", () => ({ loadLiveProyecto: mocks.loadLive }));
 vi.mock("@/lib/settings", () => ({ getSemaforoParametrosV2: vi.fn(async () => mocks.parametros) }));
 
-import { MODIFICACION_SCHEMA, evaluarSolicitud, loadEjecutadoPorLinea } from "./modificaciones";
+import { MODIFICACION_SCHEMA, evaluarSolicitud, loadEjecutadoPorLinea, loadHistorialPlantilla, planDeSolicitud } from "./modificaciones";
 
 const lineaDe = (codigo: string | null, actividad: string | null = null) => ({
   rubro: { codigo },
@@ -169,5 +169,72 @@ describe("MODIFICACION_SCHEMA", () => {
     });
     expect(resultado.success).toBe(false);
     expect(resultado.error?.issues[0]?.message).toBe("El tipo de modificación no es válido.");
+  });
+});
+
+// 3.14 T3: what the approval of a PLANTILLA request reads besides the live project.
+describe("loadHistorialPlantilla", () => {
+  it("keys the recorded history by business code and reads E like the manual path", async () => {
+    const lista = (filas: unknown[]) => ({ findMany: vi.fn(async () => filas) });
+    const client = {
+      gasto: lista([gasto("R01", "250", "1.1")]),
+      actividad: lista([{ codigo: "1.1" }, { codigo: "2.1" }]),
+      lineaPresupuestal: lista([lineaDe("R01", "1.1"), lineaDe("R09"), lineaDe(null, "1.1")]),
+      entregable: lista([{ codigo: "1.1-E1" }]),
+      indicador: lista([{ codigo: "IND-01" }]),
+    };
+    const historial = await loadHistorialPlantilla(client as never, "pry-1");
+    expect(historial).toEqual({
+      ejecutado: new Map([["1.1|R01", BigInt(25000)]]),
+      actividades: ["1.1", "2.1"],
+      lineas: ["1.1|R01", "R09"],
+      entregables: ["1.1-E1"],
+      indicadores: ["IND-01"],
+    });
+    // Voided records count too: no filter on their estado, only live structure rows.
+    expect(client.actividad.findMany).toHaveBeenCalledWith({
+      where: {
+        proyecto_id: "pry-1",
+        deleted_at: null,
+        OR: [
+          { gastos_cerrados_at: { not: null } },
+          { reportes: { some: {} } },
+          { beneficiarios: { some: {} } },
+          { lineas: { some: { OR: [{ gastos: { some: {} } }, { repartos: { some: {} } }] } } },
+        ],
+      },
+      select: { codigo: true },
+    });
+    expect(client.lineaPresupuestal.findMany).toHaveBeenCalledWith({
+      where: { proyecto_id: "pry-1", OR: [{ gastos: { some: {} } }, { repartos: { some: {} } }] },
+      select: { rubro: { select: { codigo: true } }, actividad: { select: { codigo: true } } },
+    });
+    expect(client.entregable.findMany).toHaveBeenCalledWith({
+      where: { proyecto_id: "pry-1", deleted_at: null, avances: { some: {} } },
+      select: { codigo: true },
+    });
+    expect(client.indicador.findMany).toHaveBeenCalledWith({
+      where: { proyecto_id: "pry-1", deleted_at: null, mediciones: { some: {} } },
+      select: { codigo: true },
+    });
+  });
+});
+
+describe("planDeSolicitud", () => {
+  it("reads the stored detalle of a PLANTILLA request back as its plan", () => {
+    const plan = [
+      { elemento: "municipio", clave: "Chinchiná (Caldas)", accion: "crear", antes: null, despues: { nombre: "Chinchiná", departamento: "Caldas" } },
+      { elemento: "proyecto", clave: "proyecto", accion: "actualizar", antes: { valor_total: "600" }, despues: { valor_total: "700" } },
+    ];
+    expect(planDeSolicitud(plan)).toEqual(plan);
+  });
+
+  it("fails loudly on a detalle that is not a plan (a manual item, an unknown element)", () => {
+    expect(() => planDeSolicitud([{ elemento: "presupuesto", clave: "R01", campo: "asignado", antes: "1", despues: "2" }])).toThrow(
+      "La solicitud de plantilla no trae un plan legible.",
+    );
+    expect(() => planDeSolicitud([{ elemento: "gasto", clave: "x", accion: "crear", antes: null, despues: {} }])).toThrow(
+      "La solicitud de plantilla no trae un plan legible.",
+    );
   });
 });
