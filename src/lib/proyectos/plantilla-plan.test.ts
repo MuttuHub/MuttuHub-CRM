@@ -45,23 +45,33 @@ const vivo = (): Vivo => ({
   municipios: [{ nombre: "Manizales", departamento: "Caldas" }],
 })
 
-const antes = (): SnapshotV2 => buildSnapshot(vivo())
+type Mutar = (p: Vivo) => void
 
-/** The plan a template that leaves the project as `cambiar` does would produce. */
-const planDe = (cambiar: (p: Vivo) => void): CambioPlan[] => {
-  const despues = vivo()
-  cambiar(despues)
-  return planDeCambios(antes(), buildSnapshot(despues))
+/** The live project, optionally already carrying a defect (`base`) the plan did not cause. */
+const vivoCon = (base?: Mutar): Vivo => {
+  const p = vivo()
+  base?.(p)
+  return p
 }
+
+const antes = (base?: Mutar): SnapshotV2 => buildSnapshot(vivoCon(base))
+
+/** The plan a template that leaves the project (`base`) as `cambiar` does would produce. */
+const planSobre = (base: Mutar | undefined, cambiar: Mutar): CambioPlan[] => {
+  const despues = vivoCon(base)
+  cambiar(despues)
+  return planDeCambios(antes(base), buildSnapshot(despues))
+}
+const planDe = (cambiar: Mutar): CambioPlan[] => planSobre(undefined, cambiar)
 
 const SIN_HISTORIAL: HistorialPlantilla = { ejecutado: new Map(), actividades: [], lineas: [], entregables: [], indicadores: [] }
 
 const valida = (
   plan: readonly CambioPlan[],
-  opts: { historial?: Partial<HistorialPlantilla>; periodoActual?: string; bloquea?: boolean } = {},
+  opts: { historial?: Partial<HistorialPlantilla>; periodoActual?: string; bloquea?: boolean; base?: Mutar } = {},
 ) =>
   validarPlanPlantilla({
-    antes: antes(),
+    antes: antes(opts.base),
     plan,
     historial: { ...SIN_HISTORIAL, ...opts.historial },
     periodoActual: opts.periodoActual ?? "2027-02",
@@ -405,6 +415,184 @@ describe("operacionesDePlan", () => {
       "presupuesto 1.2|R02 monto_cero",
       "municipio Manizales (Caldas) desvincular",
       "actualizar proyecto",
+    ])
+  })
+})
+
+describe("validarPlanPlantilla — un padre que ni existe ni se crea (PADRE_INEXISTENTE)", () => {
+  const NO_ESTA = "que no está en el proyecto ni en el plan."
+
+  it("refuses a created activity under a missing objective; a Transversal one has none to miss", () => {
+    const plan = planDe((p) =>
+      p.actividades.push({ codigo: "3.1", objetivo_codigo: "OE9", nombre: "Rueda", semana_inicio: 9, semana_fin: 10, peso: "2" }),
+    )
+    expect(valida(plan)).toEqual([
+      { codigo: "PADRE_INEXISTENTE", clave: "3.1", mensaje: `La actividad «3.1» depende del objetivo «OE9», ${NO_ESTA}` },
+    ])
+    const transversal = planDe((p) =>
+      p.actividades.push({ codigo: "T.1", objetivo_codigo: "", nombre: "Gestión", semana_inicio: 1, semana_fin: 12, peso: "12" }),
+    )
+    expect(valida(transversal)).toEqual([])
+  })
+
+  it("refuses a created deliverable and a created budget line under a missing activity", () => {
+    const entregable = planDe((p) =>
+      p.entregables.push({ codigo: "9.1-E1", actividad_codigo: "9.1", descripcion: "Acta", cantidad_meta: "1", unidad: "Acta" }),
+    )
+    expect(valida(entregable)).toEqual([
+      { codigo: "PADRE_INEXISTENTE", clave: "9.1-E1", mensaje: `El entregable «9.1-E1» depende de la actividad «9.1», ${NO_ESTA}` },
+    ])
+    const linea = planDe((p) => {
+      p.presupuesto.push({ rubro_codigo: "R03", codigo_linea: "9.1|R03", rubro_nombre: "Materiales", asignado: "100" })
+      p.programacion.push({ rubro_codigo: "R03", codigo_linea: "9.1|R03", periodo: "2027-03", valor: "100" })
+      p.proyecto.valor_total = "1100"
+    })
+    expect(valida(linea)).toEqual([
+      { codigo: "PADRE_INEXISTENTE", clave: "9.1|R03", mensaje: `La línea «9.1|R03» depende de la actividad «9.1», ${NO_ESTA}` },
+    ])
+  })
+
+  it("refuses a created indicator under a missing objective", () => {
+    const plan = planDe((p) =>
+      p.indicadores.push({ codigo: "IND-09", objetivo_codigo: "OE9", nombre: "Contactos", meta: "8", unidad: "Contactos", linea_base: null }),
+    )
+    expect(valida(plan)).toEqual([
+      { codigo: "PADRE_INEXISTENTE", clave: "IND-09", mensaje: `El indicador «IND-09» depende del objetivo «OE9», ${NO_ESTA}` },
+    ])
+  })
+
+  it("refuses moving an activity or an indicator to a missing objective; an existing one is fine", () => {
+    const plan = planDe((p) => {
+      conActividad(p, "1.2", { objetivo_codigo: "OE9" })
+      p.indicadores = p.indicadores.map((i) => (i.codigo === "IND-01" ? { ...i, objetivo_codigo: "OE9" } : i))
+    })
+    expect(valida(plan)).toEqual([
+      { codigo: "PADRE_INEXISTENTE", clave: "1.2", mensaje: `La actividad «1.2» depende del objetivo «OE9», ${NO_ESTA}` },
+      { codigo: "PADRE_INEXISTENTE", clave: "IND-01", mensaje: `El indicador «IND-01» depende del objetivo «OE9», ${NO_ESTA}` },
+    ])
+    expect(valida(planDe((p) => conActividad(p, "1.2", { objetivo_codigo: "OE2" })))).toEqual([])
+  })
+})
+
+describe("validarPlanPlantilla — regla de regresión: solo bloquea lo que el plan rompe o empeora", () => {
+  const sinMunicipios: Mutar = (p) => (p.municipios = [])
+
+  it("an untouched activity with already-invalid weeks does not block a municipality-only plan", () => {
+    const base: Mutar = (p) => conActividad(p, "2.1", { semana_fin: 20 })
+    expect(valida(planSobre(base, sinMunicipios), { base })).toEqual([])
+    expect(valida(planSobre(base, (p) => conActividad(p, "2.1", { nombre: "Feria regional" })), { base })).toEqual([])
+  })
+
+  it("an activity whose invalid weeks the plan changes still blocks, worse or not yet fixed", () => {
+    const base: Mutar = (p) => conActividad(p, "2.1", { semana_fin: 20 })
+    const error = {
+      codigo: "SEMANAS_INVALIDAS",
+      clave: "2.1",
+      mensaje: "Actividad 2.1: La semana final no puede superar la duración del proyecto (12 semanas).",
+    }
+    expect(valida(planSobre(base, (p) => conActividad(p, "2.1", { semana_fin: 21 })), { base })).toEqual([error])
+    expect(valida(planSobre(base, (p) => conActividad(p, "2.1", { semana_fin: 15 })), { base })).toEqual([error])
+    expect(valida(planSobre(base, (p) => conActividad(p, "2.1", { semana_fin: 12 })), { base })).toEqual([])
+  })
+
+  it("a project whose total already disagrees with its lines does not block an unrelated plan", () => {
+    const base: Mutar = (p) => (p.proyecto.valor_total = "1100")
+    expect(valida(planSobre(base, sinMunicipios), { base })).toEqual([])
+    // Moving money inside a line keeps the sum: still not the plan's doing.
+    const dentro = planSobre(base, (p) => {
+      celda(p, "1.2|R02", "2027-02", "250")
+      celda(p, "1.2|R02", "2027-03", "150")
+    })
+    expect(valida(dentro, { base })).toEqual([])
+  })
+
+  it("a plan that moves the disagreeing total further still blocks (TOTAL_DESCUADRADO)", () => {
+    const base: Mutar = (p) => (p.proyecto.valor_total = "1100")
+    const plan = planSobre(base, (p) => {
+      p.presupuesto = p.presupuesto.map((r) => (r.codigo_linea === "1.2|R02" ? { ...r, asignado: "350" } : r))
+      celda(p, "1.2|R02", "2027-03", "150")
+    })
+    expect(valida(plan, { base })).toEqual([
+      {
+        codigo: "TOTAL_DESCUADRADO",
+        clave: "proyecto",
+        mensaje: "La suma del presupuesto ($ 950) no es igual al valor total del proyecto ($ 1.100); diferencia -$ 150.",
+      },
+    ])
+  })
+
+  it("a line already out of balance blocks only when the plan touches it (PROGRAMACION_DESCUADRADA)", () => {
+    const base: Mutar = (p) => celda(p, "1.2|R02", "2027-03", "100")
+    expect(valida(planSobre(base, sinMunicipios), { base })).toEqual([])
+    expect(valida(planSobre(base, (p) => celda(p, "1.2|R02", "2027-03", "50")), { base })).toEqual([
+      {
+        codigo: "PROGRAMACION_DESCUADRADA",
+        clave: "1.2|R02",
+        mensaje: "La programación del rubro Transporte en la actividad 1.2 no coincide con lo asignado; control -$ 150.",
+      },
+    ])
+  })
+
+  it("programming already outside the period blocks only when the plan touches that line (PERIODO_FUERA_DE_RANGO)", () => {
+    const base: Mutar = (p) => (p.proyecto.fecha_fin = "2027-02-26")
+    expect(valida(planSobre(base, sinMunicipios), { base })).toEqual([])
+    const mas = planSobre(base, (p) => {
+      p.presupuesto = p.presupuesto.map((r) => (r.codigo_linea === "1.2|R02" ? { ...r, asignado: "450" } : r))
+      celda(p, "1.2|R02", "2027-03", "250")
+      p.proyecto.valor_total = "1050"
+    })
+    expect(valida(mas, { base })).toEqual([
+      { codigo: "PERIODO_FUERA_DE_RANGO", clave: "1.2|R02", mensaje: "El periodo 2027-03 está fuera del rango del proyecto." },
+    ])
+  })
+
+  it("invalid dates the plan leaves alone do not block it; new invalid dates do (FECHAS_INVALIDAS)", () => {
+    const base: Mutar = (p) => (p.proyecto.fecha_fin = "2026-12-31")
+    expect(valida(planSobre(base, sinMunicipios), { base })).toEqual([])
+    expect(valida(planSobre(base, (p) => (p.proyecto.fecha_fin = "2026-12-01")), { base })).toEqual([
+      { codigo: "FECHAS_INVALIDAS", clave: "proyecto", mensaje: MENSAJE_RANGO_FECHAS },
+    ])
+  })
+
+  it("moving money into an elapsed month keeps the line total and still blocks (PERIODO_PASADO)", () => {
+    const plan = planDe((p) => {
+      celda(p, "1.1|R01", "2027-01", "400")
+      celda(p, "1.1|R01", "2027-02", "200")
+    })
+    expect(valida(plan)).toEqual([
+      { codigo: "PERIODO_PASADO", clave: "1.1|R01|2027-01", mensaje: "El periodo 2027-01 ya transcurrió: no se puede reprogramar." },
+    ])
+  })
+
+  it("removing a line whose spend is only in `ejecutado` still blocks (A_MENOR_QUE_EJECUTADO)", () => {
+    const plan = planDe((p) => {
+      p.presupuesto = sinFila(p.presupuesto, (r) => r.codigo_linea === "1.2|R02")
+      p.programacion = sinFila(p.programacion, (c) => c.codigo_linea === "1.2|R02")
+      p.proyecto.valor_total = "600"
+    })
+    expect(valida(plan, { historial: { ejecutado: new Map([["1.2|R02", toCents("100")]]) } })).toEqual([
+      {
+        codigo: "A_MENOR_QUE_EJECUTADO",
+        clave: "1.2|R02",
+        mensaje: "El valor asignado de «1.2|R02» no puede quedar por debajo de lo ya ejecutado ($ 100).",
+      },
+    ])
+  })
+
+  it("a line already below its spend blocks only when the plan lowers it further (A_MENOR_QUE_EJECUTADO)", () => {
+    const historial = { ejecutado: new Map([["1.1|R01", toCents("700")]]) }
+    expect(valida(planDe((p) => (p.municipios = [])), { historial })).toEqual([])
+    const baja = planDe((p) => {
+      p.presupuesto = p.presupuesto.map((r) => (r.codigo_linea === "1.1|R01" ? { ...r, asignado: "500" } : r))
+      celda(p, "1.1|R01", "2027-02", "200")
+      p.proyecto.valor_total = "900"
+    })
+    expect(valida(baja, { historial })).toEqual([
+      {
+        codigo: "A_MENOR_QUE_EJECUTADO",
+        clave: "1.1|R01",
+        mensaje: "El valor asignado de «1.1|R01» no puede quedar por debajo de lo ya ejecutado ($ 700).",
+      },
     ])
   })
 })
