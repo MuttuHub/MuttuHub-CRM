@@ -48,6 +48,8 @@ import {
   PLANTILLA_SIN_CAMBIOS_MESSAGE,
   armarSolicitudPlantilla,
   contextoDePropuesta,
+  lineasInexpresables,
+  sinFilasInexpresables,
   snapshotDePlantilla,
 } from "@/lib/proyectos/plantilla-solicitud";
 import { buildSnapshot } from "@/lib/proyectos/versiones";
@@ -67,6 +69,14 @@ export const IMPORT_TOO_LARGE_MESSAGE = "El archivo supera el límite de 4 MB.";
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
 const TX_OPTIONS = { timeout: 60_000, maxWait: 10_000 };
+
+/** The vigente version number (read first) and the live project of a project in execution. */
+async function cargarVivo(id: string) {
+  const { _max } = await db.versionProyecto.aggregate({ where: { proyecto_id: id }, _max: { numero: true } });
+  const { live } = await loadLiveProyecto(db, id);
+  if (live === null) throw new Error("A project in execution always has its header complete.");
+  return { versionBase: _max.numero, live };
+}
 
 export const POST = withApiErrorHandling(
   "projects",
@@ -127,7 +137,13 @@ export const POST = withApiErrorHandling(
       // the Excel merged with the project's live structure. Without structure it is a first import.
       const contexto = await cargarContexto(db, id);
       const existente = await cargarExistente(db, id);
-      const parsed = completarProyecto(leido, existente);
+
+      // 3.14 T2: in execution, read the base BEFORE the live project (as the manual request does): if an approval
+      // slips in between, the stored base is the older one and the approval refuses the request as stale.
+      const vivo = enEjecucion ? await cargarVivo(id) : null;
+      // The budget lines the file cannot express come back unchanged from the download; they are carried, not read.
+      const leidoEntrada = vivo ? sinFilasInexpresables(leido, vivo.live, lineasInexpresables(vivo.live, contexto)) : leido;
+      const parsed = completarProyecto(leidoEntrada, existente);
       // 3.14 T2: V-02 accepts the same states as the gate. In execution the template is the whole structure
       // (nothing is kept), so it is validated alone.
       const contextoSubida = { ...contexto, estadosAceptados: ESTADOS_IMPORT };
@@ -153,12 +169,8 @@ export const POST = withApiErrorHandling(
 
       const plan = construirPlan(parsed, contexto);
 
-      if (enEjecucion) {
-        // Read the base BEFORE the live project (as the manual request does): if an approval slips in between,
-        // the stored base is the older one and the approval refuses the request as stale.
-        const { _max } = await db.versionProyecto.aggregate({ where: { proyecto_id: id }, _max: { numero: true } });
-        const { live } = await loadLiveProyecto(db, id);
-        if (live === null) throw new Error("A project in execution always has its header complete.");
+      if (vivo) {
+        const { live, versionBase } = vivo;
         const { objetivos, lineas, municipios } = live;
         if (!objetivos || !lineas || !municipios) throw new Error("The live loader always reads the 3.14 structure.");
         const antes = buildSnapshot({ ...live, objetivos, lineas, municipios });
@@ -174,13 +186,13 @@ export const POST = withApiErrorHandling(
             advertencias: resultado.advertencias,
           });
         }
-        if (_max.numero === null) return apiError(MODIFICACION_SIN_BASE_MESSAGE, 409, "INVALID_STATE");
+        if (versionBase === null) return apiError(MODIFICACION_SIN_BASE_MESSAGE, 409, "INVALID_STATE");
         if (cambios.length === 0) return apiError(PLANTILLA_SIN_CAMBIOS_MESSAGE, 400, "VALIDATION_ERROR");
 
         const { resumen, ...solicitud } = armarSolicitudPlantilla({
           antes,
           despues,
-          versionBaseNumero: _max.numero,
+          versionBaseNumero: versionBase,
           archivo: archivo.name,
           usuarioId: auth.usuario.id,
         });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { aplicarPlan, planDeCambios, resumenPlan } from "./plantilla-cambios"
-import { armarSolicitudPlantilla, contextoDePropuesta, snapshotDePlantilla } from "./plantilla-solicitud"
+import { armarSolicitudPlantilla, contextoDePropuesta, lineasInexpresables, snapshotDePlantilla } from "./plantilla-solicitud"
 import { buildSnapshot, type LiveProyecto, type SnapshotV2 } from "./versiones"
 import type { PlanImportacion } from "./plantilla/mapear"
 import type { ContextoValidacion } from "./plantilla/validate"
@@ -148,6 +148,86 @@ describe("snapshotDePlantilla", () => {
     expect(() => snapshotDePlantilla(sinEstructura, planIgual(), contexto())).toThrow(
       "El proyecto no trae objetivos, líneas y municipios: no se puede comparar con la plantilla.",
     )
+  })
+})
+
+// Download -> re-upload without changes must propose nothing. Some live budget lines cannot travel through the file
+// (`cargarPlantillaInput` leaves them out, or the validator refuses the row it writes); they are carried unchanged.
+describe("lines the template cannot express", () => {
+  /** The executing project plus one line of every kind the file cannot express, and their cells. */
+  const conInexpresables = (): LiveProyecto => {
+    const l = live()
+    l.proyecto.valor_total = "1600.00"
+    l.presupuesto.push(
+      // Legacy (D9): keyed by the bare rubro, no activity. The download writes it with an empty activity cell.
+      { rubro_codigo: "R05", codigo_linea: "R05", rubro_nombre: "Alistamiento", asignado: "300.00" },
+      // On an activity that is no longer live: the download writes «9.9», which no activity row names.
+      { rubro_codigo: "R06", codigo_linea: "9.9|R06", rubro_nombre: "Caracterización", asignado: "200.00" },
+      // Rubro disabled for the project (B6): at $0, kept in the version by its old programming; never downloaded.
+      { rubro_codigo: "R14", codigo_linea: "1.1|R14", rubro_nombre: "Oficina", asignado: "0.00" },
+      // Rubro suspended in the catalog: downloaded, but V-11 refuses the row.
+      { rubro_codigo: "R30", codigo_linea: "1.1|R30", rubro_nombre: "Rubro retirado", asignado: "100.00" },
+    )
+    l.programacion.push(
+      { rubro_codigo: "R05", codigo_linea: "R05", periodo: "2026-10", valor: "300.00" },
+      { rubro_codigo: "R06", codigo_linea: "9.9|R06", periodo: "2026-11", valor: "200.00" },
+      { rubro_codigo: "R14", codigo_linea: "1.1|R14", periodo: "2026-10", valor: "50.00" },
+      { rubro_codigo: "R30", codigo_linea: "1.1|R30", periodo: "2026-11", valor: "100.00" },
+    )
+    return l
+  }
+  const contextoInexpresable = (): ContextoValidacion => {
+    const c = contexto()
+    c.rubros.push(
+      { codigo: "R05", activo: true, nombre: "Alistamiento" },
+      { codigo: "R06", activo: true, nombre: "Caracterización" },
+      { codigo: "R14", activo: true, nombre: "Oficina", deshabilitado: true },
+      { codigo: "R30", activo: false, nombre: "Rubro retirado" },
+    )
+    return c
+  }
+
+  it("pins the list: a legacy line, a line on an activity that is gone, a disabled rubro and a suspended rubro", () => {
+    expect(lineasInexpresables(conInexpresables(), contextoInexpresable())).toEqual([
+      { clave: "1.1|R14", motivo: "rubro_deshabilitado" },
+      { clave: "1.1|R30", motivo: "rubro_suspendido" },
+      { clave: "9.9|R06", motivo: "actividad_inexistente" },
+      { clave: "R05", motivo: "sin_actividad" },
+    ])
+    // A line on a live activity with an active, enabled rubro is expressible.
+    expect(lineasInexpresables(live(), contexto())).toEqual([])
+  })
+
+  it("carries them unchanged (row and cells) into the project the template describes, so nothing is planned", () => {
+    const l = conInexpresables()
+    const despues = snapshotDePlantilla(l, planIgual(), contextoInexpresable())
+    expect(despues).toEqual(v2(l))
+    expect(planDeCambios(v2(l), despues)).toEqual([])
+  })
+
+  it("a template that removes a line the file CAN express still plans its removal; the inexpressible ones stay", () => {
+    const l = conInexpresables()
+    const plan = planIgual()
+    plan.presupuesto = []
+    plan.proyecto.valorTotalCents = BigInt(0)
+    const cambios = planDeCambios(v2(l), snapshotDePlantilla(l, plan, contextoInexpresable()))
+    expect(cambios.filter((c) => c.accion === "quitar").map((c) => `${c.elemento}:${c.clave}`)).toEqual([
+      "presupuesto:1.1|R12",
+      "programacion:1.1|R12|2026-10",
+      "programacion:1.1|R12|2026-11",
+    ])
+    expect(cambios).toContainEqual(
+      expect.objectContaining({ elemento: "proyecto", accion: "actualizar", antes: { valor_total: "1600.00" }, despues: { valor_total: "600.00" } }),
+    )
+  })
+
+  it("a line whose amount the file leaves as it is keeps its cells, even when they do not add up to it (no programming in the file)", () => {
+    const l = live()
+    l.programacion = [
+      { rubro_codigo: "R12", codigo_linea: "1.1|R12", periodo: "2026-10", valor: "600.00" },
+      { rubro_codigo: "R12", codigo_linea: "1.1|R12", periodo: "2026-11", valor: "300.00" },
+    ]
+    expect(snapshotDePlantilla(l, planIgual(), contexto())).toEqual(v2(l))
   })
 })
 

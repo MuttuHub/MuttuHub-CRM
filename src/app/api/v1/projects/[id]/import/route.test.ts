@@ -65,6 +65,7 @@ import { ESTRUCTURA_CAMBIO_MESSAGE, huellaExistente } from "@/lib/api/plantilla-
 import { liveF_V1 } from "@/lib/proyectos/__fixtures__/versiones";
 import { aplicarPlan, resumenPlan, type CambioPlan } from "@/lib/proyectos/plantilla-cambios";
 import { buildSnapshot, type LiveProyecto, type SnapshotV2 } from "@/lib/proyectos/versiones";
+import { fromCents, toCents } from "@/lib/proyectos/money";
 import { IMPORT_STATE_MESSAGE, POST } from "./route";
 
 const admin = { id: "adm-1", rol: "ADMINISTRADOR" } as Usuario;
@@ -698,6 +699,100 @@ describe("POST /projects/:id/import — project in execution (3.14 T2)", () => {
       error: "La plantilla no cambia nada del proyecto: no hay modificación que solicitar.",
     });
     expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+  });
+
+  // Download -> re-upload without changes must propose nothing, also for the budget lines the file cannot express.
+  describe("an unchanged download re-uploaded", () => {
+    const SIN_CAMBIOS = { code: "VALIDATION_ERROR", error: "La plantilla no cambia nada del proyecto: no hay modificación que solicitar." };
+
+    /** The live project exactly as the F-X1 template describes it (what the tables hold once it is approved). */
+    const proyectoDeLaPlantilla = async (): Promise<LiveProyecto> => {
+      const validar = await POST(subida(valido, { modo: "validar" }), ctx);
+      const { cambios } = (await validar.json()) as { cambios: CambioPlan[] };
+      mocks.solicitudCreate.mockClear();
+      return aplicarPlan(snapshotVivo(), cambios);
+    };
+
+    it("answers the empty-change 400 and creates no request", async () => {
+      mocks.loadLive.mockResolvedValue({ entrada: {}, live: await proyectoDeLaPlantilla() });
+      const response = await POST(subida(valido), ctx);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual(SIN_CAMBIOS);
+      expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+      sinEscrituras();
+    });
+
+    it("the same with a budget line of a rubro disabled for the project (the download leaves it out)", async () => {
+      const live = await proyectoDeLaPlantilla();
+      // B6: disabled at $0, still in the version through a programming cell it kept.
+      live.presupuesto.push({ rubro_codigo: "R14", codigo_linea: "1.1|R14", rubro_nombre: "Oficina", asignado: "0.00" });
+      live.programacion.push({ rubro_codigo: "R14", codigo_linea: "1.1|R14", periodo: "2026-10", valor: "50000.00" });
+      mocks.loadLive.mockResolvedValue({ entrada: {}, live });
+      const contexto = fixtureContextoFX1();
+      contexto.proyecto.estado = "EN_EJECUCION";
+      contexto.rubros = contexto.rubros.map((r) => (r.codigo === "R14" ? { ...r, nombre: "Oficina", deshabilitado: true } : r));
+      mocks.cargarContexto.mockResolvedValue(contexto);
+
+      const response = await POST(subida(valido), ctx);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual(SIN_CAMBIOS);
+      expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+    });
+
+    /** F-X1 plus the legacy line R05 as the download writes it: an empty activity cell. */
+    const conLegada = (valor: string) => {
+      const input = fixtureF_X1("valido");
+      input.presupuesto = [...input.presupuesto, { actividadCodigo: null, rubroCodigo: "R05", valor }];
+      return generarPlantilla(input);
+    };
+    const liveConLegada = async () => {
+      const live = await proyectoDeLaPlantilla();
+      live.proyecto.valor_total = fromCents(toCents(live.proyecto.valor_total) + toCents("500000"));
+      live.presupuesto.push({ rubro_codigo: "R05", codigo_linea: "R05", rubro_nombre: "Alistamiento", asignado: "500000.00" });
+      live.programacion.push({ rubro_codigo: "R05", codigo_linea: "R05", periodo: "2026-10", valor: "500000.00" });
+      return live;
+    };
+
+    it("the same with a legacy line keyed by rubro only, written back with an empty activity", async () => {
+      mocks.loadLive.mockResolvedValue({ entrada: {}, live: await liveConLegada() });
+      const response = await POST(subida(await conLegada("500000")), ctx);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual(SIN_CAMBIOS);
+      expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+    });
+
+    it("a legacy line whose amount was edited is still refused by the validator (the file cannot change it)", async () => {
+      mocks.loadLive.mockResolvedValue({ entrada: {}, live: await liveConLegada() });
+      const response = await POST(subida(await conLegada("600000")), ctx);
+      expect(response.status).toBe(400);
+      const { reporte } = await response.json();
+      expect(reporte.errores).toEqual([expect.objectContaining({ regla: "V-06", hoja: "7. Presupuesto", valor: null })]);
+      expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+    });
+
+    it("a file that genuinely removes a line the project can express still plans the removal", async () => {
+      mocks.loadLive.mockResolvedValue({ entrada: {}, live: await proyectoDeLaPlantilla() });
+      const input = fixtureF_X1("valido");
+      input.presupuesto = input.presupuesto.filter((l) => !(l.actividadCodigo === "1.4" && l.rubroCodigo === "R15"));
+
+      const response = await POST(subida(await generarPlantilla(input)), ctx);
+
+      expect(response.status).toBe(202);
+      const body = await response.json();
+      const detalle = body.solicitud.detalle as CambioPlan[];
+      const quitados = detalle.filter((c) => c.accion === "quitar");
+      expect(quitados[0]).toEqual({
+        elemento: "presupuesto",
+        clave: "1.4|R15",
+        accion: "quitar",
+        antes: { rubro_codigo: "R15", codigo_linea: "1.4|R15", rubro_nombre: "Dotación", asignado: "320000.00" },
+        despues: null,
+      });
+      expect(quitados.slice(1).every((c) => c.elemento === "programacion" && c.clave.startsWith("1.4|R15|"))).toBe(true);
+      expect(body.resumen.porAccion.quitar).toBe(quitados.length);
+      // Nothing else is removed: the lines the file cannot express (F-V1's legacy ones) stay.
+      expect(detalle.some((c) => c.accion === "quitar" && !c.clave.startsWith("1.4|R15"))).toBe(false);
+    });
   });
 
   it("409 when the project has no approved version to base the request on", async () => {

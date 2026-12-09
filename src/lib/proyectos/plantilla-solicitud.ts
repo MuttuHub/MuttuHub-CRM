@@ -3,7 +3,9 @@
 // modification request (`armarSolicitudPlantilla`). Pure and DB-free: the route reads and persists.
 //
 // Unlike the BORRADOR re-import (odd/tasks/reimportar-plantilla.md: «lo ausente se conserva»), here the template is
-// the whole structure (L3, «agregar y quitar»): whatever the template no longer names is removed.
+// the whole structure (L3, «agregar y quitar»): whatever the template no longer names is removed — except what the
+// file cannot express at all (`lineasInexpresables`): those budget lines travel unchanged, so a download re-uploaded
+// as it is proposes nothing.
 
 import { aplicarPlan, planDeCambios, resumenPlan, type CambioPlan, type ResumenPlan } from "./plantilla-cambios"
 import { fromCents, sumCents, toCents } from "./money"
@@ -11,7 +13,8 @@ import { pesoActividad } from "./actividad"
 import { programacionDelPlan } from "./programacion-propuesta"
 import { claveCodigo } from "./plantilla/fusion"
 import type { PlanImportacion } from "./plantilla/mapear"
-import type { ContextoValidacion } from "./plantilla/validate"
+import type { ParsedTemplate } from "./plantilla/parse"
+import { codigoRubroDe, decimalDeCelda, type ContextoValidacion } from "./plantilla/validate"
 import { buildSnapshot, diffSnapshots, type LiveProyecto, type SnapshotV2 } from "./versiones"
 
 export const PLANTILLA_SIN_CAMBIOS_MESSAGE = "La plantilla no cambia nada del proyecto: no hay modificación que solicitar."
@@ -39,6 +42,71 @@ function canonico(vivos: readonly { codigo: string }[]): (codigo: string) => str
 
 const claveLive = (fila: { rubro_codigo: string | null; codigo_linea?: string | null }) => fila.codigo_linea ?? fila.rubro_codigo ?? ""
 
+/** Why a live budget line cannot travel through the template file. */
+type MotivoInexpresable =
+  /** B6: `cargarPlantillaInput` leaves a rubro disabled for the project out of the download. */
+  | "rubro_deshabilitado"
+  /** A legacy line (D9), keyed by the bare rubro: written with an empty activity, which V-06 refuses. */
+  | "sin_actividad"
+  /** A line still on an activity that is no longer live: written with a code no activity row names (V-06). */
+  | "actividad_inexistente"
+  /** A rubro suspended in the catalog: written, but V-11 refuses the row («no existe o está suspendido»). */
+  | "rubro_suspendido"
+
+export type LineaInexpresable = { clave: string; motivo: MotivoInexpresable }
+
+/**
+ * The live budget lines the template format cannot express, by line key. Nobody can keep them in a file, so nobody
+ * can be asked to: `snapshotDePlantilla` carries them unchanged (row and cells) and the route drops their unchanged
+ * rows from the upload before validating. Every other line is expressible, and a file that omits it removes it.
+ */
+export function lineasInexpresables(live: LiveProyecto, contexto: ContextoValidacion): LineaInexpresable[] {
+  const actividades = new Set(live.actividades.map((a) => claveCodigo(a.codigo)))
+  const rubros = new Map(contexto.rubros.map((rubro) => [rubro.codigo, rubro]))
+  const lineas: LineaInexpresable[] = []
+  for (const fila of live.presupuesto) {
+    const clave = claveLive(fila)
+    const separador = clave.lastIndexOf("|")
+    const rubro = rubros.get(fila.rubro_codigo ?? "")
+    const motivo: MotivoInexpresable | null = rubro?.deshabilitado
+      ? "rubro_deshabilitado"
+      : separador === -1
+        ? "sin_actividad"
+        : !actividades.has(claveCodigo(clave.slice(0, separador)))
+          ? "actividad_inexistente"
+          : !rubro?.activo
+            ? "rubro_suspendido"
+            : null
+    if (motivo !== null) lineas.push({ clave, motivo })
+  }
+  return lineas.sort((a, b) => (a.clave < b.clave ? -1 : a.clave > b.clave ? 1 : 0))
+}
+
+/** The key a budget row of the file stands for: `ACT|RUBRO`, or the bare rubro when the activity cell is empty. */
+function claveDeFila(fila: ParsedTemplate["presupuesto"][number]): string {
+  const valor = fila.celdas["Código de actividad"]?.valor
+  const actividad = valor === null || valor === undefined || valor instanceof Date ? "" : String(valor).trim()
+  const rubro = codigoRubroDe(fila.celdas["Rubro"]?.valor)
+  return actividad === "" ? rubro : `${actividad}|${rubro}`
+}
+
+/**
+ * The upload without the rows of inexpressible lines that the file brings back unchanged (same key, same amount):
+ * the download writes them, the validator would refuse them, and they are carried anyway. An edited one stays, so the
+ * validator still refuses it — the file cannot change such a line.
+ */
+export function sinFilasInexpresables(p: ParsedTemplate, live: LiveProyecto, inexpresables: readonly LineaInexpresable[]): ParsedTemplate {
+  const claves = new Map(inexpresables.map((linea) => [claveCodigo(linea.clave), linea.clave]))
+  const asignado = new Map(live.presupuesto.map((fila) => [claveLive(fila), toCents(fila.asignado)]))
+  const sinCambio = (fila: ParsedTemplate["presupuesto"][number]) => {
+    const clave = claves.get(claveCodigo(claveDeFila(fila)))
+    if (clave === undefined) return false
+    const dec = decimalDeCelda(fila.celdas["Valor"]?.valor)
+    return dec !== null && /^-?\d+(?:\.\d{1,2})?$/.test(dec) && toCents(dec) === asignado.get(clave)
+  }
+  return { ...p, presupuesto: p.presupuesto.filter((fila) => !sinCambio(fila)) }
+}
+
 /**
  * The project as the validated template leaves it, as a v2 snapshot: the template's header, structure, budget
  * lines, strategic lines and municipalities, keyed like the live tables. A budget line whose live cells already
@@ -57,9 +125,11 @@ export function snapshotDePlantilla(live: LiveProyecto, plan: PlanImportacion, c
   const indicador = canonico(live.indicadores)
 
   const actividades = plan.actividades.map((a) => ({ ...a, codigo: actividad(a.codigo) }))
+  const asignadoVivo = new Map(live.presupuesto.map((fila) => [claveLive(fila), toCents(fila.asignado)]))
+  // A line at $0 stays out (D6) unless the project already holds it at $0 (its cells keep it in the version).
   const presupuesto = plan.presupuesto
     .map((linea) => ({ ...linea, actividadCodigo: actividad(linea.actividadCodigo) }))
-    .filter((linea) => linea.cents > BigInt(0))
+    .filter((linea) => linea.cents > BigInt(0) || asignadoVivo.get(`${linea.actividadCodigo}|${linea.rubroCodigo}`) === linea.cents)
 
   const nombreRubro = (codigo: string) =>
     contexto.rubros.find((rubro) => rubro.codigo === codigo)?.nombre ??
@@ -72,28 +142,43 @@ export function snapshotDePlantilla(live: LiveProyecto, plan: PlanImportacion, c
     const clave = `${linea.actividadCodigo}|${linea.rubroCodigo}`
     const propias = celdasVivas(clave)
     const fila = { rubro_codigo: linea.rubroCodigo, codigo_linea: clave }
-    if (propias.length > 0 && sumCents(propias.map((celda) => toCents(celda.valor))) === linea.cents) {
+    // The file carries no programming: a line whose amount it leaves as it is keeps its cells as they are, and so
+    // does one whose cells already add up to its new amount (as the BORRADOR import does). Any other gets the proposal.
+    if (
+      propias.length > 0 &&
+      (asignadoVivo.get(clave) === linea.cents || sumCents(propias.map((celda) => toCents(celda.valor))) === linea.cents)
+    ) {
       return propias.map((celda) => ({ ...fila, periodo: celda.periodo, valor: celda.valor }))
     }
     return (propuesta.get(clave) ?? []).map((celda) => ({ ...fila, periodo: celda.periodo, valor: fromCents(celda.valor) }))
   })
 
+  // Lines the file cannot express travel unchanged, with their cells and their share of the project value.
+  const delArchivo = new Set(presupuesto.map((linea) => `${linea.actividadCodigo}|${linea.rubroCodigo}`))
+  const llevadas = new Set(lineasInexpresables(live, contexto).map((linea) => linea.clave).filter((clave) => !delArchivo.has(clave)))
+  const lineasLlevadas = live.presupuesto.filter((fila) => llevadas.has(claveLive(fila)))
+  const celdasLlevadas = live.programacion.filter((celda) => llevadas.has(claveLive(celda)))
+  const valorLlevado = sumCents(lineasLlevadas.map((fila) => toCents(fila.asignado)))
+
   const indicadoresVivos = new Map(live.indicadores.map((i) => [i.codigo, i]))
 
   return buildSnapshot({
     proyecto: {
-      valor_total: fromCents(plan.proyecto.valorTotalCents),
+      valor_total: fromCents(plan.proyecto.valorTotalCents + valorLlevado),
       fecha_inicio: plan.proyecto.fechaInicio,
       fecha_fin: plan.proyecto.fechaFin,
       beneficiarios_meta: plan.proyecto.beneficiariosMeta,
     },
-    presupuesto: presupuesto.map((linea) => ({
-      rubro_codigo: linea.rubroCodigo,
-      codigo_linea: `${linea.actividadCodigo}|${linea.rubroCodigo}`,
-      rubro_nombre: nombreRubro(linea.rubroCodigo),
-      asignado: fromCents(linea.cents),
-    })),
-    programacion,
+    presupuesto: [
+      ...presupuesto.map((linea) => ({
+        rubro_codigo: linea.rubroCodigo,
+        codigo_linea: `${linea.actividadCodigo}|${linea.rubroCodigo}`,
+        rubro_nombre: nombreRubro(linea.rubroCodigo),
+        asignado: fromCents(linea.cents),
+      })),
+      ...lineasLlevadas,
+    ],
+    programacion: [...programacion, ...celdasLlevadas],
     actividades: actividades.map((a) => ({
       codigo: a.codigo,
       // A Transversal activity has no objective; the loader reads it as "".
