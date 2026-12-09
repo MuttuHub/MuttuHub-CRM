@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-07 · `main` en `e0a1d927`
+**Corte:** 2026-12-07 · `main` en `8cd9f05c`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -83,6 +83,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | # | Qué | Origen |
 |---|---|---|
 | 7.1 | Plan de limpieza L4–L8: partir `hooks/projects.ts`, ordenar `components/proyectos`, convención de nombres, componentes de más de 500 líneas (L3 está en 1.4) | `docs/plan-limpieza-codigo.md:40-53` |
+| 7.3 | L3 quedó a medias: la mitad de fechas cerró en 1.4, pero falta `src/lib/format/numeros.ts` (COP, porcentaje, entero) y migrar los montos; hoy el dinero se escribe con `formatCOP` y `src/lib/format/millones.ts` y no hay regla que lo unifique | `docs/plan-limpieza-codigo.md:40` |
 | 7.2 | Mismo contenido en .md, .html y .pdf (`guia-uso-proyectos-v2`, `proceso-proyectos-desde-cero`); el .html de la guía v2 está desactualizado | informe §8.1 |
 
 ## 8. Bloqueado por terceros
