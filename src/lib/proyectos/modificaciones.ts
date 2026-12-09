@@ -12,7 +12,7 @@ import { MENSAJE_RANGO_FECHAS, rangoFechasValido } from "./rango-fechas"
 import { decimal, money, type LiveProyecto } from "./versiones"
 import { assertIsoDate, durationWeeks, projectPeriods, type Periodo } from "./weeks"
 
-export type TipoModificacion = "TRASLADO" | "ADICION" | "REDUCCION" | "REPROGRAMACION" | "CRONOGRAMA" | "ENTREGABLES"
+export type TipoModificacion = "TRASLADO" | "ADICION" | "REDUCCION" | "REPROGRAMACION" | "CRONOGRAMA" | "ENTREGABLES" | "PLANTILLA"
 export type DetalleElemento = "presupuesto" | "programacion" | "proyecto" | "actividad" | "entregable" | "indicador"
 
 /**
@@ -60,6 +60,9 @@ export const CAMPOS_PERMITIDOS: Record<TipoModificacion, Partial<Record<DetalleE
   REPROGRAMACION: { programacion: ["valor"] },
   CRONOGRAMA: { proyecto: ["fecha_inicio", "fecha_fin"], actividad: ["semana_inicio", "semana_fin"] },
   ENTREGABLES: { entregable: ["cantidad_meta", "descripcion", "unidad"], indicador: ["meta", "nombre", "unidad"] },
+  // 3.14 T1: a template request is assembled from the file diff, not from the manual detail form, so
+  // no field is editable through this path. Its real rule set lands in T3.
+  PLANTILLA: {},
 }
 
 type Clase = "dinero" | "cantidad" | "entero" | "fecha" | "texto"
@@ -335,7 +338,10 @@ export function applyModificacion(
   if (s.tipo === "ADICION" || s.tipo === "REDUCCION") {
     proyecto.valor_total = fromCents(sumCents(presupuesto.map((r) => toCents(r.asignado))))
   }
-  return { proyecto, presupuesto, programacion, actividades, entregables, indicadores }
+  // 3.14 T1: the structure a template adds or removes travels unchanged, so the snapshot of what
+  // was computed and of what was written are the same schema (no request type edits it yet).
+  const estructura = live.objetivos === undefined ? {} : { objetivos: live.objetivos, lineas: live.lineas, municipios: live.municipios }
+  return { proyecto, presupuesto, programacion, actividades, entregables, indicadores, ...estructura }
 }
 
 const asignadoPorLinea = (live: LiveProyecto): Map<string, Cents> =>

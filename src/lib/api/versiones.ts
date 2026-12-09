@@ -10,7 +10,7 @@ import { lockProyecto } from "@/lib/api/presupuesto";
 import { precondicionesLineaBase, type EntradaLineaBase } from "@/lib/proyectos/linea-base";
 import { toCents } from "@/lib/proyectos/money";
 import { pesoActividad } from "@/lib/proyectos/actividad";
-import { buildSnapshot, type LiveProyecto, type SnapshotV1 } from "@/lib/proyectos/versiones";
+import { buildSnapshot, type LiveProyecto, type Snapshot } from "@/lib/proyectos/versiones";
 import { randomUUID } from "node:crypto";
 
 export const BASELINE_YA_APROBADA_MESSAGE = "El proyecto ya tiene línea base aprobada.";
@@ -46,6 +46,9 @@ export async function loadLiveProyecto(client: Reader, proyectoId: string): Prom
         fecha_fin: true,
         beneficiarios_meta: true,
         programacion_confirmada_at: true,
+        // 3.14 T1: what a template can add or remove, by business code, for the v2 snapshot.
+        lineas: { select: { principal: true, linea: { select: { codigo: true } } } },
+        municipios: { select: { municipio: { select: { nombre: true, departamento: true } } } },
       },
     }),
     client.lineaPresupuestal.findMany({
@@ -63,7 +66,10 @@ export async function loadLiveProyecto(client: Reader, proyectoId: string): Prom
       where: { proyecto_id: proyectoId },
       select: { linea_id: true, periodo: true, valor: true },
     }),
-    client.objetivo.findMany({ where: { proyecto_id: proyectoId, deleted_at: null }, select: { id: true, codigo: true } }),
+    client.objetivo.findMany({
+      where: { proyecto_id: proyectoId, deleted_at: null },
+      select: { id: true, codigo: true, descripcion: true },
+    }),
     client.actividad.findMany({
       where: { proyecto_id: proyectoId, deleted_at: null },
       select: { id: true, codigo: true, objetivo_id: true, nombre: true, semana_inicio: true, semana_fin: true, tipo: true },
@@ -178,6 +184,9 @@ export async function loadLiveProyecto(client: Reader, proyectoId: string): Prom
       unidad: i.unidad,
       linea_base: i.linea_base === null ? null : i.linea_base.toString(),
     })),
+    objetivos: objetivos.map((o) => ({ codigo: o.codigo, descripcion: o.descripcion })),
+    lineas: proyecto.lineas.map((l) => ({ codigo: l.linea.codigo, principal: l.principal })),
+    municipios: proyecto.municipios.map((m) => ({ nombre: m.municipio.nombre, departamento: m.municipio.departamento })),
   };
   return { entrada, live };
 }
@@ -261,14 +270,14 @@ export function parseTokenVersion(raw: string, permiteVigente: boolean): TokenVe
   return null;
 }
 
-/** The stored snapshot of a version; null when the project has no such version. */
-export async function loadSnapshotVersion(proyectoId: string, numero: number): Promise<SnapshotV1 | null> {
+/** The stored snapshot of a version (v1 before 3.14, v2 after); null when the project has no such version. */
+export async function loadSnapshotVersion(proyectoId: string, numero: number): Promise<Snapshot | null> {
   const fila = await db.versionProyecto.findFirst({ where: { proyecto_id: proyectoId, numero }, select: { snapshot: true } });
-  return fila ? (fila.snapshot as unknown as SnapshotV1) : null;
+  return fila ? (fila.snapshot as unknown as Snapshot) : null;
 }
 
 /** The vigente as a snapshot built from the live tables; null while the header is incomplete. */
-export async function loadSnapshotVigente(proyectoId: string): Promise<SnapshotV1 | null> {
+export async function loadSnapshotVigente(proyectoId: string): Promise<Snapshot | null> {
   const { live } = await loadLiveProyecto(db, proyectoId);
   return live ? buildSnapshot(live) : null;
 }
@@ -276,7 +285,7 @@ export async function loadSnapshotVigente(proyectoId: string): Promise<SnapshotV
 export const BASE_ORIGINAL_MESSAGE = "La versión original aún no existe.";
 export const BASE_INVALIDA_MESSAGE = "La base no es válida. Usa vigente u original.";
 
-export type BaseResuelta = { base: "vigente" } | { base: "original"; snapshot: SnapshotV1 };
+export type BaseResuelta = { base: "vigente" } | { base: "original"; snapshot: Snapshot };
 
 /**
  * `?base=vigente|original` of the financial sheet and the technical status: the live tables or the

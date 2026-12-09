@@ -1485,6 +1485,8 @@ enum TipoModificacion {
   REPROGRAMACION
   CRONOGRAMA
   ENTREGABLES
+  // 3.14 T1: a template uploaded to a project in execution; it adds and removes structure.
+  PLANTILLA
 }
 
 enum EstadoSolicitud {

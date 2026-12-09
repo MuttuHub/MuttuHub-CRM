@@ -27,7 +27,7 @@ import {
   type ErrorRegla,
   type TipoModificacion,
 } from "@/lib/proyectos/modificaciones";
-import { buildSnapshot, diffSnapshots, type LiveProyecto, type SnapshotV1 } from "@/lib/proyectos/versiones";
+import { buildSnapshot, diffSnapshots, type LiveProyecto, type Snapshot } from "@/lib/proyectos/versiones";
 import { periodOf, todayInBogota } from "@/lib/proyectos/weeks";
 import { estaCongelado } from "@/lib/proyectos/transiciones-estado";
 
@@ -461,12 +461,12 @@ const partirCelda = (clave: string) => ({ linea: clave.slice(0, clave.lastIndexO
 function auditoriaDeCambios(
   base: { usuario_id: string; proyecto_id: string; lote_id: string },
   proyectoId: string,
-  antes: SnapshotV1,
-  despues: SnapshotV1,
+  antes: Snapshot,
+  despues: Snapshot,
   ids: { linea: Map<string, string>; actividad: Map<string, string>; entregable: Map<string, string>; indicador: Map<string, string> },
 ): CambioInput[] {
-  const asignados = (s: SnapshotV1) => new Map(s.presupuesto.map((r) => [claveLive(r), r.asignado]));
-  const programados = (s: SnapshotV1) => new Map(s.programacion.map((c) => [`${claveLive(c)}|${c.periodo}`, c.valor]));
+  const asignados = (s: Snapshot) => new Map(s.presupuesto.map((r) => [claveLive(r), r.asignado]));
+  const programados = (s: Snapshot) => new Map(s.programacion.map((c) => [`${claveLive(c)}|${c.periodo}`, c.valor]));
   const cambios = (a: Map<string, string>, b: Map<string, string>) =>
     [...new Set([...a.keys(), ...b.keys()])].sort().filter((clave) => (a.get(clave) ?? "0.00") !== (b.get(clave) ?? "0.00"));
   const [asigAntes, asigDespues, progAntes, progDespues] = [asignados(antes), asignados(despues), programados(antes), programados(despues)];
@@ -504,6 +504,12 @@ function auditoriaDeCambios(
       case "entregable":
       case "indicador":
         return [{ ...base, accion: "EDITAR", entidad: d.elemento, entidad_id: ids[d.elemento].get(d.clave) ?? proyectoId, campo: d.campo, valor_anterior: d.desde, valor_nuevo: d.hasta }];
+      // 3.14 T1: structure changes (objetivos, líneas, municipios) are not audited field by field
+      // until T3; no request type changes them yet, so the diff never carries them here.
+      case "objetivo":
+      case "linea":
+      case "municipio":
+        return [];
     }
   });
   // Same order as the snapshot diff: proyecto, presupuesto, programacion, then the structure.
