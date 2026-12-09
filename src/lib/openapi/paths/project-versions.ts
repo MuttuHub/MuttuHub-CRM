@@ -21,7 +21,7 @@ const VersionResumenSchema = registry.register(
 const DiferenciaSchema = registry.register(
   "DiferenciaVersion",
   z.object({
-    elemento: z.enum(["proyecto", "presupuesto", "programacion", "actividad", "entregable", "indicador"]),
+    elemento: z.enum(["proyecto", "presupuesto", "programacion", "objetivo", "actividad", "entregable", "indicador", "linea", "municipio"]),
     clave: z.string(),
     campo: z.string().openapi({ description: "`existencia` cuando el elemento aparece o desaparece." }),
     desde: z.string().nullable(),
