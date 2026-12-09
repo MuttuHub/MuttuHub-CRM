@@ -416,6 +416,19 @@ Tres segmentos: **Modificaciones**, **Versiones** y **Auditoría**.
   Mientras una solicitud está pendiente, el cambio no se aplica. Los traslados indican **actividad y rubro de origen**
   y **actividad y rubro de destino**. Una solicitud antigua hecha por rubro sigue funcionando si el rubro tiene una
   sola línea; si tiene varias, se rechaza y hay que volver a crearla indicando la actividad.
+- **Cambiar la estructura con la plantilla** (proyecto en ejecución): en **Actividades → Lista**, **Proponer cambios
+  con plantilla** → **Descargar plantilla** (trae el plan vigente de hoy), editarla y subirla. El sistema la compara
+  con el proyecto y muestra qué se agrega, qué se actualiza y qué se quita; **Enviar solicitud de modificación** la
+  deja **Pendiente** y todavía no cambia nada. El archivo es la estructura completa: **lo que se borre del archivo
+  se propone quitar**, así que siempre se parte de la plantilla recién descargada, nunca de un archivo viejo o
+  incompleto. Las líneas de presupuesto que el archivo no puede expresar (rubro deshabilitado o suspendido, línea sin
+  actividad) se conservan tal cual. Al aprobar se vuelven a revisar todas las reglas (meses pasados, asignado por
+  debajo de lo ejecutado, semanas, fechas, programación y total) y no se quita nada que ya tenga gastos, avances,
+  mediciones o beneficiarios; si todo cumple, se aplica y aparece una **versión nueva** en **Versiones**.
+- La solicitud por plantilla la aprueba **otro** Administrador o Gerente: quien la pidió ve «Tú pediste esta
+  solicitud: debe aprobarla otro administrador o gerente.», porque un cambio que puede agregar y quitar estructura
+  necesita que una segunda persona lo revise. Las demás solicitudes pendientes siguen pendientes; si se aprueba otra
+  versión antes, la solicitud ya no se puede aplicar: se rechaza y se vuelve a crear sobre la versión vigente.
 - **Mover valor entre meses** (en Presupuesto, con el proyecto en ejecución): el Gestor mueve valor entre meses de una
   misma línea **sin aprobación**, sin cambiar su total. Solo del mes en curso hacia meses futuros, o entre meses
   futuros; los meses cerrados no se tocan. Cada movimiento queda en Auditoría (línea, meses, valor, usuario y fecha).
@@ -546,7 +559,7 @@ semana y no se cerró a tiempo; una **cerrada** es la que se completó esa seman
 | Registré un gasto por error | Los gastos ya no se validan ni se rechazan | Administrador o Gerencia lo anulan con motivo |
 | «Programación pendiente» | La programación no cuadra con lo asignado | Ajustar meses o montos en **Presupuesto** |
 | «Rubro suspendido pendiente de reasignación» | Un rubro suspendido tiene dinero asignado | Reasignar el monto a otro rubro |
-| No puedo editar la estructura | El proyecto ya salió de Borrador | Usar una **solicitud de modificación** |
+| No puedo editar la estructura | El proyecto ya salió de Borrador: la estructura solo cambia con una modificación aprobada | En **Actividades → Lista**, **Proponer cambios con plantilla**: descargar la plantilla (trae el plan vigente), editarla y subirla; otro Administrador o Gerente aprueba la solicitud y aparece una versión nueva. Lo que se borre del archivo se propone quitar. Ver 5.5 |
 | El documento no abre | El archivo ya no está o no tienes permiso sobre los soportes | Verificar el origen del documento y el rol |
 | «El avance debe ser mayor que el último reportado (X %)» | El nuevo reporte de la actividad es igual o menor que el anterior | Reportar un porcentaje mayor que el último |
 | «El avance máximo sin entregables completos es X %» | Los entregables de la actividad no están todos completos | Completar los entregables (meta y medio) o reportar hasta el tope |
