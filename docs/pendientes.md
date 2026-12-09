@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-07 · `main` en `8cd9f05c`
+**Corte:** 2026-12-09 · `main` en `be13696e`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -12,7 +12,7 @@ Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja
 | # | Qué | Estado en el código |
 |---|---|---|
 | 1.4 | Formato de fecha canónico en toda la app (L3 del plan de limpieza): «05 oct 2026» en pantalla, «5 de octubre de 2026» en impresos, septiembre «sep» | **Hecho**: formateador `src/lib/format/fechas.ts`, Proyectos (#258), CRM (#260), kanban/correo/impresión (#261) y la regla de ESLint con su guarda (#262). Detalle en `odd/tasks/formato-fechas.md` |
-| 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | `src/app/print/` no tiene `proyectos` |
+| 1.5 | Página imprimible del portafolio para guardar como PDF (desbloquea S9.3b) | **Hecho**: `/print/proyectos` imprime el portafolio del Tablero (resumen del corte y tabla con semáforos, línea, responsable y período) y el Tablero enlaza «Generar reporte» con los filtros activos (#264, `be13696e`). El PDF sale de «Imprimir» del navegador, sin motor en el servidor (decisión del 2026-11-30) |
 | 1.6 | Tour guiado paso a paso, con «Omitir» y ayudas en cada paso; primero Clientes, después Proyectos | no existe; necesita su documento ODD |
 
 Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
@@ -104,3 +104,4 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 - A3: humo con un Coordinador y un Colaborador reales.
 - Notificaciones de semáforo rojo de proyecto (backlog futuro).
 - Preguntas del §7.4 del SDD (`odd/tasks/v2-projects-sdd.md:3558-3604`). Respondidas el 2026-12-01: Q5 1:1 («por ahora solo sale de una oportunidad»), Q6 superada por AJ-02, Q7 excluir los no medidos («si»), Q8 mensual («mensual por ahora»), Q9 superada (producción usa `PRY-2026-001`), Q10 Sí, Q11 Sí, Q12 se mantienen («todos están bien»), Q13 catálogo completo cargado («están todos»). Q4 pasa a 3.15. Sin confirmar: Q20, Q21, Q23.
+- S9.3b: sus criterios escritos (`odd/tasks/v2-projects-sdd.md:3187-3192`: PDF generado en la ruta de exportación, acotado a las fichas) ya no coinciden con la decisión de la PO del 2026-11-30 (página de impresión, sin motor en el servidor). Falta reescribir el criterio; la parte del portafolio quedó cerrada en 1.5 (`/print/proyectos`).
