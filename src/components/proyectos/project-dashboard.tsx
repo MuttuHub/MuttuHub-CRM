@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Download, Eye, FolderKanban } from "lucide-react";
+import { Download, Eye, FolderKanban, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { ToneBadge } from "@/components/crm/shared";
 import { ETIQUETA_CORTE, SemaforoProvisional, datosAl } from "@/components/proyectos/vocabulario-seguimiento";
@@ -45,6 +45,7 @@ import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
 import type { EstadoProyecto } from "@prisma/client";
 import { etiquetaClienteProyecto } from "@/lib/proyectos/posicion-propia";
+import { portafolioPrintHref } from "@/lib/proyectos/portafolio-print";
 import { fechaCalendario } from "@/lib/format/fechas";
 
 const ESTADOS: EstadoProyecto[] = ["PLANIFICACION", "BORRADOR", "EN_EJECUCION", "SUSPENDIDO", "CERRADO", "CANCELADO"];
@@ -150,6 +151,13 @@ export function ProjectDashboard() {
               <Download className="size-4" />
               Exportar Excel
             </Button>
+            <Link
+              href={portafolioPrintHref(filters)}
+              className="inline-flex h-10 items-center gap-2 rounded-12 bg-rose-500 px-4 text-[13px] font-bold text-white transition-colors hover:bg-rose-700"
+            >
+              <Printer className="size-4" strokeWidth={1.9} />
+              Generar reporte
+            </Link>
           </div>
         </header>
 

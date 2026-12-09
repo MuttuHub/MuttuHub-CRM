@@ -280,6 +280,15 @@ describe("ProjectDashboard", () => {
     expect(toast.error).toHaveBeenCalledWith("Formato no disponible.")
   })
 
+  it("links «Generar reporte» to the printable portfolio with the active filters, in the same window", async () => {
+    render(<ProjectDashboard />)
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText("Estado"), "EN_EJECUCION")
+    const enlace = screen.getByRole("link", { name: "Generar reporte" })
+    expect(enlace).toHaveAttribute("href", "/print/proyectos?estado=EN_EJECUCION")
+    expect(enlace).not.toHaveAttribute("target")
+  })
+
   it("links the 'Ver detalle' of a table row to the ficha page in the same window, without a dialog", async () => {
     render(<ProjectDashboard />)
     const enlace = within(screen.getByTestId("tablero-fila-p1")).getByRole("link", { name: "Ver detalle" })
