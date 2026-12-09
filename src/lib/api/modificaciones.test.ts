@@ -10,7 +10,15 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/api/versiones", () => ({ loadLiveProyecto: mocks.loadLive }));
 vi.mock("@/lib/settings", () => ({ getSemaforoParametrosV2: vi.fn(async () => mocks.parametros) }));
 
-import { MODIFICACION_SCHEMA, evaluarSolicitud, loadEjecutadoPorLinea, loadHistorialPlantilla, planDeSolicitud } from "./modificaciones";
+import {
+  MODIFICACION_SCHEMA,
+  evaluarSolicitud,
+  loadEjecutadoPorLinea,
+  loadHistorialPlantilla,
+  planDeSolicitud,
+  toSolicitudView,
+  type SolicitudRow,
+} from "./modificaciones";
 
 const lineaDe = (codigo: string | null, actividad: string | null = null) => ({
   rubro: { codigo },
@@ -236,5 +244,42 @@ describe("planDeSolicitud", () => {
     expect(() => planDeSolicitud([{ elemento: "gasto", clave: "x", accion: "crear", antes: null, despues: {} }])).toThrow(
       "La solicitud de plantilla no trae un plan legible.",
     );
+  });
+});
+
+// 3.14 T4: the view a PLANTILLA request answers with carries its plan, typed as such; a manual one keeps its items.
+describe("toSolicitudView", () => {
+  const fila = (tipo: SolicitudRow["tipo"], detalle: unknown): SolicitudRow =>
+    ({
+      id: "s1",
+      tipo,
+      motivo: "Motivo",
+      detalle,
+      version_base_numero: 2,
+      estado: "PENDIENTE",
+      solicitado_por_id: "u1",
+      solicitado_at: new Date("2026-10-12T15:00:00.000Z"),
+      decidido_por_id: null,
+      decidido_at: null,
+      comentario_decision: null,
+      version: null,
+    }) as SolicitudRow;
+  const nombres = new Map([["u1", "Ana"]]);
+
+  it("types the detalle of a PLANTILLA request as its plan", () => {
+    const plan = [
+      { elemento: "indicador", clave: "IND-09", accion: "quitar", antes: { codigo: "IND-09", nombre: "Ferias" }, despues: null },
+    ];
+    const vista = toSolicitudView(fila("PLANTILLA", plan), nombres);
+    if (vista.tipo !== "PLANTILLA") throw new Error("expected a PLANTILLA view");
+    expect(vista.detalle.map((cambio) => `${cambio.accion} ${cambio.elemento} ${cambio.clave}`)).toEqual(["quitar indicador IND-09"]);
+    expect(vista.solicitado_por).toEqual({ id: "u1", nombre: "Ana" });
+  });
+
+  it("keeps the manual items of any other type", () => {
+    const items = [{ elemento: "presupuesto", clave: "R12", campo: "asignado", antes: "1", despues: "2" }];
+    const vista = toSolicitudView(fila("TRASLADO", items), nombres);
+    if (vista.tipo === "PLANTILLA") throw new Error("expected a manual view");
+    expect(vista.detalle.map((item) => `${item.clave} ${item.campo} ${item.antes}→${item.despues}`)).toEqual(["R12 asignado 1→2"]);
   });
 });

@@ -375,11 +375,14 @@ export const SOLICITUD_SELECT = {
 
 export type SolicitudRow = Prisma.SolicitudModificacionGetPayload<{ select: typeof SOLICITUD_SELECT }>;
 
-export type SolicitudView = {
+/** 3.14 T4: a PLANTILLA request carries its plan (T2 stores it as `detalle`); the manual types, their items. */
+type ContenidoSolicitud =
+  | { tipo: Exclude<TipoModificacion, "PLANTILLA">; detalle: DetalleItem[] }
+  | { tipo: "PLANTILLA"; detalle: CambioPlan[] };
+
+export type SolicitudView = ContenidoSolicitud & {
   id: string;
-  tipo: TipoModificacion;
   motivo: string;
-  detalle: DetalleItem[];
   version_base_numero: number;
   estado: "PENDIENTE" | "APROBADA" | "RECHAZADA";
   solicitado_por: { id: string; nombre: string | null };
@@ -401,11 +404,14 @@ export async function loadNombres(ids: readonly string[]): Promise<Map<string, s
 
 export function toSolicitudView(row: SolicitudRow, nombres: ReadonlyMap<string, string>): SolicitudView {
   const persona = (id: string) => ({ id, nombre: nombres.get(id) ?? null });
+  const contenido: ContenidoSolicitud =
+    row.tipo === "PLANTILLA"
+      ? { tipo: row.tipo, detalle: row.detalle as unknown as CambioPlan[] }
+      : { tipo: row.tipo, detalle: row.detalle as unknown as DetalleItem[] };
   return {
     id: row.id,
-    tipo: row.tipo,
+    ...contenido,
     motivo: row.motivo,
-    detalle: row.detalle as unknown as DetalleItem[],
     version_base_numero: row.version_base_numero,
     estado: row.estado,
     solicitado_por: persona(row.solicitado_por_id),

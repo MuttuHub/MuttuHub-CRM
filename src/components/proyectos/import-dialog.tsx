@@ -3,11 +3,16 @@
 // errores se muestran agrupados por hoja y se pueden bajar como CSV armado en el
 // navegador (nunca `exceljs` en el bundle del cliente). Visibilidad solo de
 // comodidad: la autoridad es la API (403 a otros roles, 409 fuera de BORRADOR).
+//
+// 3.14 T4 (odd/tasks/plantilla-solicitud-modificacion.md S1, S3): en un proyecto EN_EJECUCION la plantilla no
+// importa, propone: validar muestra el plan (crear/actualizar/quitar por hoja, lo que se quita con su propio
+// encabezado y tono) y enviar arma una solicitud de modificación PENDIENTE (202) que aprueba otro ADM/GER. La
+// descarga queda solo en BORRADOR, como su ruta.
 
 "use client";
 
 import { useId, useState } from "react";
-import { Download, FileSpreadsheet, LoaderCircle, Upload } from "lucide-react";
+import { CircleCheck, Download, FileSpreadsheet, LoaderCircle, Minus, Pencil, Plus, TriangleAlert, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +26,7 @@ import {
 import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import { errorMessage, plural } from "@/components/proyectos/estructura-ui";
+import { CAMPO_LABEL } from "@/components/proyectos/ficha/historial/campos";
 import { InlineError } from "@/components/proyectos/ui";
 import {
   ImportReportError,
@@ -28,10 +34,14 @@ import {
   saveBlobAs,
   useImportTemplate,
   type ImportFusion,
+  type ImportPropuesta,
   type ImportResumen,
   type ImportValidacion,
   type ProjectListRow,
 } from "@/hooks/projects";
+import { cn } from "@/lib/utils";
+import { formatCOP, toCents } from "@/lib/proyectos/money";
+import { resumenPlan, type CambioPlan } from "@/lib/proyectos/plantilla-cambios";
 import { IMPORT_MAX_BYTES } from "@/lib/proyectos/plantilla/columns";
 import { agruparPorHoja, reporteACsv, type ReportePlantilla } from "@/lib/proyectos/plantilla-reporte";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -115,6 +125,190 @@ function HallazgoTabla({ errores }: { errores: ReportePlantilla["errores"] }) {
 
 const SIN_FECHAS = "Define las fechas del proyecto para poder descargar la plantilla.";
 
+// ── 3.14 T4: the plan of a template uploaded in execution ────────────────────────────────────────────────────────────
+
+const PLAN_SIN_CAMBIOS = "La plantilla no cambia nada del proyecto: no hay modificación que solicitar.";
+
+const ELEMENTO_PLAN_LABEL: Record<CambioPlan["elemento"], string> = {
+  proyecto: "Proyecto",
+  presupuesto: "Presupuesto",
+  programacion: "Programación",
+  objetivo: "Objetivos",
+  actividad: "Actividades",
+  entregable: "Entregables",
+  indicador: "Indicadores",
+  linea: "Líneas estratégicas",
+  municipio: "Municipios",
+};
+
+const ACCION_PLAN: { accion: CambioPlan["accion"]; conteo: string; titulo: string }[] = [
+  { accion: "crear", conteo: "por crear", titulo: "Se agregan" },
+  { accion: "actualizar", conteo: "por actualizar", titulo: "Se actualizan" },
+  { accion: "quitar", conteo: "por quitar", titulo: "Se quitan" },
+];
+
+/** Fields of a plan row the shared labels do not name. */
+const CAMPO_PLAN_LABEL: Record<string, string> = {
+  codigo: "Código",
+  rubro_codigo: "Rubro",
+  codigo_linea: "Línea",
+  periodo: "Mes",
+  peso_manual: "Peso manual",
+  principal: "Principal",
+  departamento: "Departamento",
+};
+const CAMPOS_PLAN_MONEDA = new Set(["valor_total", "asignado", "valor"]);
+/** What names a created or removed row next to its key, in order of preference. */
+const CAMPOS_NOMBRE = ["nombre", "descripcion", "rubro_nombre"];
+
+const campoPlan = (campo: string) => CAMPO_LABEL[campo] ?? CAMPO_PLAN_LABEL[campo] ?? campo;
+
+function valorPlan(campo: string, valor: string | null | undefined): string {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  if (valor === "true") return "Sí";
+  if (valor === "false") return "No";
+  if (!CAMPOS_PLAN_MONEDA.has(campo)) return valor;
+  try {
+    return formatCOP(toCents(valor));
+  } catch {
+    return valor;
+  }
+}
+
+/** «Feria de cierre · $ 2.000.000»: the name of a whole row and its money, if any. */
+function resumenFila(valores: Record<string, string | null> | null): string {
+  if (!valores) return "";
+  const nombre = CAMPOS_NOMBRE.map((campo) => valores[campo]).find((valor) => valor);
+  const dinero = [...CAMPOS_PLAN_MONEDA].filter((campo) => valores[campo]).map((campo) => valorPlan(campo, valores[campo]));
+  return [nombre, ...dinero].filter(Boolean).join(" · ");
+}
+
+const conteoTexto = (fila: Record<CambioPlan["accion"], number>) =>
+  ACCION_PLAN.filter(({ accion }) => fila[accion] > 0)
+    .map(({ accion, conteo }) => `${fila[accion]} ${conteo}`)
+    .join(", ");
+
+function FilaPlan({ cambio }: { cambio: CambioPlan }) {
+  const clave = <span className="font-mono text-[11.5px] text-ink-500">{cambio.clave.replaceAll("|", " · ")}</span>;
+  if (cambio.accion !== "actualizar") {
+    const detalle = resumenFila(cambio.accion === "crear" ? cambio.despues : cambio.antes);
+    return (
+      <li>
+        {clave}
+        {detalle && <span className={cambio.accion === "quitar" ? "line-through" : undefined}> {detalle}</span>}
+      </li>
+    );
+  }
+  return (
+    <li>
+      {clave}
+      {Object.entries(cambio.despues ?? {}).map(([campo, despues]) => (
+        <span key={campo} className="block pl-3">
+          {`${campoPlan(campo)}: ${valorPlan(campo, cambio.antes?.[campo])} → ${valorPlan(campo, despues)}`}
+        </span>
+      ))}
+    </li>
+  );
+}
+
+/**
+ * A template plan grouped by sheet with its counts. What is removed gets its own heading and tone in its sheet and a
+ * warning on top: this is where someone could approve deleting rows by accident. `momento` only words the warning.
+ */
+export function PlanPlantilla({ cambios, momento }: { cambios: readonly CambioPlan[]; momento: "enviar" | "aprobar" }) {
+  const resumen = resumenPlan(cambios);
+  const { quitar } = resumen.porAccion;
+  return (
+    <div data-testid="plan-plantilla" className="flex flex-col gap-2">
+      <p className="text-[12.5px] font-semibold text-ink-700">
+        {ACCION_PLAN.map(({ accion, conteo }) => `${resumen.porAccion[accion]} ${conteo}`).join(" · ")}
+      </p>
+      {quitar > 0 && (
+        <p
+          data-testid="plan-aviso-quitar"
+          className="flex items-start gap-1.5 rounded-12 border border-destructivo/25 bg-destructivo-bg px-3 py-2 text-[12.5px] font-medium text-destructivo"
+        >
+          <TriangleAlert aria-hidden className="mt-0.5 size-3.5 flex-none" />
+          {`Esta plantilla quita ${plural(quitar, "fila", "filas")} del proyecto. Revisa la lista «Se quitan» antes de ${
+            momento === "enviar" ? "enviar la solicitud" : "aprobarla"
+          }.`}
+        </p>
+      )}
+      <div className="flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
+        {resumen.porElemento.map((fila) => {
+          const delElemento = cambios.filter((cambio) => cambio.elemento === fila.elemento);
+          return (
+            <section
+              key={fila.elemento}
+              data-testid="plan-grupo"
+              data-elemento={fila.elemento}
+              className="rounded-inner border border-border p-2"
+            >
+              <h4 className="px-1 text-[13px] font-semibold text-ink-900">
+                {`${ELEMENTO_PLAN_LABEL[fila.elemento]} · ${conteoTexto(fila)}`}
+              </h4>
+              {ACCION_PLAN.map(({ accion, titulo }) => {
+                const filas = delElemento.filter((cambio) => cambio.accion === accion);
+                if (filas.length === 0) return null;
+                const Icono = accion === "crear" ? Plus : accion === "actualizar" ? Pencil : Minus;
+                return (
+                  <div
+                    key={accion}
+                    data-testid={`plan-${accion}`}
+                    className={cn(
+                      "mt-1.5 rounded-[10px] px-2 py-1.5",
+                      accion === "quitar" && "border border-destructivo/40 bg-destructivo-bg",
+                    )}
+                  >
+                    <h5
+                      className={cn(
+                        "flex items-center gap-1 text-[11px] font-bold tracking-[0.08em] uppercase",
+                        accion === "quitar" ? "text-destructivo" : "text-ink-500",
+                      )}
+                    >
+                      <Icono aria-hidden className="size-3" />
+                      {`${titulo} (${filas.length})`}
+                    </h5>
+                    <ul
+                      className={cn(
+                        "mt-0.5 flex flex-col gap-0.5 text-[12px]",
+                        accion === "quitar" ? "text-destructivo" : "text-ink-700",
+                      )}
+                    >
+                      {filas.map((cambio) => (
+                        <FilaPlan key={`${cambio.accion}-${cambio.clave}`} cambio={cambio} />
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Advertencias({ advertencias, bloquean }: { advertencias: ImportValidacion["advertencias"]; bloquean: string }) {
+  if (advertencias.length === 0) return null;
+  return (
+    <div data-testid="import-advertencias" className="text-[12.5px] text-ink-600">
+      <p className="font-semibold">
+        {plural(advertencias.length, "advertencia", "advertencias")} (no bloquean {bloquean})
+      </p>
+      <ul className="list-disc pl-5">
+        {advertencias.map((advertencia, indice) => (
+          <li key={`${advertencia.hoja}-${advertencia.fila}-${indice}`}>
+            {advertencia.hoja}
+            {advertencia.fila !== null ? `, fila ${advertencia.fila}` : ""}: {advertencia.mensaje}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * `open`/`onOpenChange` let an external trigger (the Lista empty state) open the dialog; without them it
  * keeps its own state. `ocultarControles` hides the Descargar/Importar buttons when that trigger is
@@ -140,15 +334,22 @@ export function ImportDialog({
     onOpenChange?.(abierto);
   };
   const sinFechas = !proyecto.fecha_inicio || !proyecto.fecha_fin;
+  // 3.14 T4: in execution the upload proposes a modification request; the download stays a BORRADOR thing.
+  const enEjecucion = proyecto.estado === "EN_EJECUCION";
+  const accion = enEjecucion ? "Proponer cambios con plantilla" : "Importar plantilla";
   const [descargando, setDescargando] = useState(false);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [archivoError, setArchivoError] = useState<string | null>(null);
   const [validacion, setValidacion] = useState<ImportValidacion | null>(null);
+  const [propuesta, setPropuesta] = useState<ImportPropuesta | null>(null);
+  const [enviada, setEnviada] = useState(false);
   const [reporte, setReporte] = useState<ReportePlantilla | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function limpiarResultado() {
     setValidacion(null);
+    setPropuesta(null);
+    setEnviada(false);
     setReporte(null);
     setError(null);
   }
@@ -197,14 +398,26 @@ export function ImportDialog({
     limpiarResultado();
     try {
       const resultado = await importar.mutateAsync({ archivo, validar });
-      if (resultado.importado) {
+      if ("solicitud" in resultado) {
+        setEnviada(true);
+      } else if (resultado.importado) {
         cambiarApertura(false);
+      } else if ("cambios" in resultado) {
+        setPropuesta(resultado);
       } else {
         setValidacion(resultado);
       }
     } catch (err) {
       if (err instanceof ImportReportError) setReporte(err.reporte);
-      else setError(errorMessage(err, "No pudimos importar la plantilla. Inténtalo de nuevo."));
+      else
+        setError(
+          errorMessage(
+            err,
+            enEjecucion
+              ? "No pudimos enviar la solicitud de modificación. Inténtalo de nuevo."
+              : "No pudimos importar la plantilla. Inténtalo de nuevo.",
+          ),
+        );
     }
   }
 
@@ -222,22 +435,24 @@ export function ImportDialog({
     <div data-testid={ocultarControles ? undefined : "estructura-plantilla"} className="flex flex-wrap items-center gap-1.5">
       {!ocultarControles && (
         <>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={descargando || sinFechas}
-            onClick={() => void descargarPlantilla()}
-          >
-            {descargando ? <LoaderCircle className="animate-spin" /> : <Download />}
-            Descargar plantilla
-          </Button>
+          {!enEjecucion && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={descargando || sinFechas}
+              onClick={() => void descargarPlantilla()}
+            >
+              {descargando ? <LoaderCircle className="animate-spin" /> : <Download />}
+              Descargar plantilla
+            </Button>
+          )}
           <Button type="button" variant="outline" size="sm" onClick={() => cambiarApertura(true)}>
             <Upload />
-            Importar plantilla
+            {accion}
           </Button>
           {/* U7: same state and same explanation as the button inside the dialog. */}
-          {sinFechas && <p className="w-full text-[12.5px] text-ink-600">{SIN_FECHAS}</p>}
+          {!enEjecucion && sinFechas && <p className="w-full text-[12.5px] text-ink-600">{SIN_FECHAS}</p>}
         </>
       )}
 
@@ -245,16 +460,26 @@ export function ImportDialog({
         <DialogContent className="sm:max-w-[min(860px,calc(100%-2rem))]">
           <DialogHeader>
             <DialogTitle>
-              Importar plantilla de proyecto
+              {enEjecucion ? accion : "Importar plantilla de proyecto"}
             </DialogTitle>
-            <DialogDescription>
-              Actualiza el borrador por código (OE1, A1.1, rubro): lo que tiene el mismo código se sobrescribe, lo nuevo
-              se agrega y lo que el Excel no trae se conserva tal cual. En la hoja «2. Proyecto», una celda vacía conserva
-              el valor actual. Los gastos, avances, soportes y la bitácora nunca se tocan. La programación se edita en la
-              web. Si hay errores, no se escribe nada.
-            </DialogDescription>
+            {enEjecucion ? (
+              <DialogDescription>
+                El proyecto está en ejecución: la plantilla no cambia nada del proyecto hasta que otro administrador o
+                gerente la apruebe. Se compara con el plan vigente y arma una solicitud de modificación con lo que se
+                agrega, se actualiza y se quita. Lo que el archivo no traiga se propone quitar. Los gastos, avances,
+                soportes y la bitácora nunca se tocan.
+              </DialogDescription>
+            ) : (
+              <DialogDescription>
+                Actualiza el borrador por código (OE1, A1.1, rubro): lo que tiene el mismo código se sobrescribe, lo nuevo
+                se agrega y lo que el Excel no trae se conserva tal cual. En la hoja «2. Proyecto», una celda vacía conserva
+                el valor actual. Los gastos, avances, soportes y la bitácora nunca se tocan. La programación se edita en la
+                web. Si hay errores, no se escribe nada.
+              </DialogDescription>
+            )}
           </DialogHeader>
 
+          {!enEjecucion && (
           <div data-testid="import-paso-plantilla" className="flex flex-wrap items-center gap-2 surface-inner p-3">
             <p className="text-[13px] text-ink-700">¿Aún no tienes la plantilla?</p>
             <HelpHint label="Plantilla de Excel">
@@ -272,6 +497,7 @@ export function ImportDialog({
             </Button>
             {sinFechas && <p className="w-full text-[12.5px] text-ink-600">{SIN_FECHAS}</p>}
           </div>
+          )}
 
           <div className="flex flex-col gap-1">
             <Label htmlFor={inputId} className="text-[12px] text-ink-600">
@@ -299,29 +525,47 @@ export function ImportDialog({
                   <li key={item.clave}>{item.texto}</li>
                 ))}
               </ul>
-              {validacion.advertencias.length > 0 && (
-                <div data-testid="import-advertencias" className="text-[12.5px] text-ink-600">
-                  <p className="font-semibold">
-                    {plural(validacion.advertencias.length, "advertencia", "advertencias")} (no bloquean la importación)
-                  </p>
-                  <ul className="list-disc pl-5">
-                    {validacion.advertencias.map((advertencia, indice) => (
-                      <li key={`${advertencia.hoja}-${advertencia.fila}-${indice}`}>
-                        {advertencia.hoja}
-                        {advertencia.fila !== null ? `, fila ${advertencia.fila}` : ""}: {advertencia.mensaje}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              <Advertencias advertencias={validacion.advertencias} bloquean="la importación" />
+            </div>
+          )}
+
+          {propuesta && !enviada && (
+            <div data-testid="import-propuesta" className="flex flex-col gap-2 surface-inner p-3">
+              <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900">
+                <FileSpreadsheet className="size-4" />
+                La plantilla es válida.
+              </p>
+              {propuesta.cambios.length === 0 ? (
+                <p className="text-[13px] text-ink-700">{PLAN_SIN_CAMBIOS}</p>
+              ) : (
+                <PlanPlantilla cambios={propuesta.cambios} momento="enviar" />
               )}
+              <Advertencias advertencias={propuesta.advertencias} bloquean="la solicitud" />
+            </div>
+          )}
+
+          {enviada && (
+            <div
+              data-testid="import-solicitud-enviada"
+              role="status"
+              className="flex flex-col gap-1 rounded-12 border border-exito/25 bg-exito-bg px-4 py-3 text-[13px] text-ink-800"
+            >
+              <p className="flex items-center gap-1.5 font-semibold text-exito">
+                <CircleCheck aria-hidden className="size-4" />
+                Solicitud enviada: queda pendiente de aprobación.
+              </p>
+              <p>
+                El plan no cambia hasta que otro administrador o gerente la apruebe. La ves en Historial › Solicitudes de
+                modificación.
+              </p>
             </div>
           )}
 
           {reporte && (
             <div data-testid="import-errores" className="flex flex-col gap-3">
               <div role="alert" className="rounded-12 border border-destructivo/25 bg-destructivo-bg px-4 py-3 text-[13px] font-medium text-destructivo">
-                La plantilla tiene {plural(reporte.errores.length, "error", "errores")}. No se importó nada: corrígelos y
-                vuelve a validar.
+                La plantilla tiene {plural(reporte.errores.length, "error", "errores")}.{" "}
+                {enEjecucion ? "No se envió nada" : "No se importó nada"}: corrígelos y vuelve a validar.
               </div>
               {reporte.truncado && (
                 <p className="text-[12.5px] text-ink-600">
@@ -348,9 +592,16 @@ export function ImportDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => cambiarApertura(false)} disabled={ocupado}>
-              Cancelar
+              {enviada ? "Cerrar" : "Cancelar"}
             </Button>
-            {validacion ? (
+            {enviada ? null : propuesta ? (
+              propuesta.cambios.length > 0 && (
+                <Button type="button" disabled={ocupado} onClick={() => void enviar(false)}>
+                  {ocupado && <LoaderCircle className="animate-spin" />}
+                  Enviar solicitud de modificación
+                </Button>
+              )
+            ) : validacion ? (
               <Button type="button" disabled={ocupado} onClick={() => void enviar(false)}>
                 {ocupado && <LoaderCircle className="animate-spin" />}
                 Confirmar importación

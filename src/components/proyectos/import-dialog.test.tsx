@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event"
 import { createElement, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProjectListRow } from "@/hooks/projects"
+import { resumenPlan, type CambioPlan } from "@/lib/proyectos/plantilla-cambios"
 import { ImportDialog } from "./import-dialog"
 
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -375,14 +376,14 @@ describe("ImportDialog", () => {
       const user = userEvent.setup()
       setup([
         jsonResponse({ importado: false, valido: true, resumen: RESUMEN, fusion: FUSION, advertencias: [] }),
-        jsonResponse({ error: "Solo se puede importar una plantilla en un proyecto en Borrador.", code: "INVALID_STATE" }, 409),
+        jsonResponse({ error: "Solo se puede subir una plantilla en un proyecto en Borrador o en ejecución.", code: "INVALID_STATE" }, 409),
       ])
       const dialogo = await abrirYElegir(user, xlsx())
       await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
 
       await user.click(await within(dialogo).findByRole("button", { name: /confirmar importación/i }))
 
-      expect(await within(dialogo).findByRole("alert")).toHaveTextContent("Solo se puede importar una plantilla")
+      expect(await within(dialogo).findByRole("alert")).toHaveTextContent("Solo se puede subir una plantilla")
       expect(toast.success).not.toHaveBeenCalled()
     })
   })
@@ -485,6 +486,143 @@ describe("ImportDialog", () => {
     expect(dialogo).toHaveTextContent("En la hoja «2. Proyecto», una celda vacía conserva el valor actual.")
     expect(dialogo).toHaveTextContent("Los gastos, avances, soportes y la bitácora nunca se tocan.")
     expect(dialogo).not.toHaveTextContent(/reemplaza/i)
+  })
+
+  // 3.14 T4 (S1, S3): in execution the template proposes a modification request instead of importing.
+  describe("in a project in execution", () => {
+    const EJECUCION: ProjectListRow = { ...PROYECTO, estado: "EN_EJECUCION" }
+    const CAMBIOS: CambioPlan[] = [
+      {
+        elemento: "actividad",
+        clave: "1.5",
+        accion: "crear",
+        antes: null,
+        despues: { codigo: "1.5", objetivo_codigo: "OE1", nombre: "Feria de cierre", semana_inicio: "9", semana_fin: "10", peso: "10.00" },
+      },
+      { elemento: "actividad", clave: "1.4", accion: "actualizar", antes: { semana_fin: "6" }, despues: { semana_fin: "8" } },
+      {
+        elemento: "entregable",
+        clave: "1.4-E9",
+        accion: "quitar",
+        antes: { codigo: "1.4-E9", actividad_codigo: "1.4", descripcion: "Registro fotográfico", cantidad_meta: "2", unidad: "Registro" },
+        despues: null,
+      },
+    ]
+    const PROPUESTA = { importado: false, valido: true, resumen: resumenPlan(CAMBIOS), cambios: CAMBIOS, advertencias: [] }
+    const SOLICITUD = {
+      id: "s9",
+      tipo: "PLANTILLA",
+      motivo: "Plantilla «plantilla.xlsx»: 1 por crear, 1 por actualizar y 1 por quitar.",
+      detalle: CAMBIOS,
+      version_base_numero: 2,
+      estado: "PENDIENTE",
+      solicitado_por: { id: "u1", nombre: "Ana" },
+      solicitado_at: "2026-10-12T15:00:00.000Z",
+      decidido_por: null,
+      decidido_at: null,
+      comentario_decision: null,
+      version_numero: null,
+    }
+
+    async function abrirEnEjecucion(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole("button", { name: "Proponer cambios con plantilla" }))
+      const dialogo = await screen.findByRole("dialog")
+      await user.upload(within(dialogo).getByLabelText(/archivo de la plantilla/i), xlsx())
+      return dialogo
+    }
+
+    it("offers to propose changes, not to import, and says nothing is written until someone approves", async () => {
+      const user = userEvent.setup()
+      setup([], EJECUCION)
+
+      expect(screen.queryByRole("button", { name: /importar plantilla/i })).not.toBeInTheDocument()
+      await user.click(screen.getByRole("button", { name: "Proponer cambios con plantilla" }))
+      const dialogo = await screen.findByRole("dialog")
+      expect(within(dialogo).getByRole("heading", { name: "Proponer cambios con plantilla" })).toBeInTheDocument()
+      expect(dialogo).toHaveTextContent("no cambia nada del proyecto hasta que otro administrador o gerente la apruebe")
+      expect(dialogo).toHaveTextContent("Lo que el archivo no traiga se propone quitar.")
+      expect(dialogo).not.toHaveTextContent("Actualiza el borrador")
+    })
+
+    it("shows the plan grouped by sheet with its counts, and the removals under their own heading", async () => {
+      const user = userEvent.setup()
+      setup([jsonResponse(PROPUESTA)], EJECUCION)
+      const dialogo = await abrirEnEjecucion(user)
+
+      await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
+
+      const plan = await within(dialogo).findByTestId("plan-plantilla")
+      expect(plan).toHaveTextContent("1 por crear · 1 por actualizar · 1 por quitar")
+      const grupos = within(plan).getAllByTestId("plan-grupo")
+      expect(grupos.map((g) => g.getAttribute("data-elemento"))).toEqual(["actividad", "entregable"])
+      expect(within(grupos[0]!).getByRole("heading", { name: "Actividades · 1 por crear, 1 por actualizar" })).toBeInTheDocument()
+      expect(grupos[0]).toHaveTextContent("Feria de cierre")
+      expect(grupos[0]).toHaveTextContent("Semana final: 6 → 8")
+      expect(within(grupos[1]!).getByRole("heading", { name: "Entregables · 1 por quitar" })).toBeInTheDocument()
+
+      // A removal has its own heading and tone, never buried among the additions.
+      const quitar = within(grupos[1]!).getByTestId("plan-quitar")
+      expect(within(quitar).getByRole("heading", { name: "Se quitan (1)" })).toBeInTheDocument()
+      expect(quitar).toHaveTextContent("1.4-E9")
+      expect(quitar).toHaveTextContent("Registro fotográfico")
+      expect(within(grupos[0]!).queryByTestId("plan-quitar")).not.toBeInTheDocument()
+      expect(within(dialogo).getByTestId("plan-aviso-quitar")).toHaveTextContent(
+        "Esta plantilla quita 1 fila del proyecto. Revisa la lista «Se quitan» antes de enviar la solicitud.",
+      )
+
+      expect(within(dialogo).queryByRole("button", { name: /confirmar importación/i })).not.toBeInTheDocument()
+      expect(within(dialogo).getByRole("button", { name: "Enviar solicitud de modificación" })).toBeEnabled()
+    })
+
+    it("after the 202 says the request is pending approval, does not claim an import and refreshes the Historial", async () => {
+      const user = userEvent.setup()
+      setup(
+        [jsonResponse(PROPUESTA), jsonResponse({ importado: false, solicitud: SOLICITUD, resumen: resumenPlan(CAMBIOS), advertencias: [] }, 202)],
+        EJECUCION,
+      )
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+      const dialogo = await abrirEnEjecucion(user)
+      await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
+
+      await user.click(await within(dialogo).findByRole("button", { name: "Enviar solicitud de modificación" }))
+
+      const enviada = await within(dialogo).findByTestId("import-solicitud-enviada")
+      expect(enviada).toHaveTextContent("Solicitud enviada: queda pendiente de aprobación.")
+      expect(enviada).toHaveTextContent("Historial › Solicitudes de modificación")
+      expect(dialogo).not.toHaveTextContent(/importad/i)
+      expect(toast.success).not.toHaveBeenCalledWith("Plantilla importada.")
+      const form = (postCalls()[1] as [string, RequestInit])[1].body as FormData
+      expect(form.get("modo")).toBeNull()
+      const keys = invalidate.mock.calls.map(([filtro]) => JSON.stringify((filtro as { queryKey: unknown }).queryKey))
+      expect(keys).toContain(JSON.stringify(["projects", "modifications", "p1"]))
+      expect(keys).toContain(JSON.stringify(["projects", "versions", "p1"]))
+      // Nothing was written: the structure queries stay as they are.
+      expect(keys.some((k) => k.includes("objectives"))).toBe(false)
+      expect(within(dialogo).queryByRole("button", { name: "Enviar solicitud de modificación" })).not.toBeInTheDocument()
+      expect(within(dialogo).getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0)
+    })
+
+    it("says there is nothing to request when the template changes nothing", async () => {
+      const user = userEvent.setup()
+      setup([jsonResponse({ ...PROPUESTA, resumen: resumenPlan([]), cambios: [] })], EJECUCION)
+      const dialogo = await abrirEnEjecucion(user)
+
+      await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
+
+      expect(await within(dialogo).findByText("La plantilla no cambia nada del proyecto: no hay modificación que solicitar.")).toBeInTheDocument()
+      expect(within(dialogo).queryByRole("button", { name: "Enviar solicitud de modificación" })).not.toBeInTheDocument()
+    })
+
+    it("keeps the per-sheet error report when the file has errors", async () => {
+      const user = userEvent.setup()
+      setup([jsonResponse({ error: "La plantilla tiene errores.", code: "VALIDATION_ERROR", reporte: REPORTE }, 400)], EJECUCION)
+      const dialogo = await abrirEnEjecucion(user)
+
+      await user.click(within(dialogo).getByRole("button", { name: /validar plantilla/i }))
+
+      expect(await within(dialogo).findByTestId("import-errores")).toHaveTextContent("No se envió nada")
+      expect(within(dialogo).getAllByTestId("import-errores-hoja")).toHaveLength(2)
+    })
   })
 
   it("explains the Excel flow behind a help button in the template step", async () => {

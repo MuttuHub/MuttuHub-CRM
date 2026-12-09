@@ -221,6 +221,30 @@ describe("ProjectVersiones", () => {
     expect(grupos[3]).toHaveTextContent("Aparece")
   })
 
+  it("3.14: names the objectives, strategic lines and municipalities a template version adds or removes", async () => {
+    setup({
+      compare: {
+        desde: "1",
+        hasta: "vigente",
+        diferencias: [
+          { elemento: "objetivo", clave: "OE3", campo: "existencia", desde: null, hasta: "presente" },
+          { elemento: "linea", clave: "LE-02", campo: "existencia", desde: "presente", hasta: null },
+          { elemento: "municipio", clave: "Cereté (Córdoba)", campo: "existencia", desde: null, hasta: "presente" },
+        ],
+      },
+    })
+
+    const comparacion = await screen.findByTestId("versiones-diferencias")
+    const grupos = within(comparacion).getAllByTestId("diferencias-grupo")
+    expect(grupos.map((g) => g.getAttribute("data-elemento"))).toEqual(["objetivo", "linea", "municipio"])
+    expect(grupos[0]).toHaveTextContent(/^Objetivos/)
+    expect(grupos[0]).toHaveTextContent("Aparece")
+    expect(grupos[1]).toHaveTextContent(/^Líneas estratégicas/)
+    expect(grupos[1]).toHaveTextContent("Desaparece")
+    expect(grupos[2]).toHaveTextContent(/^Municipios/)
+    expect(grupos[2]).toHaveTextContent("Cereté (Córdoba)")
+  })
+
   it("refetches when another version is chosen and shows the empty comparison", async () => {
     const user = userEvent.setup()
     setup()

@@ -35,9 +35,12 @@ const ELEMENTO_LABEL: Record<ProjectDiferencia["elemento"], string> = {
   proyecto: "Proyecto",
   presupuesto: "Presupuesto",
   programacion: "Programación",
+  objetivo: "Objetivos",
   actividad: "Actividades",
   entregable: "Entregables",
   indicador: "Indicadores",
+  linea: "Líneas estratégicas",
+  municipio: "Municipios",
 };
 
 const CAMPOS_MONEDA = new Set(["valor_total", "asignado", "valor"]);

@@ -31,6 +31,8 @@ export function ProjectEstructura({ proyecto }: { proyecto: ProjectListRow }) {
   const usuario = useCurrentUser().data;
   const esBorrador = proyecto.estado === "BORRADOR";
   const canEdit = canWrite && esBorrador;
+  // 3.14 T4 (S1, S3): in execution the same people propose changes with the template; nothing is written until approval.
+  const puedeProponer = canWrite && proyecto.estado === "EN_EJECUCION";
 
   // Misma query que la lista de objetivos (clave compartida): no añade una lectura.
   const objetivos = useProjectObjectives(proyecto.id);
@@ -44,9 +46,9 @@ export function ProjectEstructura({ proyecto }: { proyecto: ProjectListRow }) {
     <section data-testid="estructura">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionHeader icon={<ListTree className="size-3.5" strokeWidth={2} />}>Objetivos e indicadores</SectionHeader>
-        {canEdit && (
+        {(canEdit || puedeProponer) && (
           <div className="flex flex-wrap items-center gap-2">
-            <EstructuraPOImportDialog proyectoId={proyecto.id} />
+            {canEdit && <EstructuraPOImportDialog proyectoId={proyecto.id} />}
             <ImportDialog
               proyecto={proyecto}
               open={importAbierto}

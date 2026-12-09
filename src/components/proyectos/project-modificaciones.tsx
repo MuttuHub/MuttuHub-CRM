@@ -2,6 +2,9 @@
 // gestiona proyectos aprueba o rechaza las pendientes (el rechazo exige comentario) y quien gestiona o es
 // integrante del equipo (COORDINADOR o COLABORADOR) puede solicitar una nueva (A-01). Los botones por rol son comodidad: la API es la
 // autoridad y sus errores (reglas incumplidas, solicitud obsoleta, ya decidida) se muestran en línea.
+//
+// 3.14 T4: una solicitud de PLANTILLA muestra su plan (por hoja, lo que se quita a la vista); quien la pidió no ve
+// «Aprobar» sino por qué no puede (S3), y el rechazo por versión base cambiada es un aviso con qué hacer (S5).
 
 "use client";
 
@@ -9,6 +12,7 @@ import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { ToneBadge } from "@/components/crm/shared";
 import { SolicitarModificacion, TIPO_MODIFICACION_LABEL } from "@/components/proyectos/modificacion-form";
+import { PlanPlantilla } from "@/components/proyectos/import-dialog";
 import { CAMPO_LABEL } from "@/components/proyectos/ficha/historial/campos";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { InlineError } from "@/components/proyectos/ui";
@@ -27,6 +31,7 @@ import {
   type ProjectListRow,
   type ProjectModificacion,
 } from "@/hooks/projects";
+import { ApiError } from "@/lib/api/http";
 import { PROJECT_MEMBER_ROLES, canApproveModification, canManageProjects } from "@/lib/permissions";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import type { UiTone } from "@/lib/catalogs";
@@ -43,6 +48,13 @@ const ESTADO_META: Record<ProjectModificacion["estado"], { tone: UiTone; label: 
 };
 
 const CAMPOS_MONEDA = new Set(["asignado", "valor"]);
+
+/** The approval's 409 when another version was approved after the request (`SOLICITUD_OBSOLETA_MESSAGE`, S5). */
+const SOLICITUD_OBSOLETA = "La solicitud se basa en una versión anterior; vuelve a crearla.";
+const SOLICITUD_PROPIA = "Tú pediste esta solicitud: debe aprobarla otro administrador o gerente.";
+
+type Fallo = { mensaje: string; reglas: ModificacionRegla[]; versionCambio: boolean };
+const SIN_FALLO: Fallo = { mensaje: "", reglas: [], versionCambio: false };
 
 function formatValor(item: ModificacionDetalleItem, valor: string): string {
   const campo = item.campo ?? (item.elemento === "presupuesto" ? "asignado" : "valor");
@@ -103,7 +115,7 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
   const [rechazando, setRechazando] = useState<string | null>(null);
   const [comentario, setComentario] = useState("");
   const [trabajando, setTrabajando] = useState<string | null>(null);
-  const [fallos, setFallos] = useState<Record<string, { mensaje: string; reglas: ModificacionRegla[] }>>({});
+  const [fallos, setFallos] = useState<Record<string, Fallo>>({});
 
   const usuario = userQuery.data;
   const puedeSolicitar = usePuedeSolicitarModificacion(proyecto);
@@ -115,13 +127,14 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
       [id]: {
         mensaje: errorMessage(err, "No pudimos completar la acción. Inténtalo de nuevo."),
         reglas: err instanceof ModificacionReglasError ? err.reglas : [],
+        versionCambio: err instanceof ApiError && err.status === 409 && err.message === SOLICITUD_OBSOLETA,
       },
     }));
   }
 
   async function decidirAprobar(id: string) {
     setTrabajando(id);
-    setFallos((previo) => ({ ...previo, [id]: { mensaje: "", reglas: [] } }));
+    setFallos((previo) => ({ ...previo, [id]: SIN_FALLO }));
     try {
       await aprobar.mutateAsync(id);
     } catch (err) {
@@ -133,7 +146,7 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
 
   async function decidirRechazar(id: string) {
     setTrabajando(id);
-    setFallos((previo) => ({ ...previo, [id]: { mensaje: "", reglas: [] } }));
+    setFallos((previo) => ({ ...previo, [id]: SIN_FALLO }));
     try {
       await rechazar.mutateAsync({ solicitudId: id, comentario: comentario.trim() });
       setRechazando(null);
@@ -172,6 +185,8 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
             const meta = ESTADO_META[solicitud.estado];
             const fallo = fallos[solicitud.id];
             const ocupada = trabajando === solicitud.id;
+            // S3: nobody approves their own template request (the API refuses it too).
+            const propia = solicitud.tipo === "PLANTILLA" && usuario?.id === solicitud.solicitado_por.id;
             return (
               <li
                 key={solicitud.id}
@@ -188,6 +203,11 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
                 </div>
                 <p className="mt-1 text-[13px] text-ink-800">{solicitud.motivo}</p>
 
+                {solicitud.tipo === "PLANTILLA" ? (
+                  <div className="mt-1.5">
+                    <PlanPlantilla cambios={solicitud.detalle} momento="aprobar" />
+                  </div>
+                ) : (
                 <ul className="mt-1.5 flex flex-col gap-0.5 text-[12px] text-ink-700">
                   {solicitud.detalle.map((item, indice) => (
                     <li key={`${item.elemento}-${item.clave}-${item.campo ?? ""}-${indice}`}>
@@ -199,6 +219,7 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
                     </li>
                   ))}
                 </ul>
+                )}
 
                 {solicitud.estado !== "PENDIENTE" && (
                   <p className="mt-1.5 text-[12px] text-ink-600">
@@ -209,7 +230,21 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
                   </p>
                 )}
 
-                {fallo?.mensaje && fallo.reglas.length === 0 && <InlineError message={fallo.mensaje} className="mt-1.5" />}
+                {fallo?.versionCambio ? (
+                  <div
+                    data-testid="solicitud-version-cambio"
+                    role="status"
+                    className="mt-1.5 rounded-12 border border-alerta/30 bg-alerta-bg px-3 py-2 text-[12.5px] text-ink-800"
+                  >
+                    <p className="font-semibold">{fallo.mensaje}</p>
+                    <p>
+                      El plan cambió desde que se pidió esta solicitud (ya se aprobó otra versión), así que no se puede
+                      aplicar tal como está. Recházala y pide que la vuelvan a crear sobre la versión vigente.
+                    </p>
+                  </div>
+                ) : (
+                  fallo?.mensaje && fallo.reglas.length === 0 && <InlineError message={fallo.mensaje} className="mt-1.5" />
+                )}
                 {fallo && fallo.reglas.length > 0 && (
                   <ul data-testid="solicitud-reglas" role="alert" className="mt-1.5 list-disc pl-5 text-[12.5px] text-destructivo">
                     {fallo.reglas.map((regla, indice) => (
@@ -249,11 +284,17 @@ function ModificacionesContent({ proyecto }: { proyecto: ProjectListRow }) {
                         </div>
                       </>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" disabled={ocupada} onClick={() => void decidirAprobar(solicitud.id)}>
-                          {ocupada && <LoaderCircle className="animate-spin" />}
-                          Aprobar
-                        </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {propia ? (
+                          <p data-testid="solicitud-propia" className="w-full text-[12.5px] text-ink-600">
+                            {SOLICITUD_PROPIA}
+                          </p>
+                        ) : (
+                          <Button type="button" size="sm" disabled={ocupada} onClick={() => void decidirAprobar(solicitud.id)}>
+                            {ocupada && <LoaderCircle className="animate-spin" />}
+                            Aprobar
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"
