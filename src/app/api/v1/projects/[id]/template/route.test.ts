@@ -27,6 +27,7 @@ import { GET } from "./route";
 
 const admin = { id: "adm-1", rol: "ADMINISTRADOR" } as Usuario;
 const coordinador = { id: "coord-1", rol: "COORDINADOR" } as Usuario;
+const colaborador = { id: "col-1", rol: "COLABORADOR" } as Usuario;
 const ctx = { params: Promise.resolve({ id: "pry-1" }) };
 const request = () => new Request("http://localhost/api/v1/projects/pry-1/template");
 
@@ -92,8 +93,8 @@ describe("GET /projects/:id/template", () => {
     expect(mocks.logChange).toHaveBeenCalledTimes(1);
   });
 
-  it("403 for a VISUALIZADOR in EN_EJECUCION too: the permission check is unchanged", async () => {
-    authAs({ id: "vis-1", rol: "VISUALIZADOR" } as Usuario);
+  it("403 for a COLABORADOR who is not a member, in EN_EJECUCION too", async () => {
+    authAs(colaborador);
     mocks.proyectoFindFirst.mockResolvedValue(proyecto({ estado: "EN_EJECUCION" }));
     expect((await GET(request(), ctx)).status).toBe(403);
     expect(mocks.cargarPlantillaInput).not.toHaveBeenCalled();
