@@ -2,12 +2,12 @@
 // importa la diligenciada en dos pasos — validar (no escribe) y confirmar. Los
 // errores se muestran agrupados por hoja y se pueden bajar como CSV armado en el
 // navegador (nunca `exceljs` en el bundle del cliente). Visibilidad solo de
-// comodidad: la autoridad es la API (403 a otros roles, 409 fuera de BORRADOR).
+// comodidad: la autoridad es la API (403 a otros roles, 409 fuera de BORRADOR y EN_EJECUCION).
 //
 // 3.14 T4 (odd/tasks/plantilla-solicitud-modificacion.md S1, S3): en un proyecto EN_EJECUCION la plantilla no
 // importa, propone: validar muestra el plan (crear/actualizar/quitar por hoja, lo que se quita con su propio
 // encabezado y tono) y enviar arma una solicitud de modificación PENDIENTE (202) que aprueba otro ADM/GER. La
-// descarga queda solo en BORRADOR, como su ruta.
+// descarga sigue disponible: trae el plan vigente, que es el archivo a editar para proponer cambios.
 
 "use client";
 
@@ -435,24 +435,22 @@ export function ImportDialog({
     <div data-testid={ocultarControles ? undefined : "estructura-plantilla"} className="flex flex-wrap items-center gap-1.5">
       {!ocultarControles && (
         <>
-          {!enEjecucion && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={descargando || sinFechas}
-              onClick={() => void descargarPlantilla()}
-            >
-              {descargando ? <LoaderCircle className="animate-spin" /> : <Download />}
-              Descargar plantilla
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={descargando || sinFechas}
+            onClick={() => void descargarPlantilla()}
+          >
+            {descargando ? <LoaderCircle className="animate-spin" /> : <Download />}
+            Descargar plantilla
+          </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => cambiarApertura(true)}>
             <Upload />
             {accion}
           </Button>
           {/* U7: same state and same explanation as the button inside the dialog. */}
-          {!enEjecucion && sinFechas && <p className="w-full text-[12.5px] text-ink-600">{SIN_FECHAS}</p>}
+          {sinFechas && <p className="w-full text-[12.5px] text-ink-600">{SIN_FECHAS}</p>}
         </>
       )}
 
@@ -479,12 +477,25 @@ export function ImportDialog({
             )}
           </DialogHeader>
 
-          {!enEjecucion && (
           <div data-testid="import-paso-plantilla" className="flex flex-wrap items-center gap-2 surface-inner p-3">
-            <p className="text-[13px] text-ink-700">¿Aún no tienes la plantilla?</p>
-            <HelpHint label="Plantilla de Excel">
-              Descarga la plantilla (viene con lo que ya tiene el proyecto), edítala y súbela. Si hay errores, ves la lista y no se guarda nada.
-            </HelpHint>
+            {enEjecucion ? (
+              <>
+                <p className="text-[13px] text-ink-700">
+                  Descarga la plantilla con el plan vigente: es el archivo que debes editar para proponer cambios.
+                </p>
+                <HelpHint label="Plantilla de Excel">
+                  Viene con lo que el proyecto tiene hoy. Edítala y súbela: lo que borres del archivo se propone quitar
+                  del proyecto. Un archivo viejo o incompleto propone quitar lo que le falte.
+                </HelpHint>
+              </>
+            ) : (
+              <>
+                <p className="text-[13px] text-ink-700">¿Aún no tienes la plantilla?</p>
+                <HelpHint label="Plantilla de Excel">
+                  Descarga la plantilla (viene con lo que ya tiene el proyecto), edítala y súbela. Si hay errores, ves la lista y no se guarda nada.
+                </HelpHint>
+              </>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -497,7 +508,6 @@ export function ImportDialog({
             </Button>
             {sinFechas && <p className="w-full text-[12.5px] text-ink-600">{SIN_FECHAS}</p>}
           </div>
-          )}
 
           <div className="flex flex-col gap-1">
             <Label htmlFor={inputId} className="text-[12px] text-ink-600">

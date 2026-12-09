@@ -544,6 +544,24 @@ describe("ImportDialog", () => {
       expect(dialogo).not.toHaveTextContent("Actualiza el borrador")
     })
 
+    it("offers the download of the current plan as the file to edit, in the toolbar and inside the dialog", async () => {
+      const user = userEvent.setup()
+      setup([], EJECUCION)
+
+      const controles = screen.getByTestId("estructura-plantilla")
+      expect(within(controles).getByRole("button", { name: "Descargar plantilla" })).toBeEnabled()
+      await user.click(screen.getByRole("button", { name: "Proponer cambios con plantilla" }))
+      const dialogo = await screen.findByRole("dialog")
+      const paso = within(dialogo).getByTestId("import-paso-plantilla")
+      expect(paso).toHaveTextContent(
+        "Descarga la plantilla con el plan vigente: es el archivo que debes editar para proponer cambios.",
+      )
+      await user.click(within(paso).getByRole("button", { name: "Descargar plantilla" }))
+
+      await waitFor(() => expect(clicked).toHaveLength(1))
+      expect(fetchMock).toHaveBeenCalledWith("/api/v1/projects/p1/template", expect.any(Object))
+    })
+
     it("shows the plan grouped by sheet with its counts, and the removals under their own heading", async () => {
       const user = userEvent.setup()
       setup([jsonResponse(PROPUESTA)], EJECUCION)
