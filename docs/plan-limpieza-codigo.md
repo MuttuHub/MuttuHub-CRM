@@ -44,6 +44,8 @@ comportamiento de la aplicación. Evidencia tomada de la rama `fix/proyectos-fic
 | **L7 · Convención de nombres** | Escribir la convención (por ejemplo: identificadores en inglés, términos de dominio en español sin traducir, permisos siempre `can*`) y aplicarla **solo a código nuevo** y a lo que se mueva en L5 | S | Convención en `AGENTS.md` y aplicada en las revisiones |
 | **L8 · Componentes grandes** | Partir los 18 `.tsx` de más de 500 líneas cuando una tarea los toque (container + presentacionales, como ya hace la ficha) | continuo | Cada componente tocado queda por debajo de ~400 líneas |
 
+**Estado de L3:** cerrada su mitad de fechas el 2026-12-07 (#258, #260, #261, #262): `src/lib/format/fechas.ts`, la regla de ESLint `no-restricted-syntax` y su guarda en `src/test/guard-fechas.test.ts`. Falta la mitad de números (`numeros.ts`: COP, porcentaje, entero) y migrar los montos; ver `docs/pendientes.md` 7.3.
+
 **Orden sugerido:** L0 → L1 → L2 → L3 (proyectos primero) → L4 → L5 → L6, con L7 y L8 de forma continua. L0 a L2
 caben en uno o dos días; L3 a L5 son una semana repartida en PRs chicos.
 
