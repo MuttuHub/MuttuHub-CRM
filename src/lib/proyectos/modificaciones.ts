@@ -12,7 +12,7 @@ import { MENSAJE_RANGO_FECHAS, rangoFechasValido } from "./rango-fechas"
 import { decimal, money, type LiveProyecto } from "./versiones"
 import { assertIsoDate, durationWeeks, projectPeriods, type Periodo } from "./weeks"
 
-export type TipoModificacion = "TRASLADO" | "ADICION" | "REDUCCION" | "REPROGRAMACION" | "CRONOGRAMA" | "ENTREGABLES"
+export type TipoModificacion = "TRASLADO" | "ADICION" | "REDUCCION" | "REPROGRAMACION" | "CRONOGRAMA" | "ENTREGABLES" | "PLANTILLA"
 export type DetalleElemento = "presupuesto" | "programacion" | "proyecto" | "actividad" | "entregable" | "indicador"
 
 /**
@@ -47,6 +47,7 @@ type ErrorReglaCodigo =
   | "DETALLE_DUPLICADO"
   | "DETALLE_VACIO"
   | "CLAVE_AMBIGUA"
+  | "TOTAL_DESCUADRADO"
 
 export type ErrorRegla = { codigo: ErrorReglaCodigo; mensaje: string; clave?: string }
 
@@ -60,6 +61,9 @@ export const CAMPOS_PERMITIDOS: Record<TipoModificacion, Partial<Record<DetalleE
   REPROGRAMACION: { programacion: ["valor"] },
   CRONOGRAMA: { proyecto: ["fecha_inicio", "fecha_fin"], actividad: ["semana_inicio", "semana_fin"] },
   ENTREGABLES: { entregable: ["cantidad_meta", "descripcion", "unidad"], indicador: ["meta", "nombre", "unidad"] },
+  // 3.14 T1: a template request is assembled from the file diff, not from the manual detail form, so
+  // no field is editable through this path. Its real rule set lands in T3.
+  PLANTILLA: {},
 }
 
 type Clase = "dinero" | "cantidad" | "entero" | "fecha" | "texto"
@@ -335,7 +339,10 @@ export function applyModificacion(
   if (s.tipo === "ADICION" || s.tipo === "REDUCCION") {
     proyecto.valor_total = fromCents(sumCents(presupuesto.map((r) => toCents(r.asignado))))
   }
-  return { proyecto, presupuesto, programacion, actividades, entregables, indicadores }
+  // 3.14 T1: the structure a template adds or removes travels unchanged, so the snapshot of what
+  // was computed and of what was written are the same schema (no request type edits it yet).
+  const estructura = live.objetivos === undefined ? {} : { objetivos: live.objetivos, lineas: live.lineas, municipios: live.municipios }
+  return { proyecto, presupuesto, programacion, actividades, entregables, indicadores, ...estructura }
 }
 
 const asignadoPorLinea = (live: LiveProyecto): Map<string, Cents> =>
@@ -367,10 +374,9 @@ export function validarModificacion(
   const ZERO = BigInt(0)
 
   const fechasCambian = s.detalle.some((i) => i.elemento === "proyecto")
-  const fechasValidas = rangoFechasValido(despues.proyecto.fecha_inicio, despues.proyecto.fecha_fin)
-  if (!fechasValidas) {
-    errores.push({ codigo: "FECHAS_INVALIDAS", clave: "proyecto", mensaje: MENSAJE_RANGO_FECHAS })
-  }
+  const fallasFechas = reglaFechas(despues)
+  const fechasValidas = fallasFechas.length === 0
+  errores.push(...fallasFechas)
 
   // Budget deltas per line.
   const antes = asignadoPorLinea(live)
@@ -402,13 +408,43 @@ export function validarModificacion(
     }
   }
 
-  // REQ-GAS-06: the request never LOWERS a line's A below its executed E, even when the line leaves the budget
-  // (AJ-09: «el rubro de origen»). A line it does not lower is not its business: AJ-08 lets an expense leave a
-  // line overspent, and that line must not block every other request, nor a traslado that narrows its gap.
+  errores.push(...reglaEjecutado(live, despues, ejecutado))
+  if (params.bloqueaPeriodosPasados) errores.push(...reglaPeriodosPasados(live, despues, periodoActual))
+
+  if (fechasValidas) {
+    if (s.tipo === "CRONOGRAMA") errores.push(...reglaSemanas(despues))
+    if (s.tipo !== "ENTREGABLES" || fechasCambian) errores.push(...reglaPresupuesto(despues, null))
+  }
+  return errores
+}
+
+// ---------------------------------------------------------------------------
+// RF-28 over a resulting project, one function per rule. `validarModificacion` composes them per
+// tipo; the template plan (3.14 T3, `plantilla-plan.ts`) applies them to a whole new structure. Each
+// compares `antes` (the live project) with `despues` (the project after the change) by line key.
+// ---------------------------------------------------------------------------
+
+/** FECHAS_INVALIDAS: the resulting dates must be valid and the start before the end (V-03). */
+export function reglaFechas(despues: LiveProyecto): ErrorRegla[] {
+  return rangoFechasValido(despues.proyecto.fecha_inicio, despues.proyecto.fecha_fin)
+    ? []
+    : [{ codigo: "FECHAS_INVALIDAS", clave: "proyecto", mensaje: MENSAJE_RANGO_FECHAS }]
+}
+
+/**
+ * REQ-GAS-06: the change never LOWERS a line's A below its executed E, even when the line leaves the budget
+ * (AJ-09: «el rubro de origen»). A line it does not lower is not its business: AJ-08 lets an expense leave a
+ * line overspent, and that line must not block every other request, nor a traslado that narrows its gap.
+ */
+export function reglaEjecutado(antes: LiveProyecto, despues: LiveProyecto, ejecutado: ReadonlyMap<string, Cents>): ErrorRegla[] {
+  const ZERO = BigInt(0)
+  const previo = asignadoPorLinea(antes)
+  const nuevo = asignadoPorLinea(despues)
+  const errores: ErrorRegla[] = []
   for (const rubro of [...new Set([...nuevo.keys(), ...ejecutado.keys()])].sort()) {
     const validado = ejecutado.get(rubro) ?? ZERO
     const asignado = nuevo.get(rubro) ?? ZERO
-    if (asignado < validado && asignado < (antes.get(rubro) ?? ZERO)) {
+    if (asignado < validado && asignado < (previo.get(rubro) ?? ZERO)) {
       errores.push({
         codigo: "A_MENOR_QUE_EJECUTADO",
         clave: rubro,
@@ -416,61 +452,73 @@ export function validarModificacion(
       })
     }
   }
+  return errores
+}
 
-  // Elapsed periods stay frozen when the parameter says so (D3: the current month is editable).
-  if (params.bloqueaPeriodosPasados) {
-    const previo = celdasPorClave(live)
-    const posterior = celdasPorClave(despues)
-    for (const clave of [...new Set([...previo.keys(), ...posterior.keys()])].sort()) {
-      const periodo = clave.slice(clave.lastIndexOf("|") + 1)
-      if (periodo < periodoActual && (previo.get(clave) ?? ZERO) !== (posterior.get(clave) ?? ZERO)) {
-        errores.push({
-          codigo: "PERIODO_PASADO",
-          clave,
-          mensaje: `El periodo ${periodo} ya transcurrió: no se puede reprogramar.`,
-        })
-      }
+/** PERIODO_PASADO: elapsed periods stay frozen (D3: the current month is editable). The caller applies the parameter. */
+export function reglaPeriodosPasados(antes: LiveProyecto, despues: LiveProyecto, periodoActual: Periodo): ErrorRegla[] {
+  const ZERO = BigInt(0)
+  const previo = celdasPorClave(antes)
+  const posterior = celdasPorClave(despues)
+  const errores: ErrorRegla[] = []
+  for (const clave of [...new Set([...previo.keys(), ...posterior.keys()])].sort()) {
+    const periodo = clave.slice(clave.lastIndexOf("|") + 1)
+    if (periodo < periodoActual && (previo.get(clave) ?? ZERO) !== (posterior.get(clave) ?? ZERO)) {
+      errores.push({
+        codigo: "PERIODO_PASADO",
+        clave,
+        mensaje: `El periodo ${periodo} ya transcurrió: no se puede reprogramar.`,
+      })
     }
   }
+  return errores
+}
 
-  if (fechasValidas) {
-    if (s.tipo === "CRONOGRAMA") {
-      const duracion = durationWeeks(despues.proyecto.fecha_inicio, despues.proyecto.fecha_fin)
-      for (const actividad of despues.actividades) {
-        const revision = validarSemanas(actividad.semana_inicio, actividad.semana_fin, duracion)
-        if (!revision.ok) {
-          errores.push({ codigo: "SEMANAS_INVALIDAS", clave: actividad.codigo, mensaje: `Actividad ${actividad.codigo}: ${revision.message}` })
-        }
-      }
+/** SEMANAS_INVALIDAS: every activity inside the (possibly new) project duration (V-07). Needs valid dates. */
+export function reglaSemanas(despues: LiveProyecto): ErrorRegla[] {
+  const duracion = durationWeeks(despues.proyecto.fecha_inicio, despues.proyecto.fecha_fin)
+  const errores: ErrorRegla[] = []
+  for (const actividad of despues.actividades) {
+    const revision = validarSemanas(actividad.semana_inicio, actividad.semana_fin, duracion)
+    if (!revision.ok) {
+      errores.push({ codigo: "SEMANAS_INVALIDAS", clave: actividad.codigo, mensaje: `Actividad ${actividad.codigo}: ${revision.message}` })
     }
-    // The post-state budget must still be balanced per line and inside the project periods. The
-    // line key is both the control key and the `clave` of the failure.
-    if (s.tipo !== "ENTREGABLES" || fechasCambian) {
-      const fallas = precondicionesPresupuesto({
-        valorTotal: null,
-        lineas: despues.presupuesto.map((r) => ({
-          lineaId: claveDeLinea(r),
-          actividadCodigo: actividadDeClave(claveDeLinea(r)),
-          rubroId: claveDeLinea(r),
-          nombre: r.rubro_nombre,
-          asignado: toCents(r.asignado),
-          activo: true,
-        })),
-        programacion: despues.programacion.map((c) => ({
-          lineaId: claveDeLinea(c),
-          rubroId: claveDeLinea(c),
-          periodo: c.periodo,
-          valor: toCents(c.valor),
-        })),
-        periodosProyecto: projectPeriods(despues.proyecto.fecha_inicio, despues.proyecto.fecha_fin),
-      })
-      for (const falla of fallas) {
-        if (falla.codigo === "CONTROL_PROGRAMACION") {
-          errores.push({ codigo: "PROGRAMACION_DESCUADRADA", clave: falla.rubroId, mensaje: falla.mensaje })
-        } else if (falla.codigo === "PERIODO_FUERA_DE_RANGO") {
-          errores.push({ codigo: "PERIODO_FUERA_DE_RANGO", clave: falla.rubroId, mensaje: falla.mensaje })
-        }
-      }
+  }
+  return errores
+}
+
+/**
+ * The resulting budget must still be balanced per line and inside the project periods: PROGRAMACION_DESCUADRADA
+ * and PERIODO_FUERA_DE_RANGO, keyed by the line key. With `valorTotal`, the sum of the lines must also equal it
+ * (TOTAL_DESCUADRADO): a manual request derives or keeps the total, so it passes null. Needs valid dates.
+ */
+export function reglaPresupuesto(despues: LiveProyecto, valorTotal: Cents | null): ErrorRegla[] {
+  const fallas = precondicionesPresupuesto({
+    valorTotal,
+    lineas: despues.presupuesto.map((r) => ({
+      lineaId: claveDeLinea(r),
+      actividadCodigo: actividadDeClave(claveDeLinea(r)),
+      rubroId: claveDeLinea(r),
+      nombre: r.rubro_nombre,
+      asignado: toCents(r.asignado),
+      activo: true,
+    })),
+    programacion: despues.programacion.map((c) => ({
+      lineaId: claveDeLinea(c),
+      rubroId: claveDeLinea(c),
+      periodo: c.periodo,
+      valor: toCents(c.valor),
+    })),
+    periodosProyecto: projectPeriods(despues.proyecto.fecha_inicio, despues.proyecto.fecha_fin),
+  })
+  const errores: ErrorRegla[] = []
+  for (const falla of fallas) {
+    if (falla.codigo === "SUMA_DISTINTA_VALOR_TOTAL") {
+      errores.push({ codigo: "TOTAL_DESCUADRADO", clave: "proyecto", mensaje: falla.mensaje })
+    } else if (falla.codigo === "CONTROL_PROGRAMACION") {
+      errores.push({ codigo: "PROGRAMACION_DESCUADRADA", clave: falla.rubroId, mensaje: falla.mensaje })
+    } else if (falla.codigo === "PERIODO_FUERA_DE_RANGO") {
+      errores.push({ codigo: "PERIODO_FUERA_DE_RANGO", clave: falla.rubroId, mensaje: falla.mensaje })
     }
   }
   return errores

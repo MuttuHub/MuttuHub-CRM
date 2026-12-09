@@ -22,6 +22,7 @@ import {
 } from "@tanstack/react-query";
 import type { TipoActividad } from "@/lib/proyectos/actividad";
 import type { TipoModificacion } from "@/lib/proyectos/modificaciones";
+import type { CambioPlan, ResumenPlan } from "@/lib/proyectos/plantilla-cambios";
 import type { AccionEstado } from "@/lib/proyectos/transiciones-estado";
 import { toast } from "sonner";
 import { clientQueryKeys } from "@/hooks/crm";
@@ -2387,6 +2388,23 @@ export type ImportAplicada = {
   advertencias: ReportePlantilla["advertencias"];
 };
 
+/** 3.14 (S1): `modo=validar` en un proyecto EN_EJECUCION. Nada se escribió: es el plan que se pediría. */
+export type ImportPropuesta = {
+  importado: false;
+  valido: true;
+  resumen: ResumenPlan;
+  cambios: CambioPlan[];
+  advertencias: ReportePlantilla["advertencias"];
+};
+
+/** 3.14 (S1): el 202 en un proyecto EN_EJECUCION. La estructura no cambió: queda una solicitud PENDIENTE. */
+export type ImportSolicitada = {
+  importado: false;
+  solicitud: ProjectModificacion;
+  resumen: ResumenPlan;
+  advertencias: ReportePlantilla["advertencias"];
+};
+
 export type ImportTemplateInput = { archivo: File; validar: boolean };
 
 /** El 400 de validación con el reporte por regla/hoja/fila. */
@@ -2465,8 +2483,9 @@ function useRefreshAfterImport(projectId: string) {
  */
 export function useImportTemplate(
   projectId: string,
-): UseMutationResult<ImportValidacion | ImportAplicada, Error, ImportTemplateInput> {
+): UseMutationResult<ImportValidacion | ImportAplicada | ImportPropuesta | ImportSolicitada, Error, ImportTemplateInput> {
   const refresh = useRefreshAfterImport(projectId);
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ archivo, validar }) => {
       const form = new FormData();
@@ -2480,9 +2499,20 @@ export function useImportTemplate(
       });
       const body = await readJsonBody(res);
       if (!res.ok) throw failureOf(res, body, "No pudimos importar la plantilla. Inténtalo de nuevo.");
-      return body as ImportValidacion | ImportAplicada;
+      return body as ImportValidacion | ImportAplicada | ImportPropuesta | ImportSolicitada;
     },
     onSuccess: (data) => {
+      if ("solicitud" in data) {
+        // 3.14: nothing was written; the Historial gains a pending request.
+        for (const key of [
+          projectQueryKeys.modifications(projectId),
+          projectQueryKeys.versions(projectId),
+          ["projects", "audit", projectId],
+        ]) {
+          void qc.invalidateQueries({ queryKey: key });
+        }
+        return;
+      }
       if (!data.importado) return;
       refresh();
       toast.success("Plantilla importada.");
@@ -2798,7 +2828,16 @@ export type ProjectVersion = {
 };
 
 export type ProjectDiferencia = {
-  elemento: "proyecto" | "presupuesto" | "programacion" | "actividad" | "entregable" | "indicador";
+  elemento:
+    | "proyecto"
+    | "presupuesto"
+    | "programacion"
+    | "objetivo"
+    | "actividad"
+    | "entregable"
+    | "indicador"
+    | "linea"
+    | "municipio";
   clave: string;
   /** `existencia` cuando el elemento aparece o desaparece. */
   campo: string;
@@ -2818,11 +2857,13 @@ export type ModificacionDetalleItem = {
   despues: string;
 };
 
-export type ProjectModificacion = {
+/** 3.14: una solicitud de plantilla trae su plan (crear/actualizar/quitar); las manuales, sus cambios campo a campo. */
+export type ProjectModificacion = (
+  | { tipo: Exclude<TipoModificacion, "PLANTILLA">; detalle: ModificacionDetalleItem[] }
+  | { tipo: "PLANTILLA"; detalle: CambioPlan[] }
+) & {
   id: string;
-  tipo: TipoModificacion;
   motivo: string;
-  detalle: ModificacionDetalleItem[];
   version_base_numero: number;
   estado: "PENDIENTE" | "APROBADA" | "RECHAZADA";
   solicitado_por: { id: string; nombre: string | null };
@@ -2914,7 +2955,10 @@ export function useRequestModification(projectId: string): UseMutationResult<Pro
   });
 }
 
-/** Aprueba una solicitud: crea la versión N y cambia presupuesto, programación y estructura. */
+/**
+ * Aprueba una solicitud: crea la versión N y cambia presupuesto, programación y estructura. Una plantilla (3.14)
+ * también crea y quita objetivos, líneas estratégicas y municipios (estos dos viajan en la ficha del proyecto).
+ */
 export function useApproveModification(projectId: string): UseMutationResult<unknown, Error, string> {
   const qc = useQueryClient();
   return useMutation({
@@ -2930,6 +2974,7 @@ export function useApproveModification(projectId: string): UseMutationResult<unk
         projectQueryKeys.versions(projectId),
         ["projects", "version-compare", projectId],
         projectQueryKeys.detail(projectId),
+        projectQueryKeys.objectives(projectId),
         projectQueryKeys.activities(projectId),
         projectQueryKeys.deliverables(projectId),
         projectQueryKeys.indicators(projectId),

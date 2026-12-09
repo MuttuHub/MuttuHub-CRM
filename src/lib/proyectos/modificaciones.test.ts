@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import { liveF_V1 } from "./__fixtures__/versiones"
-import { applyModificacion, validarModificacion, type DetalleItem, type ErrorRegla } from "./modificaciones"
+import {
+  applyModificacion,
+  CAMPOS_PERMITIDOS,
+  validarModificacion,
+  type DetalleItem,
+  type ErrorRegla,
+  type TipoModificacion,
+} from "./modificaciones"
 import { toCents, type Cents } from "./money"
 import { buildSnapshot, diffSnapshots, type LiveProyecto } from "./versiones"
 
@@ -116,6 +123,36 @@ describe("applyModificacion", () => {
     const copia = JSON.stringify(live)
     applyModificacion(live, { tipo: "TRASLADO", detalle: traslado() })
     expect(JSON.stringify(live)).toBe(copia)
+  })
+})
+
+describe("applyModificacion — estructura 3.14 T1", () => {
+  const TIPOS = Object.keys(CAMPOS_PERMITIDOS) as TipoModificacion[]
+
+  it("knows every tipo, PLANTILLA included", () => {
+    expect(TIPOS).toEqual(["TRASLADO", "ADICION", "REDUCCION", "REPROGRAMACION", "CRONOGRAMA", "ENTREGABLES", "PLANTILLA"])
+  })
+
+  it.each(TIPOS)("%s carries objetivos, líneas and municipios through unchanged", (tipo) => {
+    const live: LiveProyecto = {
+      ...liveF_V1(),
+      objetivos: [
+        { codigo: "OE2", descripcion: "Comercializar" },
+        { codigo: "OE1", descripcion: "Fortalecer" },
+      ],
+      lineas: [
+        { codigo: "LE03", principal: false },
+        { codigo: "LE01", principal: true },
+      ],
+      municipios: [
+        { nombre: "La Dorada", departamento: "Putumayo" },
+        { nombre: "La Dorada", departamento: "Caldas" },
+      ],
+    }
+    const antes = JSON.stringify(buildSnapshot(live))
+    const despues = buildSnapshot(applyModificacion(live, { tipo, detalle: [] }))
+    expect(despues.schema).toBe(2)
+    expect(JSON.stringify(despues)).toBe(antes)
   })
 })
 

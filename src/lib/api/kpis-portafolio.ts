@@ -20,7 +20,7 @@ import {
   type KpisProyecto,
 } from "@/lib/proyectos/kpis";
 import type { ParametrosV2 } from "@/lib/proyectos/semaforo-v2";
-import type { SnapshotV1 } from "@/lib/proyectos/versiones";
+import type { Snapshot } from "@/lib/proyectos/versiones";
 import { periodOf, activityDates, type IsoDate } from "@/lib/proyectos/weeks";
 
 const toNumber = (value: { toString(): string }) => Number(value.toString());
@@ -42,7 +42,7 @@ function group<T extends { proyecto_id: string }>(rows: readonly T[]): Map<strin
 }
 
 /** The frozen version 0 of ONE project of the batch (`base=original`, S8): structure, A and P come from it. */
-export type OriginalBase = { proyectoId: string; snapshot: SnapshotV1 };
+export type OriginalBase = { proyectoId: string; snapshot: Snapshot };
 
 const sumaCents = (values: Iterable<string>): Cents => {
   let total = ZERO;
@@ -235,7 +235,7 @@ type ActividadFuente = {
 
 /** The frozen structure in the shape of the live rows; ids come from the live rows with the same code. */
 function desdeSnapshot(
-  snapshot: SnapshotV1,
+  snapshot: Snapshot,
   vivas: readonly { id: string; codigo: string; tipo?: TipoActividad | null; entregables: readonly { id: string; codigo: string }[] }[],
 ): ActividadFuente[] {
   const idActividad = new Map(vivas.map((a) => [a.codigo, a.id]));

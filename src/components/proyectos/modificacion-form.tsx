@@ -43,9 +43,11 @@ export const TIPO_MODIFICACION_LABEL: Record<TipoModificacion, string> = {
   REPROGRAMACION: "Reprogramación de periodos",
   CRONOGRAMA: "Cronograma",
   ENTREGABLES: "Entregables e indicadores",
+  PLANTILLA: "Plantilla",
 };
 
-const TIPOS = Object.keys(TIPO_MODIFICACION_LABEL) as TipoModificacion[];
+// 3.14 T1: a template request comes from uploading the file, never from this form.
+const TIPOS = (Object.keys(TIPO_MODIFICACION_LABEL) as TipoModificacion[]).filter((tipo) => tipo !== "PLANTILLA");
 const CELDA_CLASS = "h-10 w-[8.5rem] px-2 text-right text-base tabular-nums md:text-[12.5px]";
 
 export function SolicitarModificacion({

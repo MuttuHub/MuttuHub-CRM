@@ -135,10 +135,21 @@ describe("aprobarLineaBase (live DB)", () => {
     expect(resultado.versiones[0]).toMatchObject({ numero: 0, tipo: "LINEA_BASE", solicitud_id: null })
     expect(resultado.versiones[0]!.aprobado_por_id).toBe(resultado.usuarioId)
 
-    const snapshot = resultado.versiones[0]!.snapshot as { schema: number; presupuesto: unknown[]; programacion: unknown[] }
-    expect(snapshot.schema).toBe(1)
+    // 3.14 T1: v0 freezes the structure the template can add or remove, not only the values.
+    const snapshot = resultado.versiones[0]!.snapshot as {
+      schema: number
+      presupuesto: unknown[]
+      programacion: unknown[]
+      objetivos: unknown[]
+      lineas: unknown[]
+      municipios: unknown[]
+    }
+    expect(snapshot.schema).toBe(2)
     expect(snapshot.presupuesto).toHaveLength(1)
     expect(snapshot.programacion).toHaveLength(2)
+    expect(snapshot.objetivos).toEqual([{ codigo: "OE1", descripcion: "Objetivo" }])
+    expect(snapshot.lineas).toEqual([])
+    expect(snapshot.municipios).toEqual([])
 
     const acciones = resultado.auditoria.map((fila) => `${fila.accion}:${fila.entidad}:${fila.campo ?? ""}`).sort()
     expect(acciones).toEqual(["APROBAR:version:", "EDITAR:proyecto:estado"])

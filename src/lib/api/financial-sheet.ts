@@ -37,7 +37,7 @@ import { computeFicha, type Ficha, type FichaRow, type FichaRubroInput } from "@
 import { fromCents, toCents } from "@/lib/proyectos/money";
 import { alertaRetraso, toleranciaBp } from "@/lib/proyectos/semaforo-v2";
 import { isoDate } from "@/lib/proyectos/proyecto-general";
-import type { SnapshotV1 } from "@/lib/proyectos/versiones";
+import type { Snapshot } from "@/lib/proyectos/versiones";
 import { periodOf, projectPeriods, todayInBogota, type IsoDate, type Periodo } from "@/lib/proyectos/weeks";
 
 export const SIN_FECHAS_MESSAGE = "El proyecto aún no tiene fechas de inicio y fin.";
@@ -212,7 +212,7 @@ type FichaActividadJson = ReturnType<typeof serializeActividadRow>;
  * happen after a baseline: lines are never deleted) gets a synthetic id and no expenses.
  */
 function rubrosDelOriginal(
-  original: SnapshotV1,
+  original: Snapshot,
   lineas: readonly LineaViva[],
   gastosDe: (rubroId: string) => FichaRubroInput["gastos"],
 ): FichaRubroInput[] {

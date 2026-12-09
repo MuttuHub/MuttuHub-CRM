@@ -279,6 +279,102 @@ describe("ProjectModificaciones", () => {
     expect(toast.success).toHaveBeenCalledWith("Solicitud rechazada.")
   })
 
+  // 3.14 T4: a request assembled from the template (S1, S3, S5).
+  describe("a PLANTILLA request", () => {
+    const PLAN = [
+      { elemento: "objetivo", clave: "OE3", accion: "crear", antes: null, despues: { codigo: "OE3", descripcion: "Fortalecer la red" } },
+      { elemento: "actividad", clave: "1.4", accion: "actualizar", antes: { semana_fin: "6" }, despues: { semana_fin: "8" } },
+      {
+        elemento: "indicador",
+        clave: "IND-09",
+        accion: "quitar",
+        antes: { codigo: "IND-09", objetivo_codigo: "OE1", nombre: "Ferias", meta: "3", unidad: "Ferias", linea_base: null },
+        despues: null,
+      },
+    ]
+    const plantilla = (over: object = {}) =>
+      solicitud({
+        id: "s9",
+        tipo: "PLANTILLA",
+        motivo: "Plantilla «plantilla.xlsx»: 1 por crear, 1 por actualizar y 1 por quitar.",
+        detalle: PLAN,
+        solicitado_por: { id: "c1", nombre: "Carla Coordinadora" },
+        ...over,
+      })
+
+    it("shows its plan grouped by sheet with the removals visible, not the manual field list", async () => {
+      setup({ solicitudes: [plantilla()] })
+
+      const [tarjeta] = await screen.findAllByTestId("solicitud")
+      expect(tarjeta).toHaveTextContent("Plantilla")
+      const plan = within(tarjeta!).getByTestId("plan-plantilla")
+      expect(within(plan).getAllByTestId("plan-grupo").map((g) => g.getAttribute("data-elemento"))).toEqual([
+        "objetivo",
+        "actividad",
+        "indicador",
+      ])
+      expect(plan).toHaveTextContent("Fortalecer la red")
+      expect(plan).toHaveTextContent("Semana final: 6 → 8")
+      const quitar = within(plan).getByTestId("plan-quitar")
+      expect(within(quitar).getByRole("heading", { name: "Se quitan (1)" })).toBeInTheDocument()
+      expect(quitar).toHaveTextContent("IND-09")
+      expect(quitar).toHaveTextContent("Ferias")
+      expect(within(tarjeta!).getByTestId("plan-aviso-quitar")).toHaveTextContent("Esta plantilla quita 1 fila del proyecto.")
+    })
+
+    it("S3: hides Aprobar from the manager who requested it and says why, but still lets them reject it", async () => {
+      setup({ solicitudes: [plantilla({ solicitado_por: { id: "u1", nombre: "Ana" } })] })
+
+      const [tarjeta] = await screen.findAllByTestId("solicitud")
+      expect(await within(tarjeta!).findByText(
+        "Tú pediste esta solicitud: debe aprobarla otro administrador o gerente.",
+      )).toBeInTheDocument()
+      expect(within(tarjeta!).queryByRole("button", { name: "Aprobar" })).not.toBeInTheDocument()
+      expect(within(tarjeta!).getByRole("button", { name: "Rechazar" })).toBeInTheDocument()
+    })
+
+    it("S3: offers Aprobar to another manager", async () => {
+      setup({ solicitudes: [plantilla()] })
+
+      const [tarjeta] = await screen.findAllByTestId("solicitud")
+      expect(await within(tarjeta!).findByRole("button", { name: "Aprobar" })).toBeInTheDocument()
+      expect(tarjeta).not.toHaveTextContent("Tú pediste esta solicitud")
+    })
+
+    it("S3: a manual request of the same manager keeps its Aprobar", async () => {
+      setup({ solicitudes: [solicitud({ solicitado_por: { id: "u1", nombre: "Ana" } })] })
+
+      const [tarjeta] = await screen.findAllByTestId("solicitud")
+      expect(await within(tarjeta!).findByRole("button", { name: "Aprobar" })).toBeInTheDocument()
+    })
+  })
+
+  it("S5: a refusal because the plan version moved reads as a notice with what to do, not as a raw error", async () => {
+    const user = userEvent.setup()
+    setup({ decide: () => jsonResponse({ error: "La solicitud se basa en una versión anterior; vuelve a crearla.", code: "INVALID_STATE" }, 409) })
+
+    const [pendiente] = await screen.findAllByTestId("solicitud")
+    await user.click(within(pendiente!).getByRole("button", { name: "Aprobar" }))
+
+    const aviso = await within(pendiente!).findByTestId("solicitud-version-cambio")
+    expect(aviso).toHaveAttribute("role", "status")
+    expect(aviso).toHaveTextContent("El plan cambió desde que se pidió esta solicitud")
+    expect(aviso).toHaveTextContent("Recházala y pide que la vuelvan a crear sobre la versión vigente.")
+    expect(within(pendiente!).queryByRole("alert")).not.toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("keeps any other 409 as an inline error", async () => {
+    const user = userEvent.setup()
+    setup({ decide: () => jsonResponse({ error: "La solicitud ya fue decidida.", code: "INVALID_STATE" }, 409) })
+
+    const [pendiente] = await screen.findAllByTestId("solicitud")
+    await user.click(within(pendiente!).getByRole("button", { name: "Aprobar" }))
+
+    expect(await within(pendiente!).findByRole("alert")).toHaveTextContent("La solicitud ya fue decidida.")
+    expect(within(pendiente!).queryByTestId("solicitud-version-cambio")).not.toBeInTheDocument()
+  })
+
   it("shows the API error when the requests cannot be read", async () => {
     fetchMock.mockImplementation((input: unknown) =>
       Promise.resolve(

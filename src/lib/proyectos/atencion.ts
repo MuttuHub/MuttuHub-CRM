@@ -164,6 +164,7 @@ const TIPO_MODIFICACION: Record<TipoModificacion, string> = {
   REPROGRAMACION: "Reprogramación de periodos",
   CRONOGRAMA: "Cronograma",
   ENTREGABLES: "Entregables e indicadores",
+  PLANTILLA: "Plantilla",
 }
 
 function detalleModificacion(solicitud: AtencionModificacionInput): string {

@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest"
 import { Prisma } from "@prisma/client"
 
 import { loadLiveProyecto } from "./versiones"
+import { buildSnapshot } from "@/lib/proyectos/versiones"
 
 const dinero = (valor: string) => new Prisma.Decimal(valor)
 
@@ -26,6 +27,9 @@ const proyecto = (over: Record<string, unknown> = {}) => ({
   fecha_inicio: new Date("2026-08-01T00:00:00.000Z"),
   fecha_fin: new Date("2027-03-31T00:00:00.000Z"),
   beneficiarios_meta: 120,
+  // 3.14 T1: las líneas estratégicas y los municipios llegan anidados en la consulta del proyecto.
+  lineas: [],
+  municipios: [],
   ...over,
 })
 
@@ -48,7 +52,7 @@ const cliente = (input: { proyecto?: unknown; lineas?: Linea[]; celdas?: Celda[]
   proyecto: { findUniqueOrThrow: vi.fn(async () => input.proyecto ?? proyecto()) },
   lineaPresupuestal: { findMany: vi.fn(async () => input.lineas ?? []) },
   programacionPeriodo: { findMany: vi.fn(async () => input.celdas ?? []) },
-  objetivo: { findMany: vi.fn(async () => [{ id: "o1", codigo: "1" }]) },
+  objetivo: { findMany: vi.fn(async () => [{ id: "o1", codigo: "1", descripcion: "Fortalecer" }]) },
   actividad: {
     findMany: vi.fn(async () =>
       input.actividades ?? [
@@ -58,6 +62,45 @@ const cliente = (input: { proyecto?: unknown; lineas?: Linea[]; celdas?: Celda[]
   },
   entregable: { findMany: vi.fn(async () => []) },
   indicador: { findMany: vi.fn(async () => []) },
+})
+
+describe("loadLiveProyecto — estructura de la plantilla (3.14 T1)", () => {
+  it("expone objetivos, líneas y municipios por su clave de negocio y la versión sale v2", async () => {
+    const client = cliente({
+      proyecto: proyecto({
+        lineas: [
+          { principal: false, linea: { codigo: "LE03" } },
+          { principal: true, linea: { codigo: "LE01" } },
+        ],
+        municipios: [{ municipio: { nombre: "Manizales", departamento: "Caldas" } }],
+      }),
+    })
+    const { live } = await loadLiveProyecto(client as never, "pry-1")
+    expect(live?.objetivos).toEqual([{ codigo: "1", descripcion: "Fortalecer" }])
+    expect(live?.lineas).toEqual([
+      { codigo: "LE03", principal: false },
+      { codigo: "LE01", principal: true },
+    ])
+    expect(live?.municipios).toEqual([{ nombre: "Manizales", departamento: "Caldas" }])
+    // Lo pide anidado en la misma consulta del proyecto, sin uuids en el modelo.
+    expect(client.proyecto.findUniqueOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          lineas: { select: { principal: true, linea: { select: { codigo: true } } } },
+          municipios: { select: { municipio: { select: { nombre: true, departamento: true } } } },
+        }),
+      }),
+    )
+    const snapshot = buildSnapshot(live!)
+    expect(snapshot.schema).toBe(2)
+  })
+
+  it("un proyecto sin líneas ni municipios sigue saliendo v2, con las listas vacías", async () => {
+    const { live } = await loadLiveProyecto(cliente({}) as never, "pry-1")
+    expect(live?.lineas).toEqual([])
+    expect(live?.municipios).toEqual([])
+    expect(buildSnapshot(live!).schema).toBe(2)
+  })
 })
 
 describe("loadLiveProyecto — presupuesto vivo (T10)", () => {

@@ -410,12 +410,24 @@ describe("ProjectEstructura", () => {
       expect(screen.queryByRole("button", { name: /importar plantilla/i })).not.toBeInTheDocument()
     })
 
-    it("hides them from a manager once the project left BORRADOR", async () => {
+    // 3.14 T4: in execution the template proposes a modification request, and its download is the current plan.
+    it("offers a manager the download and «Proponer cambios con plantilla» (not the import) in EN_EJECUCION", async () => {
       setup({ proyecto: { estado: "EN_EJECUCION" } })
+
+      await objetivo("OBJ-1")
+      const controles = await screen.findByTestId("estructura-plantilla")
+      expect(within(controles).getByRole("button", { name: /descargar plantilla/i })).toBeInTheDocument()
+      expect(within(controles).getByRole("button", { name: "Proponer cambios con plantilla" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /importar plantilla/i })).not.toBeInTheDocument()
+    })
+
+    it("hides them from a manager on a project that is neither BORRADOR nor EN_EJECUCION", async () => {
+      setup({ proyecto: { estado: "CERRADO" } })
 
       await objetivo("OBJ-1")
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/v1/auth/me", expect.any(Object)))
       expect(screen.queryByRole("button", { name: /descargar plantilla/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /plantilla/i })).not.toBeInTheDocument()
     })
   })
 

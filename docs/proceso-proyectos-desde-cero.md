@@ -135,6 +135,10 @@ equipo **solicita una modificación**; queda en una cola con estado **Pendiente*
 **aprueba** o la **rechaza** (con comentario si la rechaza). Mientras está pendiente, el cambio no se aplica. Cada
 versión aprobada queda comparable campo a campo contra la anterior en **Historial → Versiones**.
 
+Para cambiar la estructura (agregar o quitar objetivos, actividades, entregables, indicadores o líneas) se descarga la
+plantilla con el plan vigente, se edita y se sube: eso arma la misma solicitud de modificación, y lo que el archivo ya
+no trae se propone quitar. La aprueba un Administrador o Gerente distinto de quien la pidió.
+
 ---
 
 ## 7. Suspender, reactivar, cerrar, reabrir o cancelar un proyecto

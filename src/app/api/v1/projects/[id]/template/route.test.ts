@@ -27,6 +27,7 @@ import { GET } from "./route";
 
 const admin = { id: "adm-1", rol: "ADMINISTRADOR" } as Usuario;
 const coordinador = { id: "coord-1", rol: "COORDINADOR" } as Usuario;
+const colaborador = { id: "col-1", rol: "COLABORADOR" } as Usuario;
 const ctx = { params: Promise.resolve({ id: "pry-1" }) };
 const request = () => new Request("http://localhost/api/v1/projects/pry-1/template");
 
@@ -64,11 +65,39 @@ describe("GET /projects/:id/template", () => {
     expect((await GET(request(), ctx)).status).toBe(403);
   });
 
-  it("409 INVALID_STATE outside BORRADOR", async () => {
+  it("409 INVALID_STATE outside BORRADOR and EN_EJECUCION, with a message naming both", async () => {
+    for (const estado of ["PLANIFICACION", "SUSPENDIDO", "CERRADO", "CANCELADO"]) {
+      mocks.proyectoFindFirst.mockResolvedValue(proyecto({ estado }));
+      const response = await GET(request(), ctx);
+      expect(response.status, estado).toBe(409);
+      expect(await response.json(), estado).toMatchObject({
+        code: "INVALID_STATE",
+        error: "Solo se puede descargar la plantilla de un proyecto en Borrador o en ejecución.",
+      });
+    }
+    expect(mocks.cargarPlantillaInput).not.toHaveBeenCalled();
+    expect(mocks.logChange).not.toHaveBeenCalled();
+  });
+
+  // 3.14 T4: who proposes changes in execution needs the current plan as the file to edit.
+  it("200 in EN_EJECUCION: the file is built from the project's live structure", async () => {
     mocks.proyectoFindFirst.mockResolvedValue(proyecto({ estado: "EN_EJECUCION" }));
     const response = await GET(request(), ctx);
-    expect(response.status).toBe(409);
-    expect((await response.json()).code).toBe("INVALID_STATE");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="PRY-2026-001-plantilla.xlsx"');
+    // The live loader (structure tables, not a version snapshot) of this project.
+    expect(mocks.cargarPlantillaInput).toHaveBeenCalledTimes(1);
+    expect(mocks.cargarPlantillaInput.mock.calls[0]?.[1]).toBe("pry-1");
+    const parsed = await parsePlantilla(Buffer.from(await response.arrayBuffer()));
+    expect(parsed.objetivos).toHaveLength(1);
+    expect(mocks.logChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("403 for a COLABORADOR who is not a member, in EN_EJECUCION too", async () => {
+    authAs(colaborador);
+    mocks.proyectoFindFirst.mockResolvedValue(proyecto({ estado: "EN_EJECUCION" }));
+    expect((await GET(request(), ctx)).status).toBe(403);
+    expect(mocks.cargarPlantillaInput).not.toHaveBeenCalled();
   });
 
   it("409 when the project has no dates yet", async () => {

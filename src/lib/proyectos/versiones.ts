@@ -32,6 +32,23 @@ export type SnapshotV1 = {
 }
 
 /**
+ * 3.14 T1: what a template can add or remove and v1 never froze. Every row is keyed by a stable
+ * business value, never a uuid: the objective code, the strategic-line catalog code and, for a
+ * municipality (whose DANE code is optional), «Nombre (Departamento)» as the template writes it.
+ */
+export type EstructuraV2 = {
+  objetivos: { codigo: string; descripcion: string }[]
+  lineas: { codigo: string; principal: boolean }[]
+  municipios: { nombre: string; departamento: string }[]
+}
+
+/** 3.14 T1: v1 plus the structure a template creates and removes (S4). */
+export type SnapshotV2 = Omit<SnapshotV1, "schema"> & { schema: 2 } & EstructuraV2
+
+/** A stored snapshot: versions saved before 3.14 are v1 and stay readable. */
+export type Snapshot = SnapshotV1 | SnapshotV2
+
+/**
  * The live project as the loader reads it: plain strings and numbers, soft-deleted rows
  * already dropped. Rubro codes are nullable only because legacy rubros have none;
  * `buildSnapshot` refuses them.
@@ -40,7 +57,7 @@ export type LiveProyecto = Omit<SnapshotV1, "schema" | "presupuesto" | "programa
   /** `codigo_linea` es opcional: un proyecto heredado no la tiene y no hay que inventarla. */
   presupuesto: { rubro_codigo: string | null; codigo_linea?: string | null; rubro_nombre: string; asignado: string }[]
   programacion: { rubro_codigo: string | null; codigo_linea?: string | null; periodo: string; valor: string }[]
-}
+} & Partial<EstructuraV2>
 
 const byKey = <T>(key: (row: T) => string) => (a: T, b: T) => {
   const ka = key(a)
@@ -69,8 +86,44 @@ function codigoRubro(codigo: string | null, donde: string): string {
   return codigo
 }
 
-/** Deterministic snapshot: every list sorted by its business key, money normalized. */
-export function buildSnapshot(live: LiveProyecto): SnapshotV1 {
+/** 3.14 T1: the key of a municipality in a snapshot and in a plan, as the template names it. */
+const claveMunicipio = (m: { nombre: string; departamento: string }): string => `${m.nombre} (${m.departamento})`
+
+/**
+ * 3.14 T1: the structure lists are optional in `LiveProyecto` because a live model built by hand (or
+ * by a writer that predates them) may not carry them; then the snapshot is v1 and says nothing about
+ * them. The three travel together: carrying only some would freeze a partial structure.
+ */
+function estructuraDe(live: LiveProyecto): EstructuraV2 | null {
+  const { objetivos, lineas, municipios } = live
+  if (objetivos === undefined && lineas === undefined && municipios === undefined) return null
+  if (objetivos === undefined || lineas === undefined || municipios === undefined) {
+    throw new Error("Una versión necesita la estructura completa: objetivos, líneas y municipios juntos.")
+  }
+  return {
+    objetivos: objetivos.map((o) => ({ codigo: o.codigo, descripcion: o.descripcion })).sort(byKey((o) => o.codigo)),
+    lineas: lineas.map((l) => ({ codigo: l.codigo, principal: l.principal })).sort(byKey((l) => l.codigo)),
+    municipios: municipios
+      .map((m) => ({ nombre: m.nombre, departamento: m.departamento }))
+      .sort(byKey(claveMunicipio)),
+  }
+}
+
+/**
+ * Deterministic snapshot: every list sorted by its business key, money normalized. v2 when the live
+ * model carries the 3.14 structure (the loader always does), v1 otherwise.
+ */
+export function buildSnapshot(live: LiveProyecto & EstructuraV2): SnapshotV2
+export function buildSnapshot(live: LiveProyecto): Snapshot
+export function buildSnapshot(live: LiveProyecto): Snapshot {
+  const v1 = buildSnapshotV1(live)
+  const estructura = estructuraDe(live)
+  if (estructura === null) return v1
+  // Overriding `schema` keeps it the first key, so the JSON reads like a v1 one plus the structure.
+  return { ...v1, schema: 2, ...estructura }
+}
+
+function buildSnapshotV1(live: LiveProyecto): SnapshotV1 {
   return {
     schema: 1,
     proyecto: {
@@ -129,25 +182,90 @@ export function buildSnapshot(live: LiveProyecto): SnapshotV1 {
 }
 
 export type Diferencia = {
-  elemento: "proyecto" | "presupuesto" | "programacion" | "actividad" | "entregable" | "indicador"
+  elemento:
+    | "proyecto"
+    | "presupuesto"
+    | "programacion"
+    | "objetivo"
+    | "actividad"
+    | "entregable"
+    | "indicador"
+    | "linea"
+    | "municipio"
   clave: string
   campo: string
   desde: string | null
   hasta: string | null
 }
 
-const ELEMENTO_ORDEN: Record<Diferencia["elemento"], number> = {
+/** Element order of a diff. 3.14 T1 adds objetivo (before the activities that hang from it), linea and municipio. */
+export const ELEMENTO_ORDEN: Record<Diferencia["elemento"], number> = {
   proyecto: 0,
   presupuesto: 1,
   programacion: 2,
-  actividad: 3,
-  entregable: 4,
-  indicador: 5,
+  objetivo: 3,
+  actividad: 4,
+  entregable: 5,
+  indicador: 6,
+  linea: 7,
+  municipio: 8,
 }
 
-type Fila = Record<string, string | number | boolean | null>
+export type Fila = Record<string, string | number | boolean | null>
 
-const texto = (value: string | number | boolean | null): string | null => (value === null ? null : String(value))
+export const texto = (value: string | number | boolean | null): string | null => (value === null ? null : String(value))
+
+const index = <T extends Fila>(rows: readonly T[], key: (row: T) => string) =>
+  new Map<string, Fila>(rows.map((row) => [key(row), row]))
+
+const estructura = (s: Snapshot): EstructuraV2 | null => (s.schema === 2 ? s : null)
+
+/**
+ * Every element of a snapshot as rows keyed by their business key, with the fields a diff compares.
+ * `filas` is null when the snapshot did not record the element (a v1 snapshot has no objetivos,
+ * líneas or municipios): such an element is not compared, so a v1 against a v2 never reads as an add.
+ */
+export const ELEMENTOS: readonly {
+  elemento: Diferencia["elemento"]
+  campos: readonly string[]
+  filas: (s: Snapshot) => ReadonlyMap<string, Fila> | null
+}[] = [
+  {
+    elemento: "proyecto",
+    campos: ["valor_total", "fecha_inicio", "fecha_fin", "beneficiarios_meta"],
+    filas: (s) => new Map<string, Fila>([["proyecto", s.proyecto]]),
+  },
+  // T11: one rubro can have a line per activity, so budget and programming are compared per line
+  // (`ACT|RUBRO`); a version saved before T10 has no `codigo_linea` and keeps the rubro code.
+  { elemento: "presupuesto", campos: ["rubro_nombre", "asignado"], filas: (s) => index(s.presupuesto, (r) => claveLinea(r) ?? "") },
+  {
+    elemento: "programacion",
+    campos: ["valor"],
+    filas: (s) => index(s.programacion, (c) => `${claveLinea(c) ?? ""}|${c.periodo}`),
+  },
+  { elemento: "objetivo", campos: ["descripcion"], filas: (s) => mapOrNull(estructura(s)?.objetivos, (o) => o.codigo) },
+  {
+    elemento: "actividad",
+    campos: ["objetivo_codigo", "nombre", "semana_inicio", "semana_fin", "peso"],
+    filas: (s) => index(s.actividades, (x) => x.codigo),
+  },
+  {
+    elemento: "entregable",
+    campos: ["actividad_codigo", "descripcion", "cantidad_meta", "unidad"],
+    filas: (s) => index(s.entregables, (x) => x.codigo),
+  },
+  {
+    elemento: "indicador",
+    campos: ["objetivo_codigo", "nombre", "meta", "unidad", "linea_base"],
+    filas: (s) => index(s.indicadores, (x) => x.codigo),
+  },
+  { elemento: "linea", campos: ["principal"], filas: (s) => mapOrNull(estructura(s)?.lineas, (l) => l.codigo) },
+  { elemento: "municipio", campos: [], filas: (s) => mapOrNull(estructura(s)?.municipios, claveMunicipio) },
+]
+
+function mapOrNull<T extends Fila>(rows: readonly T[] | undefined, key: (row: T) => string) {
+  return rows === undefined ? null : index(rows, key)
+}
 
 function compareRows(
   elemento: Diferencia["elemento"],
@@ -179,47 +297,15 @@ function compareRows(
   return out
 }
 
-const index = <T extends Fila>(rows: readonly T[], key: (row: T) => string) =>
-  new Map<string, Fila>(rows.map((row) => [key(row), row]))
-
-/** Differences from `a` to `b`, ordered by (elemento, clave, campo). Add/remove -> campo "existencia". */
-export function diffSnapshots(a: SnapshotV1, b: SnapshotV1): Diferencia[] {
-  const proyecto = (s: SnapshotV1) => new Map<string, Fila>([["proyecto", s.proyecto]])
-  const diff = [
-    ...compareRows("proyecto", ["valor_total", "fecha_inicio", "fecha_fin", "beneficiarios_meta"], proyecto(a), proyecto(b)),
-    // T11: one rubro can have a line per activity, so budget and programming are compared per line
-    // (`ACT|RUBRO`); a version saved before T10 has no `codigo_linea` and keeps the rubro code.
-    ...compareRows(
-      "presupuesto",
-      ["rubro_nombre", "asignado"],
-      index(a.presupuesto, (r) => claveLinea(r) ?? ""),
-      index(b.presupuesto, (r) => claveLinea(r) ?? ""),
-    ),
-    ...compareRows(
-      "programacion",
-      ["valor"],
-      index(a.programacion, (c) => `${claveLinea(c) ?? ""}|${c.periodo}`),
-      index(b.programacion, (c) => `${claveLinea(c) ?? ""}|${c.periodo}`),
-    ),
-    ...compareRows(
-      "actividad",
-      ["objetivo_codigo", "nombre", "semana_inicio", "semana_fin", "peso"],
-      index(a.actividades, (x) => x.codigo),
-      index(b.actividades, (x) => x.codigo),
-    ),
-    ...compareRows(
-      "entregable",
-      ["actividad_codigo", "descripcion", "cantidad_meta", "unidad"],
-      index(a.entregables, (x) => x.codigo),
-      index(b.entregables, (x) => x.codigo),
-    ),
-    ...compareRows(
-      "indicador",
-      ["objetivo_codigo", "nombre", "meta", "unidad", "linea_base"],
-      index(a.indicadores, (x) => x.codigo),
-      index(b.indicadores, (x) => x.codigo),
-    ),
-  ]
-  // Already grouped per element and key; the stable sort only fixes the element rank.
-  return diff.sort((x, y) => ELEMENTO_ORDEN[x.elemento] - ELEMENTO_ORDEN[y.elemento])
+/**
+ * Differences from `a` to `b`, ordered by (elemento, clave, campo). Add/remove -> campo "existencia".
+ * 3.14 T1: either side may be v1 or v2; an element only one of them recorded is not compared.
+ */
+export function diffSnapshots(a: Snapshot, b: Snapshot): Diferencia[] {
+  // ELEMENTOS is already in ELEMENTO_ORDEN and each comparison is grouped per key.
+  return ELEMENTOS.flatMap(({ elemento, campos, filas }) => {
+    const antes = filas(a)
+    const despues = filas(b)
+    return antes === null || despues === null ? [] : compareRows(elemento, campos, antes, despues)
+  })
 }

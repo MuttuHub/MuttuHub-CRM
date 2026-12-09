@@ -17,13 +17,13 @@ import {
   parseTokenVersion,
   type TokenVersion,
 } from "@/lib/api/versiones";
-import { diffSnapshots, type SnapshotV1 } from "@/lib/proyectos/versiones";
+import { diffSnapshots, type Snapshot } from "@/lib/proyectos/versiones";
 
 export const dynamic = "force-dynamic";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-async function resolver(proyectoId: string, token: TokenVersion): Promise<SnapshotV1 | null> {
+async function resolver(proyectoId: string, token: TokenVersion): Promise<Snapshot | null> {
   return token.tipo === "vigente" ? loadSnapshotVigente(proyectoId) : loadSnapshotVersion(proyectoId, token.numero);
 }
 
