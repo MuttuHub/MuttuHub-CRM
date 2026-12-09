@@ -33,7 +33,7 @@ import { estaCongelado } from "@/lib/proyectos/transiciones-estado";
 
 const MODIFICACION_FORBIDDEN_MESSAGE = "No tienes permisos sobre este proyecto.";
 const MODIFICACION_ESTADO_MESSAGE = "Solo se pueden solicitar modificaciones de un proyecto en ejecución.";
-const MODIFICACION_SIN_BASE_MESSAGE = "El proyecto no tiene línea base aprobada.";
+export const MODIFICACION_SIN_BASE_MESSAGE = "El proyecto no tiene línea base aprobada.";
 const PROYECTO_NO_EXISTE = "El proyecto no existe.";
 const SOLICITUD_NO_EXISTE = "La solicitud no existe.";
 const SOLICITUD_DECIDIDA_MESSAGE = "La solicitud ya fue decidida.";

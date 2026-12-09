@@ -171,6 +171,45 @@ describe("V-02 project identity and state", () => {
     ctx.proyecto.estado = "EN_EJECUCION"
     expect(v02(await parsedValido(), ctx).some((e) => e.regla === "V-02")).toBe(true)
   })
+
+  // 3.14 T2: the accepted states are explicit; the default is BORRADOR only, as before.
+  it("by default still refuses EN_EJECUCION with the Borrador message", async () => {
+    const ctx = contexto()
+    ctx.proyecto.estado = "EN_EJECUCION"
+    expect(v02(await parsedValido(), ctx)).toEqual([
+      {
+        regla: "V-02",
+        hoja: HOJAS.proyecto,
+        fila: null,
+        columna: null,
+        valor: "EN_EJECUCION",
+        mensaje: "Solo se puede importar la plantilla de un proyecto en Borrador.",
+      },
+    ])
+  })
+
+  it("the upload's list accepts BORRADOR and EN_EJECUCION", async () => {
+    for (const estado of ["BORRADOR", "EN_EJECUCION"]) {
+      const ctx = { ...contexto(), estadosAceptados: ["BORRADOR", "EN_EJECUCION"] }
+      ctx.proyecto.estado = estado
+      expect(v02(await parsedValido(), ctx)).toEqual([])
+    }
+  })
+
+  it.each(["SUSPENDIDO", "CERRADO", "PLANIFICACION"])("the upload's list still refuses %s, naming both states", async (estado) => {
+    const ctx = { ...contexto(), estadosAceptados: ["BORRADOR", "EN_EJECUCION"] }
+    ctx.proyecto.estado = estado
+    expect(v02(await parsedValido(), ctx)).toEqual([
+      {
+        regla: "V-02",
+        hoja: HOJAS.proyecto,
+        fila: null,
+        columna: null,
+        valor: estado,
+        mensaje: "Solo se puede importar la plantilla de un proyecto en Borrador o en ejecución.",
+      },
+    ])
+  })
 })
 
 describe("V-03 project dates, value and beneficiaries", () => {

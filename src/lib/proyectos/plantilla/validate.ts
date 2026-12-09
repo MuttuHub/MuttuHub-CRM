@@ -45,6 +45,11 @@ export type ContextoValidacion = {
   municipios: { id: string; nombre: string; departamento: string; codigoDane: string | null; activo: boolean }[]
   usuarios: { id: string; email: string }[]
   /**
+   * 3.14 T2: the project states V-02 accepts. Absent means `["BORRADOR"]` (every import before 3.14); the template
+   * upload passes `["BORRADOR", "EN_EJECUCION"]`, where an executing project gets a modification request.
+   */
+  estadosAceptados?: readonly string[]
+  /**
    * Re-import (odd/tasks/reimportar-plantilla.md S3, S4): the project's live structure the Excel merges into.
    * Absent on a first import (a project without structure): every rule then reads the Excel alone, as before.
    */
@@ -394,6 +399,12 @@ export function v01(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
 // V-02 — project identity and state
 // ---------------------------------------------------------------------------
 
+const ESTADOS_IMPORTACION_POR_DEFECTO: readonly string[] = ["BORRADOR"]
+
+/** How V-02 names an accepted state after «en» («en Borrador», «en ejecución»). */
+const etiquetaEstado = (estado: string): string =>
+  estado === "BORRADOR" ? "Borrador" : estado === "EN_EJECUCION" ? "ejecución" : estado.toLowerCase().replace(/_/g, " ")
+
 export function v02(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
   if (!estructuraOk(p, "proyecto")) return []
   const errores: ErrorPlantilla[] = []
@@ -412,7 +423,8 @@ export function v02(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] 
     )
   }
 
-  if (c.proyecto.estado !== "BORRADOR") {
+  const aceptados = c.estadosAceptados ?? ESTADOS_IMPORTACION_POR_DEFECTO
+  if (!aceptados.includes(c.proyecto.estado)) {
     errores.push(
       error(
         "V-02",
@@ -420,7 +432,7 @@ export function v02(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] 
         null,
         null,
         c.proyecto.estado,
-        "Solo se puede importar la plantilla de un proyecto en Borrador.",
+        `Solo se puede importar la plantilla de un proyecto en ${aceptados.map(etiquetaEstado).join(" o en ")}.`,
       ),
     )
   }

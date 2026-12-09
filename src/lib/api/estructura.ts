@@ -28,12 +28,15 @@ export type EstructuraProyecto = {
 
 /**
  * 404 -> 403 -> 409 for a structure write. `stateMessage` lets a sibling surface
- * (the S7 template download/import) name its own action in the 409 copy.
+ * (the S7 template download/import) name its own action in the 409 copy, and
+ * `estados` the states it admits (BORRADOR unless the surface says otherwise; the
+ * 3.14 template upload also admits EN_EJECUCION, where it only proposes).
  */
 export async function gateEstructuraWrite(
   usuario: Usuario,
   proyectoId: string,
   stateMessage: string = ESTRUCTURA_STATE_MESSAGE,
+  estados: readonly string[] = ["BORRADOR"],
 ): Promise<GateResult<EstructuraProyecto>> {
   const scoped = await loadProjectScoped(usuario, proyectoId, {
     id: true,
@@ -49,7 +52,7 @@ export async function gateEstructuraWrite(
     return { ok: false, response: apiError(ESTRUCTURA_FORBIDDEN_MESSAGE, 403, "FORBIDDEN") };
   }
   const proyecto = scoped.row;
-  if (proyecto.estado !== "BORRADOR") {
+  if (!estados.includes(proyecto.estado)) {
     return {
       ok: false,
       response: apiError(stateMessage, 409, "INVALID_STATE"),

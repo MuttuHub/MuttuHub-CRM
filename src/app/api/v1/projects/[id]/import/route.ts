@@ -7,17 +7,27 @@
 //
 // Order: project (404) -> permission (403) -> estado (409) -> size (413) -> body
 // shape and file type (400) -> zip guard (400) -> parse (400) -> validation (400
-// with the per-rule report) -> write. ADM/GER and BORRADOR only; the route never
-// changes the project estado.
+// with the per-rule report) -> write. ADM/GER or a project member (S5); the route
+// never changes the project estado.
+//
+// 3.14 T2 (odd/tasks/plantilla-solicitud-modificacion.md S1, S6): BORRADOR imports
+// as above. EN_EJECUCION runs the same file checks, parse and validation, then
+// writes NO structure: the template is the whole structure, its difference with
+// the live project becomes ONE PENDIENTE PLANTILLA modification request on the
+// vigente version (202), audited like every request creation. `modo=validar` there
+// only previews the plan (200). Any other state is a 409.
 
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
+import { logChange } from "@/lib/api/audit-cambios";
 import { apiError } from "@/lib/api/errors";
 import { MODO_INVALIDO_MESSAGE, leerModoImport } from "@/lib/api/import-modo";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { db } from "@/lib/db";
 import { requireApiUser } from "@/lib/supabase/server";
 import { gateEstructuraWrite } from "@/lib/api/estructura";
+import { MODIFICACION_SIN_BASE_MESSAGE, SOLICITUD_SELECT, loadNombres, toSolicitudView } from "@/lib/api/modificaciones";
+import { loadLiveProyecto } from "@/lib/api/versiones";
 import { isAllowedNameAndMime } from "@/lib/api/files";
 import { RespuestaAbortada } from "@/lib/api/presupuesto";
 import {
@@ -33,12 +43,23 @@ import { IMPORT_MAX_BYTES } from "@/lib/proyectos/plantilla/columns";
 import { construirPlan } from "@/lib/proyectos/plantilla/mapear";
 import { PlantillaIlegible, parsePlantilla } from "@/lib/proyectos/plantilla/parse";
 import { completarProyecto, validarPlantilla } from "@/lib/proyectos/plantilla/validate";
+import { planDeCambios, resumenPlan } from "@/lib/proyectos/plantilla-cambios";
+import {
+  PLANTILLA_SIN_CAMBIOS_MESSAGE,
+  armarSolicitudPlantilla,
+  contextoDePropuesta,
+  snapshotDePlantilla,
+} from "@/lib/proyectos/plantilla-solicitud";
+import { buildSnapshot } from "@/lib/proyectos/versiones";
 
 export const dynamic = "force-dynamic";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export const IMPORT_STATE_MESSAGE = "Solo se puede importar una plantilla en un proyecto en Borrador.";
+export const IMPORT_STATE_MESSAGE = "Solo se puede subir una plantilla en un proyecto en Borrador o en ejecución.";
+
+/** 3.14 T2: BORRADOR imports; EN_EJECUCION proposes a modification request. */
+const ESTADOS_IMPORT = ["BORRADOR", "EN_EJECUCION"] as const;
 export const PLANTILLA_INVALIDA_MESSAGE = "El archivo no es una plantilla válida.";
 export const IMPORT_TOO_LARGE_MESSAGE = "El archivo supera el límite de 4 MB.";
 
@@ -55,8 +76,9 @@ export const POST = withApiErrorHandling(
     if (!auth.ok) return auth.response;
     const { id } = await ctx.params;
 
-    const gate = await gateEstructuraWrite(auth.usuario, id, IMPORT_STATE_MESSAGE);
+    const gate = await gateEstructuraWrite(auth.usuario, id, IMPORT_STATE_MESSAGE, ESTADOS_IMPORT);
     if (!gate.ok) return gate.response;
+    const enEjecucion = gate.value.estado === "EN_EJECUCION";
 
     // 413 first: a declared length far above the cap is refused before reading the body.
     const declarada = Number(request.headers.get("content-length"));
@@ -106,7 +128,13 @@ export const POST = withApiErrorHandling(
       const contexto = await cargarContexto(db, id);
       const existente = await cargarExistente(db, id);
       const parsed = completarProyecto(leido, existente);
-      const resultado = validarPlantilla(parsed, { ...contexto, existente });
+      // 3.14 T2: V-02 accepts the same states as the gate. In execution the template is the whole structure
+      // (nothing is kept), so it is validated alone.
+      const contextoSubida = { ...contexto, estadosAceptados: ESTADOS_IMPORT };
+      const resultado = validarPlantilla(
+        parsed,
+        enEjecucion ? contextoDePropuesta(contextoSubida) : { ...contextoSubida, existente },
+      );
       if (resultado.errores.length > 0) {
         return apiError(
           "La plantilla tiene errores. Corrígelos y vuelve a subirla.",
@@ -124,6 +152,73 @@ export const POST = withApiErrorHandling(
       }
 
       const plan = construirPlan(parsed, contexto);
+
+      if (enEjecucion) {
+        // Read the base BEFORE the live project (as the manual request does): if an approval slips in between,
+        // the stored base is the older one and the approval refuses the request as stale.
+        const { _max } = await db.versionProyecto.aggregate({ where: { proyecto_id: id }, _max: { numero: true } });
+        const { live } = await loadLiveProyecto(db, id);
+        if (live === null) throw new Error("A project in execution always has its header complete.");
+        const { objetivos, lineas, municipios } = live;
+        if (!objetivos || !lineas || !municipios) throw new Error("The live loader always reads the 3.14 structure.");
+        const antes = buildSnapshot({ ...live, objetivos, lineas, municipios });
+        const despues = snapshotDePlantilla(live, plan, contexto);
+        const cambios = planDeCambios(antes, despues);
+
+        if (soloValidar) {
+          return NextResponse.json({
+            importado: false,
+            valido: true,
+            resumen: resumenPlan(cambios),
+            cambios,
+            advertencias: resultado.advertencias,
+          });
+        }
+        if (_max.numero === null) return apiError(MODIFICACION_SIN_BASE_MESSAGE, 409, "INVALID_STATE");
+        if (cambios.length === 0) return apiError(PLANTILLA_SIN_CAMBIOS_MESSAGE, 400, "VALIDATION_ERROR");
+
+        const { resumen, ...solicitud } = armarSolicitudPlantilla({
+          antes,
+          despues,
+          versionBaseNumero: _max.numero,
+          archivo: archivo.name,
+          usuarioId: auth.usuario.id,
+        });
+        const fila = await db.$transaction(async (tx) => {
+          const creada = await tx.solicitudModificacion.create({
+            data: {
+              proyecto_id: id,
+              tipo: solicitud.tipo,
+              estado: solicitud.estado,
+              motivo: solicitud.motivo,
+              detalle: solicitud.detalle,
+              version_base_numero: solicitud.version_base_numero,
+              solicitado_por_id: solicitud.solicitado_por_id,
+            },
+            select: SOLICITUD_SELECT,
+          });
+          await logChange(tx, {
+            usuario_id: auth.usuario.id,
+            accion: "SOLICITAR",
+            entidad: "solicitud",
+            entidad_id: creada.id,
+            proyecto_id: id,
+            valor_nuevo: { tipo: solicitud.tipo, motivo: solicitud.motivo, version_base_numero: solicitud.version_base_numero },
+          });
+          return creada;
+        });
+        const nombres = await loadNombres([auth.usuario.id]);
+        return NextResponse.json(
+          {
+            importado: false,
+            // The stored detalle is the plan (CambioPlan[]), not the manual form's items.
+            solicitud: { ...toSolicitudView(fila, nombres), detalle: solicitud.detalle },
+            resumen,
+            advertencias: resultado.advertencias,
+          },
+          { status: 202 },
+        );
+      }
 
       if (soloValidar) {
         return NextResponse.json({

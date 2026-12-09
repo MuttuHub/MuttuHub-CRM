@@ -10,7 +10,7 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/api/versiones", () => ({ loadLiveProyecto: mocks.loadLive }));
 vi.mock("@/lib/settings", () => ({ getSemaforoParametrosV2: vi.fn(async () => mocks.parametros) }));
 
-import { evaluarSolicitud, loadEjecutadoPorLinea } from "./modificaciones";
+import { MODIFICACION_SCHEMA, evaluarSolicitud, loadEjecutadoPorLinea } from "./modificaciones";
 
 const lineaDe = (codigo: string | null, actividad: string | null = null) => ({
   rubro: { codigo },
@@ -156,5 +156,18 @@ describe("evaluarSolicitud", () => {
     const { reglas, catalogo } = await evaluarSolicitud(cliente([], [{ codigo: "R20", nombre: "Imprevistos" }]), "pry-1", { tipo: "ADICION", detalle });
     expect(reglas).toEqual([]);
     expect(catalogo.get("R20")).toBe("Imprevistos");
+  });
+});
+
+// 3.14 T2: a PLANTILLA request is only assembled by the template upload; the manual form still cannot send one.
+describe("MODIFICACION_SCHEMA", () => {
+  it("rejects the PLANTILLA type with the manual-form message", () => {
+    const resultado = MODIFICACION_SCHEMA.safeParse({
+      tipo: "PLANTILLA",
+      motivo: "Subo la plantilla",
+      detalle: [{ elemento: "proyecto", clave: "proyecto", campo: "fecha_fin", antes: "2027-01-29", despues: "2027-02-26" }],
+    });
+    expect(resultado.success).toBe(false);
+    expect(resultado.error?.issues[0]?.message).toBe("El tipo de modificación no es válido.");
   });
 });

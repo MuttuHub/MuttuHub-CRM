@@ -14,6 +14,14 @@ const mocks = vi.hoisted(() => ({
   cargarExistente: vi.fn(),
   contarFusion: vi.fn(),
   importarPlantilla: vi.fn(),
+  // 3.14 T2: the executing-project path (a request, never a structure write).
+  loadLive: vi.fn(),
+  versionAggregate: vi.fn(),
+  versionCreate: vi.fn(),
+  solicitudCreate: vi.fn(),
+  auditoriaCreate: vi.fn(),
+  usuarioFindMany: vi.fn(),
+  linea: { create: vi.fn(), createMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ requireApiUser: vi.fn() }));
@@ -21,7 +29,15 @@ vi.mock("@/lib/db", () => ({
   db: {
     proyecto: { findFirst: mocks.proyectoFindFirst },
     $transaction: mocks.transaction,
+    versionProyecto: { aggregate: mocks.versionAggregate, create: mocks.versionCreate },
+    lineaPresupuestal: mocks.linea,
+    solicitudModificacion: { create: mocks.solicitudCreate },
+    usuario: { findMany: mocks.usuarioFindMany },
   },
+}));
+vi.mock("@/lib/api/versiones", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/versiones")>()),
+  loadLiveProyecto: mocks.loadLive,
 }));
 vi.mock("@/lib/api/plantilla-import", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api/plantilla-import")>();
@@ -46,7 +62,10 @@ import {
   plantillaSinTipo,
 } from "@/lib/proyectos/__fixtures__/plantilla-cedetextil";
 import { ESTRUCTURA_CAMBIO_MESSAGE, huellaExistente } from "@/lib/api/plantilla-import";
-import { POST } from "./route";
+import { liveF_V1 } from "@/lib/proyectos/__fixtures__/versiones";
+import { aplicarPlan, resumenPlan, type CambioPlan } from "@/lib/proyectos/plantilla-cambios";
+import { buildSnapshot, type LiveProyecto, type SnapshotV2 } from "@/lib/proyectos/versiones";
+import { IMPORT_STATE_MESSAGE, POST } from "./route";
 
 const admin = { id: "adm-1", rol: "ADMINISTRADOR" } as Usuario;
 const gerencia = { id: "ger-1", rol: "GERENCIA" } as Usuario;
@@ -145,11 +164,17 @@ describe("POST /projects/:id/import — gate order", () => {
     expect(response.status).toBe(403);
   });
 
-  it("409 INVALID_STATE outside BORRADOR, before reading the body", async () => {
-    mocks.proyectoFindFirst.mockResolvedValue(proyecto("EN_EJECUCION"));
+  // 3.14 T2: EN_EJECUCION now assembles a request; every other state outside BORRADOR still refuses.
+  it.each(["SUSPENDIDO", "CERRADO", "CANCELADO", "PLANIFICACION"])("409 INVALID_STATE in %s, before reading the body", async (estado) => {
+    mocks.proyectoFindFirst.mockResolvedValue(proyecto(estado));
     const response = await POST(subida(Buffer.alloc(IMPORT_MAX_BYTES + 10)), ctx);
     expect(response.status).toBe(409);
-    expect((await response.json()).code).toBe("INVALID_STATE");
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_STATE",
+      error: "Solo se puede subir una plantilla en un proyecto en Borrador o en ejecución.",
+    });
+    expect(IMPORT_STATE_MESSAGE).toBe("Solo se puede subir una plantilla en un proyecto en Borrador o en ejecución.");
+    expect(mocks.solicitudCreate).not.toHaveBeenCalled();
   });
 
   it("413 FILE_TOO_LARGE before any 400 (an oversized non-xlsx is 413, not a type error)", async () => {
@@ -473,5 +498,213 @@ describe("modo (X2)", () => {
       error: "El modo debe ser «validar» o «aplicar».",
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+});
+
+// 3.14 T2 (S1, S6): in execution the template does not write — it assembles ONE modification request.
+describe("POST /projects/:id/import — project in execution (3.14 T2)", () => {
+  /** The executing project: F-V1 plus the structure the v2 snapshot freezes. */
+  const vivo = (): LiveProyecto => ({
+    ...liveF_V1(),
+    objetivos: [{ codigo: "OE1", descripcion: "Fortalecer las capacidades productivas de las unidades textiles del municipio." }],
+    lineas: [
+      { codigo: "LE03", principal: true },
+      { codigo: "LE02", principal: false },
+    ],
+    municipios: [{ nombre: "Montería", departamento: "Córdoba" }],
+  });
+  const snapshotVivo = (): SnapshotV2 => {
+    const s = buildSnapshot(vivo());
+    if (s.schema !== 2) throw new Error("fixture without structure");
+    return s;
+  };
+  const coordinadorMiembro = { id: "coord-1", rol: "COORDINADOR" } as Usuario;
+  const tx = {
+    solicitudModificacion: { create: mocks.solicitudCreate },
+    auditoriaCambio: { create: mocks.auditoriaCreate },
+    versionProyecto: { create: mocks.versionCreate },
+    lineaPresupuestal: mocks.linea,
+  };
+
+  beforeEach(() => {
+    mocks.proyectoFindFirst.mockResolvedValue(proyecto("EN_EJECUCION"));
+    const contexto = fixtureContextoFX1();
+    contexto.proyecto.estado = "EN_EJECUCION";
+    mocks.cargarContexto.mockResolvedValue(contexto);
+    mocks.loadLive.mockResolvedValue({ entrada: {}, live: vivo() });
+    mocks.versionAggregate.mockResolvedValue({ _max: { numero: 3 } });
+    mocks.usuarioFindMany.mockImplementation(async () => [{ id: "adm-1", nombre: "Ada Admin" }]);
+    mocks.transaction.mockImplementation(async (fn: (cliente: unknown) => Promise<unknown>) => fn(tx));
+    mocks.solicitudCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: "sol-1",
+      tipo: data.tipo,
+      motivo: data.motivo,
+      detalle: data.detalle,
+      version_base_numero: data.version_base_numero,
+      estado: "PENDIENTE",
+      solicitado_por_id: data.solicitado_por_id,
+      solicitado_at: new Date("2026-12-09T15:00:00.000Z"),
+      decidido_por_id: null,
+      decidido_at: null,
+      comentario_decision: null,
+      version: null,
+    }));
+  });
+
+  const sinEscrituras = () => {
+    expect(mocks.importarPlantilla).not.toHaveBeenCalled();
+    expect(mocks.contarFusion).not.toHaveBeenCalled();
+    expect(mocks.versionCreate).not.toHaveBeenCalled();
+    for (const escritura of Object.values(mocks.linea)) expect(escritura).not.toHaveBeenCalled();
+  };
+
+  it("202: a valid template creates ONE PENDIENTE PLANTILLA request on the vigente version and writes no structure", async () => {
+    const response = await POST(subida(valido), ctx);
+
+    expect(response.status).toBe(202);
+    const body = await response.json();
+    sinEscrituras();
+    expect(mocks.solicitudCreate).toHaveBeenCalledTimes(1);
+    const [{ data }] = mocks.solicitudCreate.mock.calls[0] as [{ data: Record<string, unknown> }];
+    expect(data).toMatchObject({
+      proyecto_id: "pry-1",
+      tipo: "PLANTILLA",
+      estado: "PENDIENTE",
+      version_base_numero: 3,
+      solicitado_por_id: "adm-1",
+    });
+    const detalle = data.detalle as CambioPlan[];
+    // The plan, applied to the live project, is exactly the project the template describes.
+    expect(detalle.length).toBeGreaterThan(0);
+    expect(detalle).toContainEqual({
+      elemento: "municipio",
+      clave: "Cereté (Córdoba)",
+      accion: "crear",
+      antes: null,
+      despues: { nombre: "Cereté", departamento: "Córdoba" },
+    });
+    expect(() => aplicarPlan(snapshotVivo(), detalle)).not.toThrow();
+    const resumen = resumenPlan(detalle);
+    expect(data.motivo).toBe(
+      `Plantilla «plantilla.xlsx»: ${resumen.porAccion.crear} por crear, ${resumen.porAccion.actualizar} por actualizar y ${resumen.porAccion.quitar} por quitar.`,
+    );
+
+    expect(body).toEqual({
+      importado: false,
+      solicitud: {
+        id: "sol-1",
+        tipo: "PLANTILLA",
+        motivo: data.motivo,
+        detalle,
+        version_base_numero: 3,
+        estado: "PENDIENTE",
+        solicitado_por: { id: "adm-1", nombre: "Ada Admin" },
+        solicitado_at: "2026-12-09T15:00:00.000Z",
+        decidido_por: null,
+        decidido_at: null,
+        comentario_decision: null,
+        version_numero: null,
+      },
+      resumen,
+      advertencias: [],
+    });
+
+    // Audited the way every request creation is: one SOLICITAR row, never an import summary.
+    expect(mocks.auditoriaCreate).toHaveBeenCalledTimes(1);
+    const [{ data: auditoria }] = mocks.auditoriaCreate.mock.calls[0] as [{ data: Record<string, unknown> }];
+    expect(auditoria).toMatchObject({ accion: "SOLICITAR", entidad: "solicitud", entidad_id: "sol-1", proyecto_id: "pry-1" });
+    expect(JSON.stringify(auditoria)).not.toContain("actualizacion_plantilla");
+  });
+
+  // Decision pinned (L3, «agregar y quitar»): in execution the template is the WHOLE structure. A row the project has
+  // and the template does not name is planned as `quitar` and counted, unlike the BORRADOR re-import, which keeps it.
+  it("a row of the project that the template does not name is planned as quitar and counted in resumen", async () => {
+    const conExtra = vivo();
+    conExtra.entregables.push({ codigo: "1.4-E9", actividad_codigo: "1.4", descripcion: "Registro fotográfico", cantidad_meta: "2", unidad: "Registro" });
+    conExtra.indicadores.push({ codigo: "IND-09", objetivo_codigo: "OE1", nombre: "Ferias", meta: "3", unidad: "Ferias", linea_base: null });
+    mocks.loadLive.mockResolvedValue({ entrada: {}, live: conExtra });
+
+    const response = await POST(subida(valido), ctx);
+
+    expect(response.status).toBe(202);
+    const body = await response.json();
+    const detalle = body.solicitud.detalle as CambioPlan[];
+    expect(detalle).toContainEqual({
+      elemento: "entregable",
+      clave: "1.4-E9",
+      accion: "quitar",
+      antes: { codigo: "1.4-E9", actividad_codigo: "1.4", descripcion: "Registro fotográfico", cantidad_meta: "2", unidad: "Registro" },
+      despues: null,
+    });
+    expect(detalle).toContainEqual({
+      elemento: "indicador",
+      clave: "IND-09",
+      accion: "quitar",
+      antes: { codigo: "IND-09", objetivo_codigo: "OE1", nombre: "Ferias", meta: "3", unidad: "Ferias", linea_base: null },
+      despues: null,
+    });
+    const quitados = detalle.filter((c) => c.accion === "quitar");
+    expect(body.resumen.porAccion.quitar).toBe(quitados.length);
+    expect(body.resumen.porElemento).toContainEqual(expect.objectContaining({ elemento: "entregable", quitar: 1 }));
+    expect(body.resumen.porElemento).toContainEqual(expect.objectContaining({ elemento: "indicador", quitar: 1 }));
+    expect(quitados.map((c) => c.clave)).toEqual(expect.arrayContaining(["1.4-E9", "IND-09"]));
+    sinEscrituras();
+  });
+
+  it("a member of the team (COORDINADOR) may assemble the request (S3)", async () => {
+    authAs(coordinadorMiembro);
+    mocks.proyectoFindFirst.mockResolvedValue({ ...proyecto("EN_EJECUCION"), miembros: [{ id: "m-1" }] });
+    const response = await POST(subida(valido), ctx);
+    expect(response.status).toBe(202);
+    const [{ data }] = mocks.solicitudCreate.mock.calls[0] as [{ data: Record<string, unknown> }];
+    expect(data.solicitado_por_id).toBe("coord-1");
+  });
+
+  it("modo=validar answers 200 with what would change and creates nothing", async () => {
+    const response = await POST(subida(valido, { modo: "validar" }), ctx);
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.importado).toBe(false);
+    expect(body.valido).toBe(true);
+    expect(body.advertencias).toEqual([]);
+    expect(body.resumen).toEqual(resumenPlan(body.cambios));
+    expect(body.cambios).toContainEqual(expect.objectContaining({ elemento: "municipio", clave: "Cereté (Córdoba)", accion: "crear" }));
+    expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.auditoriaCreate).not.toHaveBeenCalled();
+    sinEscrituras();
+  });
+
+  it("an invalid template answers the same 400 report and creates nothing", async () => {
+    const response = await POST(subida(duplicada), ctx);
+    expect(response.status).toBe(400);
+    expect((await response.json()).reporte.errores.map((e: { regla: string }) => e.regla)).toEqual(["V-11"]);
+    expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+    sinEscrituras();
+  });
+
+  it("a template that changes nothing answers 400 and creates nothing", async () => {
+    // The project the template describes, as the live tables would read it once the request is approved.
+    const validar = await POST(subida(valido, { modo: "validar" }), ctx);
+    const { cambios } = (await validar.json()) as { cambios: CambioPlan[] };
+    const igual: LiveProyecto = aplicarPlan(snapshotVivo(), cambios);
+    mocks.loadLive.mockResolvedValue({ entrada: {}, live: igual });
+
+    const response = await POST(subida(valido), ctx);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "VALIDATION_ERROR",
+      error: "La plantilla no cambia nada del proyecto: no hay modificación que solicitar.",
+    });
+    expect(mocks.solicitudCreate).not.toHaveBeenCalled();
+  });
+
+  it("409 when the project has no approved version to base the request on", async () => {
+    mocks.versionAggregate.mockResolvedValue({ _max: { numero: null } });
+    const response = await POST(subida(valido), ctx);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "INVALID_STATE", error: "El proyecto no tiene línea base aprobada." });
+    expect(mocks.solicitudCreate).not.toHaveBeenCalled();
   });
 });
