@@ -167,7 +167,9 @@ export const POST = withApiErrorHandling(
         );
       }
 
-      const plan = construirPlan(parsed, contexto);
+      // T6 (L8): on a BORRADOR re-import a línea or municipio the project already has resolves even if suspended, as
+      // V-04 accepted it. In execution the plan is built as before (3.14 validates the template alone).
+      const plan = construirPlan(parsed, enEjecucion ? contexto : { ...contexto, existente });
 
       if (vivo) {
         const { live, versionBase } = vivo;
@@ -237,7 +239,8 @@ export const POST = withApiErrorHandling(
           importado: false,
           valido: true,
           resumen: resumenDePlan(plan),
-          fusion: await contarFusion(db, id, plan),
+          // T6 (L9): counted on the snapshot just validated (same fingerprint guard as the apply, no lock).
+          fusion: await contarFusion(db, id, plan, huellaExistente(existente)),
           advertencias: resultado.advertencias,
         });
       }

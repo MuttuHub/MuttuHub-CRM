@@ -662,31 +662,35 @@ export async function leerViva(
   };
 }
 
+/** The «2. Proyecto» fields a re-import fills empty cells from (S3), as `cargarExistente` and the writer read them. */
+const CAMPOS_PROYECTO = {
+  fecha_inicio: true,
+  fecha_fin: true,
+  beneficiarios_meta: true,
+  lineas: { select: { principal: true, linea: { select: { codigo: true } } } },
+  municipios: { select: { municipio: { select: { nombre: true, departamento: true } } } },
+} as const;
+
+type CamposProyecto = {
+  fecha_inicio: Date | null;
+  fecha_fin: Date | null;
+  beneficiarios_meta: number | null;
+  lineas: { principal: boolean; linea: { codigo: string } }[];
+  municipios: { municipio: { nombre: string; departamento: string } }[];
+};
+
 /**
- * S3/S4: what the project already has, for `completarProyecto` and the validators; `undefined` when it has no live
- * structure and no budget line (a first import: every rule reads the Excel alone). Líneas go as their code and
- * municipios as «Nombre (Departamento)», the tokens the V-04 resolvers accept.
+ * S3/S4: what the project already has, from its live structure, lines and «2. Proyecto» fields; `undefined` when it
+ * has no live structure and no budget line (a first import). Líneas go as their code (principal first) and municipios
+ * as «Nombre (Departamento)», the tokens the V-04 resolvers accept.
  */
-export async function cargarExistente(
-  client: EstructuraReader & Pick<Prisma.TransactionClient, "proyecto">,
-  proyectoId: string,
-): Promise<EstructuraExistente | undefined> {
-  const [{ viva, lineas }, proyecto] = await Promise.all([
-    leerViva(client, proyectoId),
-    client.proyecto.findFirst({
-      where: { id: proyectoId, deleted_at: null },
-      select: {
-        fecha_inicio: true,
-        fecha_fin: true,
-        beneficiarios_meta: true,
-        lineas: { select: { principal: true, linea: { select: { codigo: true } } } },
-        municipios: { select: { municipio: { select: { nombre: true, departamento: true } } } },
-      },
-    }),
-  ]);
+function existenteDe(
+  viva: EstructuraViva,
+  lineas: readonly LineaViva[],
+  proyecto: CamposProyecto | null,
+): EstructuraExistente | undefined {
   const filas = viva.objetivos.length + viva.actividades.length + viva.entregables.length + viva.indicadores.length;
   if (!proyecto || filas + lineas.length === 0) return undefined;
-
   return {
     proyecto: {
       fechaInicio: proyecto.fecha_inicio ? isoDate(proyecto.fecha_inicio) : null,
@@ -699,6 +703,21 @@ export async function cargarExistente(
     },
     ...estructuraExistente(viva, lineas),
   };
+}
+
+/**
+ * S3/S4: what the project already has, for `completarProyecto` and the validators; `undefined` when it has no live
+ * structure and no budget line (a first import: every rule reads the Excel alone).
+ */
+export async function cargarExistente(
+  client: EstructuraReader & Pick<Prisma.TransactionClient, "proyecto">,
+  proyectoId: string,
+): Promise<EstructuraExistente | undefined> {
+  const [{ viva, lineas }, proyecto] = await Promise.all([
+    leerViva(client, proyectoId),
+    client.proyecto.findFirst({ where: { id: proyectoId, deleted_at: null }, select: CAMPOS_PROYECTO }),
+  ]);
+  return existenteDe(viva, lineas, proyecto);
 }
 
 type EstructuraPorCodigo = Omit<EstructuraExistente, "proyecto">;
@@ -724,28 +743,54 @@ function estructuraExistente(viva: EstructuraViva, lineas: readonly LineaViva[])
       const objetivoCodigo = codigoObjetivo.get(i.objetivoId);
       return objetivoCodigo === undefined ? [] : [{ codigo: i.codigo, objetivoCodigo }];
     }),
-    lineas: lineas.flatMap((l) =>
-      l.rubroCodigo === null ? [] : [{ actividadCodigo: l.actividadCodigo, rubroCodigo: l.rubroCodigo, cents: l.cents }],
-    ),
+    // T6: every line the writer keeps counts in V-12/W-02 (S8), including one whose rubro has no code and one still
+    // on a soft-deleted activity (flagged, so the validator replaces the same line `fusionarLineas` matches).
+    lineas: lineas.map((l) => ({
+      actividadCodigo: l.actividadCodigo,
+      rubroCodigo: l.rubroCodigo,
+      cents: l.cents,
+      actividadViva: l.actividadViva,
+    })),
   };
 }
 
 /**
- * A stable, order-independent fingerprint of the structure a template was validated against (codes, parent codes,
- * types, weeks and budget lines). The route takes it from the snapshot it validated; the writer recomputes it under
- * the lock and refuses the import when the project changed in between. `undefined` (no structure) fingerprints
- * like an empty structure.
+ * A stable, order-independent fingerprint of what a template was validated against: the «2. Proyecto» fields an
+ * empty cell takes (dates, beneficiaries, principal línea, líneas, municipios; T6) and the structure (codes, parent
+ * codes, types, weeks and budget lines). The route takes it from the snapshot it validated; the preview and the
+ * writer recompute it and refuse (409) when the project changed in between. `undefined` (no structure: a first
+ * import, where no project field is filled from the project) fingerprints like an empty structure.
  */
-export function huellaExistente(existente: EstructuraPorCodigo | undefined): string {
+export function huellaExistente(existente: EstructuraExistente | undefined): string {
   const ordenadas = (filas: string[]) => [...filas].sort();
-  const e = existente ?? { objetivos: [], actividades: [], entregables: [], indicadores: [], lineas: [] };
+  if (existente === undefined) return JSON.stringify([null, [], [], [], [], []]);
+  const e = existente;
+  const p = e.proyecto;
   return JSON.stringify([
+    [p.fechaInicio, p.fechaFin, p.beneficiariosMeta, p.lineas[0] ?? null, ordenadas(p.lineas), ordenadas(p.municipios)],
     ordenadas(e.objetivos.map((o) => o.codigo)),
     ordenadas(e.actividades.map((a) => JSON.stringify([a.codigo, a.objetivoCodigo, a.tipo, a.semanaInicio, a.semanaFin]))),
     ordenadas(e.entregables.map((x) => JSON.stringify([x.codigo, x.actividadCodigo]))),
     ordenadas(e.indicadores.map((i) => JSON.stringify([i.codigo, i.objetivoCodigo]))),
-    ordenadas(e.lineas.map((l) => JSON.stringify([l.actividadCodigo, l.rubroCodigo, l.cents.toString()]))),
+    ordenadas(e.lineas.map((l) => JSON.stringify([l.actividadCodigo, l.rubroCodigo, l.cents.toString(), l.actividadViva ?? true]))),
   ]);
+}
+
+/**
+ * T6 (L9): every reference of the plan resolves against the plan plus the live structure. Checked before the merge,
+ * so only a structure that changed under the import answers the 409; any other failure of the merge surfaces as
+ * itself instead of being presented as «la estructura cambió».
+ */
+function referenciasResuelven(plan: PlanImportacion, viva: EstructuraViva): boolean {
+  const codigos = (filas: readonly { codigo: string }[][]) => new Set(filas.flat().map((fila) => claveCodigo(fila.codigo)));
+  const objetivos = codigos([plan.objetivos, viva.objetivos]);
+  const actividades = codigos([plan.actividades, viva.actividades]);
+  return (
+    plan.actividades.every((a) => a.tipo === "TRANSVERSAL" || objetivos.has(claveCodigo(a.objetivoCodigo))) &&
+    plan.entregables.every((e) => actividades.has(claveCodigo(e.actividadCodigo))) &&
+    plan.indicadores.every((i) => objetivos.has(claveCodigo(i.objetivoCodigo))) &&
+    plan.presupuesto.every((linea) => actividades.has(claveCodigo(linea.actividadCodigo)))
+  );
 }
 
 export const ESTRUCTURA_CAMBIO_MESSAGE =
@@ -809,9 +854,28 @@ function conteoDeFusion(fusion: Fusion, lineas: ReturnType<typeof fusionarLineas
   };
 }
 
-/** S5: what applying `plan` would do, per entity, without writing (the dry run). */
-export async function contarFusion(client: EstructuraReader, proyectoId: string, plan: PlanImportacion): Promise<ConteoFusion> {
-  const { viva, lineas } = await leerViva(client, proyectoId);
+/**
+ * S5: what applying `plan` would do, per entity, without writing (the dry run).
+ *
+ * T6 (L9): a preview takes no lock (it writes nothing, and a FOR UPDATE would queue it behind every budget edit),
+ * but it must not count on a different snapshot than the one it validated. With `huella` (the fingerprint of that
+ * snapshot) it runs the same guard as the apply: if the structure or the «2. Proyecto» fields changed in between,
+ * it answers the same 409 instead of mixing two states. The apply re-checks under the lock anyway.
+ */
+export async function contarFusion(
+  client: EstructuraReader & Pick<Prisma.TransactionClient, "proyecto">,
+  proyectoId: string,
+  plan: PlanImportacion,
+  huella?: string,
+): Promise<ConteoFusion> {
+  const [{ viva, lineas }, proyecto] = await Promise.all([
+    leerViva(client, proyectoId),
+    huella === undefined
+      ? null
+      : client.proyecto.findFirst({ where: { id: proyectoId, deleted_at: null }, select: CAMPOS_PROYECTO }),
+  ]);
+  if (huella !== undefined && huellaExistente(existenteDe(viva, lineas, proyecto)) !== huella) throw estructuraCambio();
+  if (!referenciasResuelven(plan, viva)) throw estructuraCambio();
   return conteoDeFusion(fusionarEstructura(plan, viva, randomUUID), fusionarLineas(plan.presupuesto, lineas));
 }
 
@@ -914,8 +978,9 @@ export async function importarPlantilla(
       beneficiarios_meta: true,
       diferencia_valor_oportunidad: true,
       oportunidad: { select: { valor_estimado_cop: true } },
-      lineas: { select: { linea_id: true, principal: true } },
-      municipios: { select: { municipio_id: true } },
+      // The codes/names too: the fingerprint below covers the «2. Proyecto» fields an empty cell took (T6).
+      lineas: { select: { linea_id: true, principal: true, linea: { select: { codigo: true } } } },
+      municipios: { select: { municipio_id: true, municipio: { select: { nombre: true, departamento: true } } } },
     },
   });
 
@@ -924,19 +989,13 @@ export async function importarPlantilla(
 
   // 1. The live structure and lines, read under the lock, merged with the plan by code (S2).
   const { viva, lineas: lineasVivas } = await leerViva(tx, id);
-  // The validation ran on a snapshot read before the lock: if the structure changed since, nothing is written.
-  if (huella !== undefined && huellaExistente(estructuraExistente(viva, lineasVivas)) !== huella) throw estructuraCambio();
-  let fusion: Fusion;
-  try {
-    fusion = fusionarEstructura(plan, viva, randomUUID);
-  } catch {
-    // A reference the validated plan resolved no longer resolves: the structure changed under the import.
-    throw estructuraCambio();
-  }
-  // Every plan line must land on an activity before anything is written (never a 500 halfway).
-  if (plan.presupuesto.some((linea) => !fusion.idsActividad.has(claveCodigo(linea.actividadCodigo)))) {
-    throw estructuraCambio();
-  }
+  // The validation ran on a snapshot read before the lock: if the structure or the «2. Proyecto» fields changed
+  // since, nothing is written.
+  if (huella !== undefined && huellaExistente(existenteDe(viva, lineasVivas, antes)) !== huella) throw estructuraCambio();
+  // A reference the validated plan resolved that no longer resolves is the same change, caught before any write
+  // (never a 500 halfway). Anything else the merge throws is unexpected and surfaces as itself (T6).
+  if (!referenciasResuelven(plan, viva)) throw estructuraCambio();
+  const fusion: Fusion = fusionarEstructura(plan, viva, randomUUID);
   const lineasFusion = fusionarLineas(plan.presupuesto, lineasVivas);
 
   // 2. Project fields (S3: an empty cell already carries the project's value). `valor_total` goes in step 6.

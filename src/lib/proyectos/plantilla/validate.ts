@@ -56,7 +56,11 @@ export type ContextoValidacion = {
   existente?: EstructuraExistente
 }
 
-/** What the project already has, by code. Budget lines carry the rubro code and the amount in cents. */
+/**
+ * What the project already has, by code. Budget lines carry the rubro code (`null` for a rubro without code, which
+ * the Excel can never name) and the amount in cents; `actividadViva: false` marks a line still on a soft-deleted
+ * activity (absent = live), so V-12/W-02 add up exactly the lines the writer keeps (T6).
+ */
 export type EstructuraExistente = {
   proyecto: {
     fechaInicio: string | null
@@ -70,7 +74,7 @@ export type EstructuraExistente = {
   actividades: { codigo: string; objetivoCodigo: string | null; tipo: TipoActividad; semanaInicio: number; semanaFin: number }[]
   entregables: { codigo: string; actividadCodigo: string }[]
   indicadores: { codigo: string; objetivoCodigo: string }[]
-  lineas: { actividadCodigo: string | null; rubroCodigo: string; cents: Cents }[]
+  lineas: { actividadCodigo: string | null; rubroCodigo: string | null; cents: Cents; actividadViva?: boolean }[]
 }
 
 /** The project's rows the Excel does not name (by code): kept as they are by the re-import. */
@@ -505,6 +509,23 @@ export function v03(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[]
 // V-04 — strategic lines and municipios
 // ---------------------------------------------------------------------------
 
+/**
+ * T6 (L8): a línea or municipio the project is already linked to stays usable after it is suspended, so an empty
+ * «2. Proyecto» cell (filled from the project, S3) or the untouched download never blocks an unrelated import.
+ * A suspended one the project does not have yet is still refused.
+ */
+function lineaAdmitida(linea: ContextoValidacion["lineas"][number], c: ContextoValidacion): boolean {
+  if (linea.activo) return true
+  const codigo = linea.codigo.trim().toLowerCase()
+  return (c.existente?.proyecto.lineas ?? []).some((vinculada) => vinculada.trim().toLowerCase() === codigo)
+}
+
+function municipioAdmitido(municipio: ContextoValidacion["municipios"][number], c: ContextoValidacion): boolean {
+  if (municipio.activo) return true
+  const token = `${municipio.nombre} (${municipio.departamento})`.toLowerCase()
+  return (c.existente?.proyecto.municipios ?? []).some((vinculado) => vinculado.trim().toLowerCase() === token)
+}
+
 export function resolverLineaToken(
   token: string,
   c: ContextoValidacion,
@@ -514,7 +535,7 @@ export function resolverLineaToken(
   const encontrada =
     c.lineas.find((linea) => linea.codigo.toLowerCase() === codigo.toLowerCase()) ??
     c.lineas.find((linea) => linea.nombre.toLowerCase() === texto.toLowerCase())
-  if (!encontrada || !encontrada.activo) return null
+  if (!encontrada || !lineaAdmitida(encontrada, c)) return null
   return { id: encontrada.id }
 }
 
@@ -523,10 +544,12 @@ export function resolverMunicipioToken(
   c: ContextoValidacion,
 ): { id: string } | null {
   const texto = token.trim()
+  const admitido = (municipio: ContextoValidacion["municipios"][number]) =>
+    municipioAdmitido(municipio, c) ? { id: municipio.id } : null
   const porDane = c.municipios.find(
     (municipio) => municipio.codigoDane !== null && municipio.codigoDane.toLowerCase() === texto.toLowerCase(),
   )
-  if (porDane) return porDane.activo ? { id: porDane.id } : null
+  if (porDane) return admitido(porDane)
 
   const conDepartamento = /^(.*?)\s*\(([^)]*)\)$/.exec(texto)
   if (conDepartamento) {
@@ -536,12 +559,12 @@ export function resolverMunicipioToken(
       (municipio) => municipio.nombre.toLowerCase() === nombre && municipio.departamento.toLowerCase() === departamento,
     )
     if (!encontrado) return null
-    return encontrado.activo ? { id: encontrado.id } : null
+    return admitido(encontrado)
   }
 
   const porNombre = c.municipios.filter((municipio) => municipio.nombre.toLowerCase() === texto.toLowerCase())
   if (porNombre.length !== 1) return null
-  return porNombre[0].activo ? { id: porNombre[0].id } : null
+  return admitido(porNombre[0])
 }
 
 export function v04(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
@@ -591,9 +614,47 @@ export function v04(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] 
 // V-05 — unique codes per sheet
 // ---------------------------------------------------------------------------
 
-export function v05(p: ParsedTemplate, _c: ContextoValidacion): ErrorPlantilla[] {
-  void _c
+/** How V-05 names the rows of a sheet in the live-code collision message. */
+const PLURAL_HOJA: Record<(typeof HOJAS_CODIGO)[number], string> = {
+  objetivos: "objetivos",
+  actividades: "actividades",
+  entregables: "entregables",
+  indicadores: "indicadores",
+}
+
+/**
+ * T6 (L8): a re-import matches codes trimmed and case-insensitively (S2), so two live codes that differ only in
+ * trailing spaces (or case) would be one key with two rows: which one the Excel updates would be arbitrary. The
+ * import refuses instead of guessing. A single live code with stray spaces is simply normalized (it matches).
+ */
+function codigosVivosRepetidos(c: ContextoValidacion): ErrorPlantilla[] {
   const errores: ErrorPlantilla[] = []
+  for (const key of HOJAS_CODIGO) {
+    const porClave = new Map<string, string[]>()
+    for (const { codigo } of c.existente?.[key] ?? []) {
+      const clave = codigo.trim().toLowerCase()
+      porClave.set(clave, [...(porClave.get(clave) ?? []), codigo])
+    }
+    for (const codigos of porClave.values()) {
+      if (codigos.length < 2) continue
+      const codigo = codigos[0].trim()
+      errores.push(
+        error(
+          "V-05",
+          HOJAS[key],
+          null,
+          null,
+          codigo,
+          `El proyecto tiene ${codigos.length} ${PLURAL_HOJA[key]} con el código «${codigo}» escrito de formas que solo difieren en espacios o mayúsculas (${codigos.map((x) => `«${x}»`).join(", ")}): deja uno solo en el proyecto antes de subir la plantilla.`,
+        ),
+      )
+    }
+  }
+  return errores
+}
+
+export function v05(p: ParsedTemplate, c: ContextoValidacion): ErrorPlantilla[] {
+  const errores: ErrorPlantilla[] = codigosVivosRepetidos(c)
 
   for (const key of HOJAS_CODIGO) {
     if (!estructuraOk(p, key)) continue
@@ -1121,13 +1182,26 @@ function totalYSuma(p: ParsedTemplate, c: ContextoValidacion): { total: Cents; s
     if (asignado.ok && asignado.cents >= ZERO) asignados.push(asignado.cents)
   }
   // S4/S8: the project total is the sum of every line after the merge, so the lines the Excel keeps count too.
+  // Same matching as the writer (`fusionarLineas`, T6): an Excel row replaces ONE live line of its activity code +
+  // rubro — the one on a live activity, else the first. Every other line is kept and counted: a legacy line, a line
+  // whose rubro has no code, and a second line of the same key left on a soft-deleted activity.
   const enExcel = new Set(
     p.presupuesto.map((fila) => `${textoCelda(fila, "Código de actividad").toLowerCase()}|${codigoRubroDe(celdaDe(fila, "Rubro")?.valor)}`),
   )
-  for (const linea of c.existente?.lineas ?? []) {
-    const clave = `${(linea.actividadCodigo ?? "").trim().toLowerCase()}|${linea.rubroCodigo}`
-    if (linea.actividadCodigo === null || !enExcel.has(clave)) asignados.push(linea.cents)
-  }
+  const vivas = c.existente?.lineas ?? []
+  const reemplazada = new Map<string, number>()
+  vivas.forEach((linea, indice) => {
+    if (linea.actividadCodigo === null || linea.rubroCodigo === null) return
+    const clave = `${linea.actividadCodigo.trim().toLowerCase()}|${linea.rubroCodigo}`
+    if (!enExcel.has(clave)) return
+    const previa = reemplazada.get(clave)
+    const viva = (i: number) => vivas[i].actividadViva !== false
+    if (previa === undefined || (!viva(previa) && viva(indice))) reemplazada.set(clave, indice)
+  })
+  const reemplazadas = new Set(reemplazada.values())
+  vivas.forEach((linea, indice) => {
+    if (!reemplazadas.has(indice)) asignados.push(linea.cents)
+  })
   return { total: total.cents, suma: sumCents(asignados) }
 }
 

@@ -25,6 +25,7 @@ Branch: `feat/reimportar-plantilla` (from main fceea8c4) · Delivery: ask-on-ris
 | T3 | S2, S3, S6, S8, S9, S10 | delegated (writer A) | done | fdb44053 · RED unit+route 11/45, live DB 6/13 · GREEN 220/220, live DB 15/15 |
 | T4 | S5 | delegated (writer B) | done | 953a5f22 · RED dialog 6/22 · GREEN 22/22, openapi+estructura 103/103 |
 | T5 | S1, S2 | inline | written, CI to run | e2e/proyectos-v2/importar-plantilla.spec.ts |
+| T6 | S1–S10 (avisos de L8–L9) | delegated (writer C) | done | 7 avisos cerrados, cada uno con su prueba · 237/237 en las suites del importador y 3.14 intacto (ver el PR de esta rama) |
 
 T1: pure merge (plan × live rows → updates / creates / kept). T2: validation on the merged structure. T3: upsert writer + live-DB invariants. T4: preview API, dialog, OpenAPI, user guide. T5: e2e re-import round trip.
 
