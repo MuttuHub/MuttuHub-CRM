@@ -355,7 +355,52 @@ describe("POST /projects/:id/import — dry run", () => {
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
     expect(mocks.importarPlantilla).not.toHaveBeenCalled();
-    expect(mocks.contarFusion).toHaveBeenCalledWith(expect.anything(), "pry-1", expect.objectContaining({ actividades: expect.any(Array) }));
+    // T6 advisory 3: the counts are taken on the snapshot the preview validated (its fingerprint).
+    expect(mocks.contarFusion).toHaveBeenCalledWith(
+      expect.anything(),
+      "pry-1",
+      expect.objectContaining({ actividades: expect.any(Array) }),
+      huellaExistente(undefined),
+    );
+  });
+
+  it("T6 advisory 3: answers the apply's 409 when the structure changed between the preview's validation and its counts", async () => {
+    mocks.contarFusion.mockRejectedValue(new RespuestaAbortada(apiError(ESTRUCTURA_CAMBIO_MESSAGE, 409, "CONFLICT")));
+    const response = await POST(subida(valido, { modo: "validar" }), ctx);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("T6 advisory 6: a suspended línea and an inactive municipio already on the project neither block nor drop out of the plan", async () => {
+    const contexto = fixtureContextoFX1();
+    contexto.lineas = contexto.lineas.map((l) => (l.codigo === "LE03" ? { ...l, activo: false } : l));
+    contexto.municipios = contexto.municipios.map((m) => (m.nombre === "Montería" ? { ...m, activo: false } : m));
+    mocks.cargarContexto.mockResolvedValue(contexto);
+    mocks.cargarExistente.mockResolvedValue({
+      proyecto: {
+        fechaInicio: "2026-10-05",
+        fechaFin: "2027-01-29",
+        beneficiariosMeta: 500,
+        lineas: ["LE03", "LE02"],
+        municipios: ["Montería (Córdoba)", "Cereté (Córdoba)"],
+      },
+      objetivos: [{ codigo: "OE1" }],
+      actividades: [],
+      entregables: [],
+      indicadores: [],
+      lineas: [],
+    });
+
+    const response = await POST(subida(valido), ctx);
+
+    expect(response.status).toBe(200);
+    const [, args] = mocks.importarPlantilla.mock.calls[0] as [unknown, { plan: { proyecto: { lineas: unknown; municipioIds: unknown } } }];
+    expect(args.plan.proyecto.lineas).toEqual([
+      { id: "linea-LE03", principal: true },
+      { id: "linea-LE02", principal: false },
+    ]);
+    expect(args.plan.proyecto.municipioIds).toEqual(["municipio-23001", "municipio-23162"]);
   });
 
   // odd/tasks/reimportar-plantilla.md S3: an empty «2. Proyecto» cell keeps the project's value.

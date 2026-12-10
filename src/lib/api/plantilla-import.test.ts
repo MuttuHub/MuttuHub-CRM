@@ -2,7 +2,22 @@
 // Pure/server helpers of the S7 template routes: the zip guard, the plan summary
 // and the project -> template input loader (with a fake client).
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// T6 advisory 2: the real merge, unless a test makes its next call fail unexpectedly.
+const fusionFalla = vi.hoisted(() => ({ siguiente: null as Error | null }));
+vi.mock("@/lib/proyectos/plantilla/fusion", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/proyectos/plantilla/fusion")>();
+  return {
+    ...actual,
+    fusionarEstructura: (...args: Parameters<typeof actual.fusionarEstructura>) => {
+      const falla = fusionFalla.siguiente;
+      fusionFalla.siguiente = null;
+      if (falla) throw falla;
+      return actual.fusionarEstructura(...args);
+    },
+  };
+});
 import type { Prisma } from "@prisma/client";
 import { parsePlantilla } from "@/lib/proyectos/plantilla/parse";
 import { generarPlantilla } from "@/lib/proyectos/plantilla/generate";
@@ -15,8 +30,12 @@ import {
   plantillaSinTipo,
 } from "@/lib/proyectos/__fixtures__/plantilla-cedetextil";
 import { RespuestaAbortada } from "@/lib/api/presupuesto";
+import { w02 } from "@/lib/proyectos/plantilla/validate";
+import { formatCOP, toCents } from "@/lib/proyectos/money";
 import {
   cargarContexto,
+  cargarExistente,
+  contarFusion,
   cargarPlantillaInput,
   ZIP_MAX_ENTRADAS,
   ZIP_MAX_DESCOMPRIMIDO,
@@ -66,6 +85,15 @@ type LineaExistente = {
   rubro: { codigo: string | null };
 };
 
+/** The project row both `cargarExistente` (findFirst) and the writer (findUniqueOrThrow) read. */
+type FilaProyecto = Partial<{
+  fecha_inicio: Date | null;
+  fecha_fin: Date | null;
+  beneficiarios_meta: number | null;
+  lineas: { linea_id: string; principal: boolean; linea: { codigo: string } }[];
+  municipios: { municipio_id: string; municipio: { nombre: string; departamento: string } }[];
+}>;
+
 /** Live structure rows the recorder answers per model (`actividad`, `objetivo`, …); empty by default. */
 type Vivos = Partial<Record<"objetivo" | "actividad" | "entregable" | "indicador", Record<string, unknown>[]>>;
 
@@ -78,6 +106,7 @@ function grabadora({
   gastos = 0,
   deshabilitados = [] as string[],
   vivos = {} as Vivos,
+  proyecto = {} as FilaProyecto,
 } = {}) {
   const llamadas: { op: string; args: unknown }[] = [];
   const modelo = (nombre: string) =>
@@ -88,7 +117,7 @@ function grabadora({
           llamadas.push({ op: `${nombre}.${metodo}`, args });
           if (metodo === "count") return nombre === "gasto" ? gastos : 0;
           if (metodo === "updateMany") return { count: 2 };
-          if (metodo === "findUniqueOrThrow") {
+          if (metodo === "findUniqueOrThrow" || (metodo === "findFirst" && nombre === "proyecto")) {
             return {
               fecha_inicio: null,
               fecha_fin: null,
@@ -98,6 +127,7 @@ function grabadora({
               lineas: [],
               municipios: [],
               programacion_confirmada_at: null,
+              ...proyecto,
             };
           }
           if (metodo === "findMany") {
@@ -622,7 +652,8 @@ describe("importarPlantilla against a structure that changed after the validatio
 
   it("fingerprints a snapshot independently of row order", () => {
     const linea = (actividadCodigo: string, cents: number) => ({ actividadCodigo, rubroCodigo: "R01", cents: BigInt(cents) });
-    const base = { objetivos: [{ codigo: "OE1" }, { codigo: "OE2" }], actividades: [], entregables: [], indicadores: [] };
+    const proyecto = { fechaInicio: "2026-10-05", fechaFin: "2027-01-29", beneficiariosMeta: 500, lineas: ["LE03"], municipios: ["Montería (Córdoba)"] };
+    const base = { proyecto, objetivos: [{ codigo: "OE1" }, { codigo: "OE2" }], actividades: [], entregables: [], indicadores: [] };
     expect(huellaExistente({ ...base, lineas: [linea("1.1", 1), linea("1.2", 2)] })).toBe(
       huellaExistente({ ...base, objetivos: [...base.objetivos].reverse(), lineas: [linea("1.2", 2), linea("1.1", 1)] }),
     );
@@ -649,5 +680,135 @@ describe("importarPlantilla with two lines of the same activity code + rubro", (
 
     const updates = llamadas.filter((l) => l.op === "lineaPresupuestal.update").map((l) => l.args as { where: { id: string }; data: Record<string, unknown> });
     expect(updates.map((u) => [u.where.id, Object.keys(u.data)])).toEqual([["b-viva", ["monto_proyectado_cop"]]]);
+  });
+});
+
+// odd/tasks/reimportar-plantilla.md T6: the non-blocking advisories of the #256 reviews (L8, L9).
+describe("T6 — re-import advisories of #256", () => {
+  const escrituras = (llamadas: { op: string }[]) =>
+    llamadas.filter((l) => /\.(create|createMany|update|updateMany|delete|deleteMany)$/.test(l.op));
+  async function planValido() {
+    return construirPlan(await parsePlantilla(await generarPlantilla(fixtureF_X1("valido"))), fixtureContextoFX1());
+  }
+  /** A project with one live objective (so `cargarExistente` returns a snapshot) and its «2. Proyecto» fields. */
+  const vivos: Vivos = { objetivo: [{ id: "obj-1", codigo: "OE1", descripcion: "Descripción", orden: 1 }] };
+  const filaProyecto = (cambio: FilaProyecto = {}): FilaProyecto => ({
+    fecha_inicio: new Date("2026-10-05T00:00:00.000Z"),
+    fecha_fin: new Date("2027-01-29T00:00:00.000Z"),
+    beneficiarios_meta: 500,
+    lineas: [
+      { linea_id: "linea-LE03", principal: true, linea: { codigo: "LE03" } },
+      { linea_id: "linea-LE02", principal: false, linea: { codigo: "LE02" } },
+    ],
+    municipios: [{ municipio_id: "municipio-23001", municipio: { nombre: "Montería", departamento: "Córdoba" } }],
+    ...cambio,
+  });
+  const huellaValidada = async () => huellaExistente(await cargarExistente(grabadora({ vivos, proyecto: filaProyecto() }).tx, "p1"));
+
+  describe("advisory 1 (L9): the fingerprint covers the «2. Proyecto» fields", () => {
+    it.each<[string, FilaProyecto]>([
+      ["the start date", { fecha_inicio: new Date("2026-10-12T00:00:00.000Z") }],
+      ["the end date", { fecha_fin: new Date("2027-02-26T00:00:00.000Z") }],
+      ["the beneficiaries", { beneficiarios_meta: 600 }],
+      ["the principal línea", { lineas: [{ linea_id: "linea-LE02", principal: true, linea: { codigo: "LE02" } }, { linea_id: "linea-LE03", principal: false, linea: { codigo: "LE03" } }] }],
+      ["the municipios", { municipios: [{ municipio_id: "municipio-23162", municipio: { nombre: "Cereté", departamento: "Córdoba" } }] }],
+    ])("answers the same 409 and writes nothing when %s changed between the validation and the apply", async (_que, cambio) => {
+      const huella = await huellaValidada();
+      const { tx, llamadas } = grabadora({ vivos, proyecto: filaProyecto(cambio) });
+
+      const error = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan: await planValido(), loteId: "lote-1", huella }).catch((e) => e);
+
+      expect(error).toBeInstanceOf(RespuestaAbortada);
+      const respuesta = (error as RespuestaAbortada).response;
+      expect(respuesta.status).toBe(409);
+      expect(await respuesta.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
+      expect(escrituras(llamadas)).toEqual([]);
+    });
+
+    it("goes ahead when the project fields are the validated ones (the writer reads them like cargarExistente)", async () => {
+      const huella = await huellaValidada();
+      const { tx } = grabadora({ vivos, proyecto: filaProyecto() });
+      await expect(
+        importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan: await planValido(), loteId: "lote-1", huella }),
+      ).resolves.toMatchObject({ fusion: { objetivos: { actualizar: 1 } } });
+    });
+  });
+
+  describe("advisory 2 (L9): only a real structure change is the 409", () => {
+    it("lets an unexpected failure inside the merge surface as itself, before any write", async () => {
+      const inesperado = new TypeError("fallo inesperado");
+      fusionFalla.siguiente = inesperado;
+      const { tx, llamadas } = grabadora();
+
+      const error = await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan: await planValido(), loteId: "lote-1" }).catch((e) => e);
+
+      expect(error).toBe(inesperado);
+      expect(escrituras(llamadas)).toEqual([]);
+    });
+  });
+
+  describe("advisory 3 (L9): the preview counts on the snapshot it validated", () => {
+    it("answers the apply's 409 when the structure read for the counts is not the validated one", async () => {
+      const { tx, llamadas } = grabadora({
+        vivos: {
+          actividad: [
+            { id: "act-9", codigo: "9.9", objetivo_id: null, tipo: "TRANSVERSAL", nombre: "Nueva", semana_inicio: 1, semana_fin: 2, responsable_id: null },
+          ],
+        },
+      });
+
+      const error = await contarFusion(tx, "p1", await planValido(), huellaExistente(undefined)).catch((e) => e);
+
+      expect(error).toBeInstanceOf(RespuestaAbortada);
+      expect((error as RespuestaAbortada).response.status).toBe(409);
+      expect(await (error as RespuestaAbortada).response.json()).toMatchObject({ error: ESTRUCTURA_CAMBIO_MESSAGE, code: "CONFLICT" });
+      expect(escrituras(llamadas)).toEqual([]);
+    });
+
+    it("counts when the fingerprint matches, also for the project fields", async () => {
+      const huella = await huellaValidada();
+      const { tx } = grabadora({ vivos, proyecto: filaProyecto() });
+      await expect(contarFusion(tx, "p1", await planValido(), huella)).resolves.toMatchObject({
+        objetivos: { actualizar: 1 },
+        actividades: { crear: 4 },
+      });
+    });
+  });
+
+  describe("advisories 4 and 5: the validator's sum is the writer's S8 total", () => {
+    const lineas: LineaExistente[] = [
+      // A line left on a soft-deleted activity 1.2: the writer keeps it (the live 1.2 + R08 is the one updated).
+      { id: "a-muerta", rubro_id: "id-R08", actividad_id: "act-vieja", monto_proyectado_cop: "1000000.00", actividad: { codigo: "1.2", deleted_at: new Date() }, rubro: { codigo: "R08" } },
+      { id: "b-viva", rubro_id: "id-R08", actividad_id: "act-12", monto_proyectado_cop: "40000000.00", actividad: { codigo: "1.2", deleted_at: null }, rubro: { codigo: "R08" } },
+      // A line whose rubro has no code: the Excel can never name it, the writer keeps it.
+      { id: "c-sin-codigo", rubro_id: "id-x", actividad_id: "act-12", monto_proyectado_cop: "2000000.00", actividad: { codigo: "1.2", deleted_at: null }, rubro: { codigo: null } },
+    ];
+    const conActividad: Vivos = {
+      actividad: [
+        { id: "act-12", codigo: "1.2", objetivo_id: null, tipo: "NORMAL", nombre: "1.2", semana_inicio: 1, semana_fin: 1, responsable_id: null },
+      ],
+    };
+
+    it("cargarExistente hands the validator every line the writer counts, with whether its activity is live", async () => {
+      const existente = await cargarExistente(grabadora({ vivos: conActividad, lineas }).tx, "p1");
+      expect(existente?.lineas).toEqual([
+        { actividadCodigo: "1.2", rubroCodigo: "R08", cents: toCents("1000000"), actividadViva: false },
+        { actividadCodigo: "1.2", rubroCodigo: "R08", cents: toCents("40000000"), actividadViva: true },
+        { actividadCodigo: "1.2", rubroCodigo: null, cents: toCents("2000000"), actividadViva: true },
+      ]);
+    });
+
+    it("W-02 announces exactly the valor_total the writer stores", async () => {
+      const parsed = await parsePlantilla(await generarPlantilla(fixtureF_X1("valido")));
+      const existente = await cargarExistente(grabadora({ vivos: conActividad, lineas }).tx, "p1");
+      const { tx, llamadas } = grabadora({ vivos: conActividad, lineas });
+
+      await importarPlantilla(tx, { proyectoId: "p1", usuarioId: "u1", plan: construirPlan(parsed, fixtureContextoFX1()), loteId: "lote-1" });
+
+      // F-X1's 177.360.000 (its 1.2 + R08 replaces the live 40M) + the dead line's 1M + the codeless 2M.
+      expect(valorTotal(llamadas)).toBe("180360000");
+      const [aviso] = w02(parsed, { ...fixtureContextoFX1(), existente });
+      expect(aviso?.mensaje).toContain(`Se importará ${formatCOP(toCents("180360000"))} como valor total del proyecto.`);
+    });
   });
 });

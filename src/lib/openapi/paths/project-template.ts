@@ -161,6 +161,8 @@ registry.registerPath({
     "conserva el valor actual. `valor_total` queda como la suma de las líneas. Gastos, avances, soportes y bitácora nunca se " +
     "tocan. Una plantilla de la versión anterior (presupuesto por rubro u hoja 8. Programación) responde 400 con el reporte. " +
     "Responde 409 CONFLICT si el proyecto ya tiene avances, mediciones o registros de beneficiarios (no ocurre en Borrador). " +
+    "La vista previa (`modo=validar`) toma la huella de la estructura y responde 409 CONFLICT si cambió desde que se validó, " +
+    "en vez de mezclar dos estados. " +
     "En `EN_EJECUCION` la plantilla no escribe: pasa los mismos controles de archivo, lectura y validación (V-02 acepta " +
     "los dos estados), pero se toma como la estructura completa —lo que el archivo no trae se propone quitar— y se " +
     "compara con el proyecto vivo. Las líneas del presupuesto que el archivo no puede expresar (rubro deshabilitado o " +

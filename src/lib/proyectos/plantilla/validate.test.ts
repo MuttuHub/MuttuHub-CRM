@@ -19,12 +19,15 @@ import {
   w01,
   w02,
   validarPlantilla,
+  completarProyecto,
   type ContextoValidacion,
+  type EstructuraExistente,
 } from "./validate"
+import { construirPlan } from "./mapear"
 import { generarPlantilla } from "./generate"
 import { parsePlantilla, type Celda, type Fila, type ParsedTemplate } from "./parse"
 import { HOJAS, MAX_FILAS_HOJA, PLANTILLA_VERSION } from "./columns"
-import { toCents } from "../money"
+import { formatCOP, toCents } from "../money"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import {
@@ -941,5 +944,146 @@ describe("validarPlantilla", () => {
       `${HOJAS.presupuesto}|5|A`,
       `${HOJAS.presupuesto}|5|C`,
     ])
+  })
+})
+
+// odd/tasks/reimportar-plantilla.md T6: the non-blocking advisories of the #256 reviews (L8, L9).
+describe("T6 — re-import advisories of #256", () => {
+  /** The live project the F-X1 template merges into: OE1 with activity 1.1 and its deliverable, no lines. */
+  function existente(over: Partial<EstructuraExistente> = {}): EstructuraExistente {
+    return {
+      proyecto: {
+        fechaInicio: "2026-10-05",
+        fechaFin: "2027-01-29",
+        beneficiariosMeta: 500,
+        lineas: ["LE03"],
+        municipios: ["Montería (Córdoba)"],
+      },
+      objetivos: [{ codigo: "OE1" }],
+      actividades: [{ codigo: "1.1", objetivoCodigo: "OE1", tipo: "NORMAL", semanaInicio: 1, semanaFin: 4 }],
+      entregables: [],
+      indicadores: [],
+      lineas: [],
+      ...over,
+    }
+  }
+  const conExistente = (e: EstructuraExistente): ContextoValidacion => ({ ...contexto(), existente: e })
+  const sumaImportada = (p: ParsedTemplate, c: ContextoValidacion) => {
+    const [aviso] = w02(p, c)
+    return /Se importará (.*) como valor total del proyecto\.$/.exec(aviso?.mensaje ?? "")?.[1] ?? null
+  }
+
+  describe("advisory 4 (L9): a line on a soft-deleted activity is in the V-12/W-02 sum", () => {
+    it("counts the dead line the writer keeps when a live line of the same activity + rubro is the one the Excel updates", async () => {
+      const e = existente({
+        lineas: [
+          { actividadCodigo: "1.2", rubroCodigo: "R08", cents: toCents("1000000"), actividadViva: false },
+          { actividadCodigo: "1.2", rubroCodigo: "R08", cents: toCents("40000000"), actividadViva: true },
+        ],
+      })
+      // The Excel's 1.2|R08 replaces the live line; the dead one stays and keeps its $1.000.000 (fusionarLineas).
+      expect(sumaImportada(await parsedValido(), conExistente(e))).toBe(formatCOP(toCents("178360000")))
+    })
+
+    it("does not count twice a dead line the Excel names when it is the only one (it is re-pointed and replaced)", async () => {
+      const e = existente({ lineas: [{ actividadCodigo: "1.2", rubroCodigo: "R08", cents: toCents("1000000"), actividadViva: false }] })
+      expect(w02(await parsedValido(), conExistente(e))).toEqual([])
+    })
+  })
+
+  describe("advisory 5 (L8): a line whose rubro has no code is in the V-12/W-02 sum", () => {
+    it("counts it as a kept line (the Excel can never name it, the writer keeps it in valor_total)", async () => {
+      const e = existente({ lineas: [{ actividadCodigo: "1.1", rubroCodigo: null, cents: toCents("2000000") }] })
+      expect(sumaImportada(await parsedValido(), conExistente(e))).toBe(formatCOP(toCents("179360000")))
+    })
+
+    it("keeps an empty budget from passing V-12 when only such a line backs it", async () => {
+      const p = await parsedSinPresupuesto()
+      const e = existente({ lineas: [{ actividadCodigo: null, rubroCodigo: null, cents: toCents("177360000") }] })
+      expect(v12(p, conExistente(e))).toEqual([])
+    })
+  })
+
+  describe("advisory 6 (L8): a suspended línea or inactive municipio already on the project", () => {
+    function contextoSuspendido(e: EstructuraExistente): ContextoValidacion {
+      const c = conExistente(e)
+      c.lineas = c.lineas.map((l) => (l.codigo === "LE03" ? { ...l, activo: false } : l))
+      c.municipios = c.municipios.map((m) => (m.nombre === "Montería" ? { ...m, activo: false } : m))
+      return c
+    }
+    async function proyectoVacio(): Promise<ParsedTemplate> {
+      const p = await parsedValido()
+      p.proyecto.lineas.valor = null
+      p.proyecto.municipios.valor = null
+      return p
+    }
+
+    it("does not block an empty «2. Proyecto» cell: the project's own links pass V-04 and reach the plan", async () => {
+      const e = existente()
+      const c = contextoSuspendido(e)
+      const p = completarProyecto(await proyectoVacio(), e)
+      expect(v04(p, c)).toEqual([])
+      const plan = construirPlan(p, c)
+      expect(plan.proyecto.lineas).toEqual([{ id: "linea-LE03", principal: true }])
+      expect(plan.proyecto.municipioIds).toEqual(["municipio-23001"])
+    })
+
+    it("does not block the untouched download either (the cell names the linked línea and municipio)", async () => {
+      const e = existente({ proyecto: { ...existente().proyecto, lineas: ["LE03", "LE02"], municipios: ["Montería (Córdoba)", "Cereté (Córdoba)"] } })
+      expect(v04(await parsedValido(), contextoSuspendido(e))).toEqual([])
+    })
+
+    it("still refuses a suspended línea or inactive municipio the project does not have yet", async () => {
+      const e = existente({ proyecto: { ...existente().proyecto, lineas: ["LE02"], municipios: ["Cereté (Córdoba)"] } })
+      expect(v04(await parsedValido(), contextoSuspendido(e)).map((x) => x.mensaje)).toEqual([
+        "La línea estratégica «LE03 - Productividad» no existe o está suspendida.",
+        "El municipio «Montería (Córdoba)» no existe o está suspendido.",
+      ])
+    })
+
+    it("a first import (no project structure) refuses them as before", async () => {
+      const c = contextoSuspendido(existente())
+      delete c.existente
+      expect(v04(await parsedValido(), c).map((x) => x.regla)).toEqual(["V-04", "V-04"])
+    })
+  })
+
+  describe("advisory 7 (L8): live codes that differ only by trailing spaces (or case)", () => {
+    it("normalizes one live code with a trailing space: it is the Excel's row, not a kept one", async () => {
+      const e = existente({
+        actividades: [{ codigo: "1.1 ", objetivoCodigo: "OE1", tipo: "NORMAL", semanaInicio: 1, semanaFin: 4 }],
+      })
+      expect(validarPlantilla(await parsedValido(), conExistente(e)).errores).toEqual([])
+    })
+
+    it("refuses two live codes that collide once trimmed, naming the sheet and both spellings", async () => {
+      const e = existente({
+        actividades: [
+          { codigo: "1.1", objetivoCodigo: "OE1", tipo: "NORMAL", semanaInicio: 1, semanaFin: 4 },
+          { codigo: "1.1 ", objetivoCodigo: "OE1", tipo: "NORMAL", semanaInicio: 1, semanaFin: 4 },
+        ],
+        objetivos: [{ codigo: "OE1" }, { codigo: "oe1" }],
+      })
+      expect(v05(await parsedValido(), conExistente(e))).toEqual([
+        {
+          regla: "V-05",
+          hoja: HOJAS.objetivos,
+          fila: null,
+          columna: null,
+          valor: "OE1",
+          mensaje:
+            "El proyecto tiene 2 objetivos con el código «OE1» escrito de formas que solo difieren en espacios o mayúsculas («OE1», «oe1»): deja uno solo en el proyecto antes de subir la plantilla.",
+        },
+        {
+          regla: "V-05",
+          hoja: HOJAS.actividades,
+          fila: null,
+          columna: null,
+          valor: "1.1",
+          mensaje:
+            "El proyecto tiene 2 actividades con el código «1.1» escrito de formas que solo difieren en espacios o mayúsculas («1.1», «1.1 »): deja uno solo en el proyecto antes de subir la plantilla.",
+        },
+      ])
+    })
   })
 })
