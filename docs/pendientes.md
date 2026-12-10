@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-09 · `main` en `8fc0a8ae`
+**Corte:** 2026-12-10 · `main` en `6406b6db`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -46,7 +46,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 3.14 | Feature nueva: en un proyecto en ejecución, subir la plantilla arma una solicitud de modificación (diferencias validadas, aprobación, versión nueva) en vez de escribir directo. Decidido 2026-12-01 («dale esta bien») | **Hecho**: en ejecución la plantilla arma una solicitud que se ve, se revisa y la aprueba otro ADM/GER, y al aprobarse crea la versión nueva. Se descarga el plan vigente como archivo de trabajo, la diferencia agrega y quita estructura, las reglas se revalidan al aprobar y la versión congela objetivos, líneas y municipios (#266, `8fc0a8ae`). Detalle en `odd/tasks/plantilla-solicitud-modificacion.md` |
 | 3.15 | Subejecución: ¿precio global o legalización del total (Q4, DP-03)? El usuario: «Debería ser la 2da opción», luego «dejemosla pendiente … para confirmar con laurina». Hoy «Ahorro» se muestra por actividad (`por-actividad.tsx:91`) y no existe «Saldo por devolver» del proyecto | `odd/tasks/v2-projects-sdd.md:3567` |
 | 3.16 | Consultar a la PO: no hay forma de quitar un soporte de un gasto. Si se adjunta el archivo equivocado, la única salida es anular el gasto y registrarlo de nuevo (no existe ruta de borrado; `supports/[supportId]` no atiende soportes de gastos). Ya era así antes de #255 | verificador de #255, 2026-12-03 |
-| 3.17 | Avisos de la revisión de #256 (reimportar la plantilla), no bloqueantes: la huella de concurrencia no cubre los campos de «2. Proyecto»; la vista previa lee fuera del bloqueo; un `catch` amplio puede mostrar un error inesperado como el 409; la suma de V-12/W-02 frente a una línea de una actividad borrada; rubro sin código; una línea o municipio suspendido bloquea la celda vacía de «2. Proyecto»; códigos con espacios al final | `odd/tasks/reimportar-plantilla.md` L8–L9 |
+| 3.17 | Avisos de la revisión de #256 (reimportar la plantilla), no bloqueantes: la huella de concurrencia no cubre los campos de «2. Proyecto»; la vista previa lee fuera del bloqueo; un `catch` amplio puede mostrar un error inesperado como el 409; la suma de V-12/W-02 frente a una línea de una actividad borrada; rubro sin código; una línea o municipio suspendido bloquea la celda vacía de «2. Proyecto»; códigos con espacios al final | **Hecho** (#268, `6406b6db`): la huella cubre los campos de «2. Proyecto»; el `catch` amplio se reemplazó por una comprobación explícita de referencias; la vista previa toma la huella y responde 409 si la estructura cambió; la suma V-12/W-02 ve la línea de una actividad borrada y el rubro sin código; un vínculo existente con una línea o municipio suspendido se respeta; dos códigos vivos que colisionan al recortar se rechazan con un V-05 que los nombra. Queda fuera, por la decisión S1 de 3.14: en ejecución la plantilla se valida sola, así que una línea o municipio suspendido ya vinculado sigue bloqueando |
 
 ## 4. CRM
 
@@ -76,7 +76,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 6.5 | Verificación manual de T1, T3–T8, AJ-07 (caso de 6,7 pp), AJ-09 y AJ-10 (parte la cubre el e2e) | versión anterior de esta lista, filas 51-52 |
 | 6.6 | Borrar los clientes «sdd-invariant» de la base local | `odd/tasks/v2-ui-v6-base.md:207` |
 | 6.7 | `src/test/guard-utils.test.ts` «componentSources…» se pasa del timeout de 5 s cuando se corre la suite completa sobre `/mnt/c` (12,9 s); en CI pasa | sesión 2026-12-01 |
-| 6.8 | `e2e` no es un check requerido en `main` (la protección exige `unit` y `build`): un e2e rojo puede mergear, como pasó en #260. Decidir si se marca required | sesión 2026-12-07 |
+| 6.8 | `e2e` no es un check requerido en `main` (la protección exige `unit` y `build`): un e2e rojo puede mergear, como pasó en #260. Decidir si se marca required | **Hecho** el 2026-12-10: `e2e` es check requerido junto a `unit` y `build`, con el mismo `app_id` (15368), `strict` sigue en `false` y los admins siguen incluidos. Verificado leyendo la protección después del cambio; #268 fue el primer PR que lo exigió |
 
 ## 7. Limpieza de código
 
