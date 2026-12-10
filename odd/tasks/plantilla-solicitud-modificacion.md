@@ -24,7 +24,7 @@ S6 — **BORRADOR no cambia.** En un proyecto en BORRADOR la importación sigue 
 | T2 | `/import` en EN_EJECUCION arma la solicitud y no escribe (202 con la solicitud); BORRADOR intacto | S1, S6 | inline | `a0febcbb` |
 | T3 | Aprobación: aplicar crear/quitar/actualizar bajo lock, revalidar RF-28, snapshot v2 y auditoría | S1, S2, S4 | inline | `dc0e1035` (reglas puras), `08f00841` (aprobación), `da49d5c6` (padre inexistente y regla de regresión) |
 | T4 | UI: subir plantilla en ejecución, vista de diferencias por hoja, separación solicitante/aprobador, aviso de versión base cambiada | S3, S5 | inline | `59ec9d18` (UI), `ff00a2bc` (descarga en ejecución), `cbe586f1` (ida y vuelta sin cambios) |
-| T5 | OpenAPI, guía de uso, pendientes y plan de limpieza | S1–S6 | inline | pendiente |
+| T5 | OpenAPI, guía de uso, proceso y bitácora (la fila de `docs/pendientes.md` se mueve al cerrar, después del merge) | S1–S6 | inline | `16277475` (guía, proceso y OpenAPI), `058a0ee0` (comparación con los tres elementos nuevos) |
 
 ## Log
 
@@ -57,3 +57,5 @@ L13 — T3b, quien pide no aprueba (S3, L5): la aprobación de una solicitud `PL
 L14 — T4b, decisión de la PO: la descarga de la plantilla se permite también en ejecución, porque quien propone necesita el archivo para editarlo. Se arma con la estructura viva, nunca con la foto de una versión.
 
 L15 — T4c, filas inexpresables: descargar y volver a subir sin tocar proponía quitar líneas que el archivo no puede expresar (rubro deshabilitado o suspendido, línea sin actividad, línea de una actividad ya quitada). Esas líneas se llevan sin cambios al resultado, con su monto en el total, y la ruta descarta solo sus filas que vuelven intactas; una editada se sigue validando y rechazando. No deben convertirse en bajas: nadie puede conservarlas en un archivo.
+
+L16 — Cierre: #266 mergeado como `8fc0a8ae` con el CI en verde (build, unit con las invariantes de base, e2e y Vercel). `docs/pendientes.md` mueve 3.14 a «Hecho» y el corte queda en `8fc0a8ae`. Queda abierto, para probar contra base real, que el snapshot releído salga idéntico byte a byte a `aplicarPlan` y la reutilización de una línea a $0 frente al índice único parcial; y sin prueba con un Excel real, donde un código como `1.10` puede volverse `1.1` y partir una línea en quitar más crear.
