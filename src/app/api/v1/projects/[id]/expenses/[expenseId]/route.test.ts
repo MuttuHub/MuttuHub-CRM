@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   programadoAggregate: vi.fn(),
   gerentes: vi.fn(),
   notificar: vi.fn(),
+  // 3.9a: el bloqueo del proyecto y la relectura de líneas y rubros que corre debajo de él.
+  lock: vi.fn(),
+  txLineas: vi.fn(),
+  txDeshabilitados: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ requireApiUser: vi.fn(), isSupabaseConfigured: vi.fn(() => true) }));
@@ -38,6 +42,9 @@ vi.mock("@/lib/db", () => ({
     proyectoMiembro: { findMany: vi.fn() },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
+        $queryRaw: mocks.lock,
+        lineaPresupuestal: { findMany: mocks.txLineas },
+        proyectoRubroDeshabilitado: { findMany: mocks.txDeshabilitados },
         gasto: { aggregate: mocks.aggregate, updateMany: mocks.updateMany, findFirstOrThrow: mocks.reread },
         gastoReparto: { createMany: mocks.repartoCreate, deleteMany: mocks.repartoDelete, aggregate: mocks.repartoAggregate },
         programacionPeriodo: { aggregate: mocks.programadoAggregate },
@@ -181,6 +188,25 @@ beforeEach(() => {
     },
   ] as never);
   mocks.aggregate.mockResolvedValue({ _sum: { monto_cop: null } });
+  // 3.9a: debajo del bloqueo las líneas siguen con su monto y sin rubros deshabilitados.
+  mocks.lock.mockResolvedValue([
+    { estado: "EN_EJECUCION", valor_total: null, fecha_inicio: null, fecha_fin: null, beneficiarios_meta: null },
+  ]);
+  mocks.txLineas.mockImplementation(async (args: { where?: { id?: { in?: string[] } } } = {}) => {
+    const ids = args?.where?.id?.in ?? [];
+    // Modela «nada cambió» bajo el bloqueo: cada línea vale lo que el resolver previo vio, salvo que el caso
+    // diga otra cosa con mockResolvedValueOnce.
+    const fixture = [
+      { id: "lin-1", monto_proyectado_cop: new Prisma.Decimal("24000000") },
+      { id: "lin-12", monto_proyectado_cop: new Prisma.Decimal("10000000") },
+      { id: "lin-13", monto_proyectado_cop: new Prisma.Decimal("10000000") },
+    ];
+    return ids.map((id) => fixture.find((fila) => fila.id === id) ?? {
+      id,
+      monto_proyectado_cop: new Prisma.Decimal("24000000"),
+    });
+  });
+  mocks.txDeshabilitados.mockResolvedValue([]);
   mocks.repartoAggregate.mockResolvedValue({ _sum: { valor: null } });
   mocks.programadoAggregate.mockResolvedValue({ _sum: { valor: new Prisma.Decimal("24000000") } });
   mocks.gerentes.mockResolvedValue([{ id: "ger-1" }, { id: "ger-2" }]);
@@ -755,5 +781,29 @@ describe("PATCH expenses/:expenseId: the activity's expenses are closed (S11, T1
     expect(res.status).toBe(200);
     expect(mocks.updateMany).toHaveBeenCalledTimes(1);
     expect(db.lineaPresupuestal.findMany).not.toHaveBeenCalled();
+  });
+});
+
+// 3.9a: la corrección decide sobre la línea y el rubro debajo del bloqueo del proyecto.
+describe("PATCH expenses/:expenseId: the line is checked under the project row lock (3.9a)", () => {
+  it("locks the project row FOR UPDATE before writing and checks the lines under it", async () => {
+    const res = await PATCH(patch({ descripcion: "Peajes del recorrido" }), ctx);
+    expect(res.status).toBe(200);
+    expect(mocks.lock).toHaveBeenCalledTimes(1);
+    expect((mocks.lock.mock.calls[0]![0] as readonly string[]).join(" ")).toMatch(/FROM "proyectos"[\s\S]*FOR UPDATE/);
+    expect(mocks.txDeshabilitados).toHaveBeenCalledTimes(1);
+    expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(mocks.updateMany.mock.invocationCallOrder[0]!);
+  });
+
+  it("refuses the correction when the rubro was disabled after the pre-lock read", async () => {
+    mocks.txDeshabilitados.mockResolvedValueOnce([
+      { rubro_id: "rub-1", rubro: { codigo: "R12", nombre: "Transporte" } },
+    ]);
+    const res = await PATCH(patch({ descripcion: "Peajes del recorrido" }), ctx);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(
+      "El rubro R12 Transporte está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.",
+    );
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 });
