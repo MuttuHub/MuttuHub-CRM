@@ -7,7 +7,9 @@
 // a value above $0 are created or updated, every other existing cell is deleted
 // (a cell at $0 is "no programming"). Each row names its budget line. The
 // control per line (Σ cells − A) is informational in Borrador; the baseline
-// (S8.2) turns a non-zero control into a precondition.
+// (S8.2) turns a non-zero control into a precondition. A new or changed cell above $0
+// on a rubro disabled for the project is refused (400, `rubroDeshabilitadoMessage`);
+// a stored cell re-sent unchanged is accepted.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -27,6 +29,7 @@ import {
   lockProyectoBorrador,
   parseMonto,
 } from "@/lib/api/presupuesto";
+import { rechazoPorRubroDeshabilitado } from "@/lib/api/rubros-proyecto";
 import { isoDate } from "@/lib/proyectos/proyecto-general";
 import { fromCents, toCents } from "@/lib/proyectos/money";
 import { projectPeriods } from "@/lib/proyectos/weeks";
@@ -123,17 +126,39 @@ export const PUT = withApiErrorHandling(
 
         const lineas = await tx.lineaPresupuestal.findMany({
           where: { proyecto_id: id },
-          select: { id: true },
+          select: { id: true, rubro_id: true },
         });
-        const delProyecto = new Set(lineas.map((l) => l.id));
+        const rubroDeLinea = new Map(lineas.map((l) => [l.id, l.rubro_id]));
         for (const lineaId of deseado.keys()) {
-          if (!delProyecto.has(lineaId)) invalid("La línea no está en el presupuesto del proyecto: agrégala primero.");
+          if (!rubroDeLinea.has(lineaId)) invalid("La línea no está en el presupuesto del proyecto: agrégala primero.");
         }
 
         const existentes = await tx.programacionPeriodo.findMany({
           where: { proyecto_id: id },
           select: { id: true, linea_id: true, periodo: true, valor: true },
         });
+
+        // B6 (S2): a rubro disabled for the project takes no new programmed money, read under the lock. Only a
+        // cell that is new or changes its value is checked: the toggle does not clear programming, so a stored
+        // cell re-sent unchanged is accepted. A $0 cell deletes the row, so it is accepted too.
+        const guardado = new Map(existentes.map((c) => [`${c.linea_id}|${c.periodo}`, toCents(c.valor)]));
+        const conDinero = [...deseado].flatMap(([lineaId, porPeriodo]) =>
+          [...porPeriodo]
+            .filter(([periodo, cents]) => cents > BigInt(0) && guardado.get(`${lineaId}|${periodo}`) !== cents)
+            .map(([, cents]) => ({ rubroId: rubroDeLinea.get(lineaId)!, cents })),
+        );
+        if (conDinero.length > 0) {
+          const deshabilitados = await tx.proyectoRubroDeshabilitado.findMany({
+            where: { proyecto_id: id, rubro_id: { in: [...new Set(conDinero.map((c) => c.rubroId))] } },
+            select: { rubro_id: true, rubro: { select: { codigo: true, nombre: true } } },
+          });
+          const porRubro = new Map(deshabilitados.map((d) => [d.rubro_id, d.rubro]));
+          for (const { rubroId, cents } of conDinero) {
+            const rubro = porRubro.get(rubroId);
+            const rechazo = rubro ? rechazoPorRubroDeshabilitado({ ...rubro, deshabilitado: true }, cents) : null;
+            if (rechazo) invalid(rechazo);
+          }
+        }
 
         const zero = toCents("0");
         const cambios: CambioInput[] = [];

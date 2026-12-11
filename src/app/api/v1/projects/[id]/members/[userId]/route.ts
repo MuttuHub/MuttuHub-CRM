@@ -10,15 +10,19 @@
 // Authorization mirrors the POST: the project is read first (404 for missing or
 // soft-deleted) and only then the manager gate answers 403. The write and its
 // `EDITAR proyecto_miembro` audit rows share one transaction (REQ-ACC-07).
+// The freeze check before the transaction is only the fast path: the decision
+// that counts is taken on the estado read under the project row lock
+// (`lockProyecto`), so a suspension that commits in between still refuses.
 
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { apiError } from "@/lib/api/errors";
+import { RespuestaAbortada, apiError } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
 import { canManageProjects } from "@/lib/permissions";
 import { EQUIPO_CONGELADO_MESSAGE, estaCongelado } from "@/lib/proyectos/transiciones-estado";
 import { logChanges } from "@/lib/api/audit-cambios";
+import { lockProyecto } from "@/lib/api/presupuesto";
 import { PROYECTO_MIEMBRO_SELECT, toProyectoMiembroItemV2 } from "@/lib/api/projects";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +64,12 @@ export const DELETE = withApiErrorHandling(
 
     const removedAt = new Date();
     const row = await db.$transaction(async (tx) => {
+      // The project lock first, then the decision on the locked estado.
+      const { estado } = await lockProyecto(tx, id);
+      if (estaCongelado(estado)) {
+        throw new RespuestaAbortada(apiError(EQUIPO_CONGELADO_MESSAGE, 409, "INVALID_STATE"));
+      }
+
       const updated = await tx.proyectoMiembro.update({
         where: { id: membresia.id },
         data: { removed_at: removedAt, removido_por_id: auth.usuario.id },

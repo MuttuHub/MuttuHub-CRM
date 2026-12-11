@@ -14,17 +14,22 @@
 //
 // The add is audited as `CREAR proyecto_miembro` inside the same transaction
 // (REQ-ACC-07): a failed audit rolls the membership back with it.
+//
+// The freeze check before the transaction is only the fast path: the decision
+// that counts is taken on the estado read under the project row lock
+// (`lockProyecto`), so a suspension that commits in between still refuses.
 
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { apiError, parseJsonBody } from "@/lib/api/errors";
+import { RespuestaAbortada, apiError, parseJsonBody } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
 import { PROJECT_MEMBER_ROLES, canManageProjects } from "@/lib/permissions";
 import { EQUIPO_CONGELADO_MESSAGE, estaCongelado } from "@/lib/proyectos/transiciones-estado";
 import { logChange } from "@/lib/api/audit-cambios";
+import { lockProyecto } from "@/lib/api/presupuesto";
 import {
   MIEMBRO_NOT_COORDINADOR_MESSAGE,
   PROYECTO_MIEMBRO_SELECT,
@@ -133,6 +138,12 @@ export const POST = withApiErrorHandling(
 
     try {
       const row = await db.$transaction(async (tx) => {
+        // The project lock first, then the decision on the locked estado.
+        const { estado } = await lockProyecto(tx, id);
+        if (estaCongelado(estado)) {
+          throw new RespuestaAbortada(apiError(EQUIPO_CONGELADO_MESSAGE, 409, "INVALID_STATE"));
+        }
+
         const created = await tx.proyectoMiembro.create({
           data: {
             proyecto_id: id,

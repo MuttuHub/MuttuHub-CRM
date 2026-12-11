@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { liveF_V1 } from "@/lib/proyectos/__fixtures__/versiones";
+import { RespuestaAbortada } from "@/lib/api/errors";
 
 const mocks = vi.hoisted(() => ({
   loadLive: vi.fn(),
@@ -16,6 +17,7 @@ import {
   loadEjecutadoPorLinea,
   loadHistorialPlantilla,
   planDeSolicitud,
+  rechazarModificacion,
   toSolicitudView,
   type SolicitudRow,
 } from "./modificaciones";
@@ -156,6 +158,47 @@ describe("evaluarSolicitud", () => {
     });
   });
 
+  // T4 (S2, S5): a programming cell above $0 on a disabled rubro is refused with the shared message; a $0 cell
+  // (a delete) is not money and is still accepted.
+  describe("programming cells on a rubro disabled for the project", () => {
+    const celdaR13 = (periodo: string) => liveF_V1().programacion.find((c) => c.rubro_codigo === "R13" && c.periodo === periodo)!.valor;
+    const nombreR13 = liveF_V1().presupuesto.find((r) => r.rubro_codigo === "R13")!.rubro_nombre;
+    const r13Deshabilitado = [{ rubro: { codigo: "R13", nombre: nombreR13 } }];
+    const findManyDe = (c: unknown) =>
+      (c as { proyectoRubroDeshabilitado: { findMany: ReturnType<typeof vi.fn> } }).proyectoRubroDeshabilitado.findMany;
+
+    it("refuses a programming item above $0 with the shared message, without a budget item", async () => {
+      const detalle = [
+        { elemento: "programacion" as const, clave: "R13|2026-12", campo: "valor", antes: celdaR13("2026-12"), despues: "0" },
+        { elemento: "programacion" as const, clave: "R13|2027-01", campo: "valor", antes: celdaR13("2027-01"), despues: String(Number(celdaR13("2027-01")) + Number(celdaR13("2026-12"))) },
+      ];
+      const c = cliente([], [], r13Deshabilitado);
+      const { reglas } = await evaluarSolicitud(c, "pry-1", { tipo: "REPROGRAMACION", detalle });
+      expect(reglas).toEqual([
+        {
+          codigo: "ELEMENTO_NO_PERMITIDO",
+          clave: "R13",
+          mensaje:
+            `El rubro R13 ${nombreR13} está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.`,
+        },
+      ]);
+      expect(findManyDe(c)).toHaveBeenCalledWith({
+        where: { proyecto_id: "pry-1", rubro: { codigo: { in: ["R13"] } } },
+        select: { rubro: { select: { codigo: true, nombre: true } } },
+      });
+    });
+
+    it("accepts a $0 programming item on it: only the cells left with money are checked", async () => {
+      const detalle = [
+        { elemento: "programacion" as const, clave: "R13|2027-01", campo: "valor", antes: celdaR13("2027-01"), despues: "0" },
+      ];
+      const c = cliente([], [], r13Deshabilitado);
+      const { reglas } = await evaluarSolicitud(c, "pry-1", { tipo: "REPROGRAMACION", detalle });
+      expect(reglas.filter((r) => r.codigo === "ELEMENTO_NO_PERMITIDO")).toEqual([]);
+      expect(findManyDe(c)).not.toHaveBeenCalled();
+    });
+  });
+
   it("brings a catalog rubro into the budget with its name", async () => {
     const detalle = [
       { elemento: "presupuesto" as const, clave: "R20", campo: "asignado", antes: "0", despues: "100" },
@@ -164,6 +207,49 @@ describe("evaluarSolicitud", () => {
     const { reglas, catalogo } = await evaluarSolicitud(cliente([], [{ codigo: "R20", nombre: "Imprevistos" }]), "pry-1", { tipo: "ADICION", detalle });
     expect(reglas).toEqual([]);
     expect(catalogo.get("R20")).toBe("Imprevistos");
+  });
+});
+
+// T6 (S3, S5): the rejection decides the frozen state with the estado read under the project lock.
+describe("rechazarModificacion", () => {
+  const input = { proyectoId: "pry-1", solicitudId: "sol-1", usuarioId: "ger-1", comentario: "No hay presupuesto" };
+  const txCon = (estado: string) => ({
+    $queryRaw: vi.fn(async () => [{ estado, valor_total: "100.00" }]),
+    solicitudModificacion: {
+      findFirst: vi.fn(async () => ({ id: "sol-1" })),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+    },
+    auditoriaCambio: { createMany: vi.fn(async () => ({ count: 1 })) },
+  });
+
+  it.each(["SUSPENDIDO", "CERRADO", "CANCELADO"])(
+    "refuses with the decision gate's 409 when the project is %s under the lock, writing nothing",
+    async (estado) => {
+      const tx = txCon(estado);
+      const error = await rechazarModificacion(tx as never, input).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(RespuestaAbortada);
+      const res = (error as RespuestaAbortada).response;
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        code: "INVALID_STATE",
+        error: "No se pueden aprobar o rechazar modificaciones de un proyecto suspendido, cerrado o cancelado.",
+      });
+      const sql = (tx.$queryRaw.mock.calls[0] as unknown[])[0] as readonly string[];
+      expect(sql.join(" ")).toMatch(/FROM "proyectos"[\s\S]*FOR UPDATE/);
+      expect(tx.solicitudModificacion.updateMany).not.toHaveBeenCalled();
+      expect(tx.auditoriaCambio.createMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects a request of a live project as before, after taking the lock", async () => {
+    const tx = txCon("EN_EJECUCION");
+    await rechazarModificacion(tx as never, input);
+    expect(tx.solicitudModificacion.updateMany).toHaveBeenCalledWith({
+      where: { id: "sol-1", estado: "PENDIENTE" },
+      data: expect.objectContaining({ estado: "RECHAZADA", decidido_por_id: "ger-1", comentario_decision: "No hay presupuesto" }),
+    });
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(tx.solicitudModificacion.updateMany.mock.invocationCallOrder[0]!);
+    expect(tx.auditoriaCambio.createMany).toHaveBeenCalledTimes(1);
   });
 });
 

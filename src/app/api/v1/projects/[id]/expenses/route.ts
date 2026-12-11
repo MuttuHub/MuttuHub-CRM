@@ -24,12 +24,12 @@
 
 import { NextResponse } from "next/server";
 import { withApiErrorHandling } from "@/lib/api/handler";
-import { apiError } from "@/lib/api/errors";
+import { RespuestaAbortada, apiError } from "@/lib/api/errors";
 import { db } from "@/lib/db";
 import { requireApiUser } from "@/lib/supabase/server";
 import { logChange } from "@/lib/api/audit-cambios";
 import { conflict, isUniqueViolation, parseEstructuraBody } from "@/lib/api/estructura";
-import { gateEjecucionWrite } from "@/lib/api/ejecucion";
+import { gateEjecucionWrite, bloqueoEjecucionWrite } from "@/lib/api/ejecucion";
 import { decimalFromCents } from "@/lib/api/presupuesto";
 import { MEDIO_DUPLICADO_MESSAGE, STORAGE_PATH_INDEX, validarSoporte, type SoporteDatos } from "@/lib/api/soportes";
 import {
@@ -45,6 +45,7 @@ import {
   nivelSobregastoDeFactura,
   parseMontosGasto,
   repartosDeLineas,
+  revalidarGastosBajoBloqueo,
   resolverLinea,
   resolverRepartos,
   resumenGastos,
@@ -153,9 +154,15 @@ export const POST = withApiErrorHandling(
 
     try {
       const { gasto, soportesCreados, nivel } = await db.$transaction(async (tx) => {
+        // 3.9a: el gate y los resolvers leyeron antes de la transacción. Debajo del bloqueo del proyecto se
+        // vuelve a decidir: una aprobación a $0 o un toggle de rubro que entraron en el medio no dejan el gasto.
+        await bloqueoEjecucionWrite(tx, id);
+        const revalidados = await revalidarGastosBajoBloqueo(tx, id, repartos);
+        if (!revalidados.ok) throw new RespuestaAbortada(revalidados.response);
+        const repartosBloqueados = revalidados.value;
         // The overspend is checked against each row's own line and assigned amount, never the header's.
         const criticos: boolean[] = [];
-        for (const reparto of repartos) criticos.push(await superaAsignado(tx, reparto.linea, reparto.valor));
+        for (const reparto of repartosBloqueados) criticos.push(await superaAsignado(tx, reparto.linea, reparto.valor));
         const sobregasto = criticos.some(Boolean);
         const created = await tx.gasto.create({
           data: {
@@ -179,7 +186,7 @@ export const POST = withApiErrorHandling(
 
         // The header and its distribution land in the same transaction: a failure leaves nothing written.
         await tx.gastoReparto.createMany({
-          data: repartos.map((reparto, i) => ({
+          data: repartosBloqueados.map((reparto, i) => ({
             proyecto_id: id,
             gasto_id: created.id,
             linea_id: reparto.linea.id,
@@ -207,7 +214,7 @@ export const POST = withApiErrorHandling(
             ...gastoAuditable({
               ...created,
               rubro_id: cabecera.rubro.id,
-              repartos: repartos.map((reparto) => ({ linea_id: reparto.linea.id, valor: reparto.valor })),
+              repartos: repartosBloqueados.map((reparto) => ({ linea_id: reparto.linea.id, valor: reparto.valor })),
             }),
             estado: created.estado,
             soportes: soportesCreados.length,

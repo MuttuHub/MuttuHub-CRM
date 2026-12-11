@@ -20,15 +20,15 @@
 
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { apiError } from "@/lib/api/errors";
+import { RespuestaAbortada, apiError } from "@/lib/api/errors";
 import { MODO_INVALIDO_MESSAGE, leerModoImport } from "@/lib/api/import-modo";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { db } from "@/lib/db";
 import { requireApiUser } from "@/lib/supabase/server";
 import { isAllowedNameAndMime } from "@/lib/api/files";
-import { gateEjecucionWrite } from "@/lib/api/ejecucion";
+import { gateEjecucionWrite, bloqueoEjecucionWrite } from "@/lib/api/ejecucion";
 import { inspeccionarZip } from "@/lib/api/plantilla-import";
-import { alertaSobregasto, cargarSobregastos, type AlertaGasto, type LineaGasto } from "@/lib/api/gastos";
+import { alertaSobregasto, cargarSobregastos, rechazoLineasBajoBloqueo, type AlertaGasto, type LineaGasto } from "@/lib/api/gastos";
 import { GASTOS_CERRADOS_MESSAGE, lineasEnActividadesCerradas } from "@/lib/api/cierre-gastos";
 import { IMPORT_MAX_BYTES } from "@/lib/proyectos/plantilla/columns";
 import {
@@ -180,9 +180,27 @@ export const POST = withApiErrorHandling(
     }
 
     const loteId = randomUUID();
-    const creados = await db.$transaction((tx) =>
-      aplicarGastosImport(tx, { proyectoId: id, usuarioId: auth.usuario.id, facturas: facturasAbiertas, lineas, loteId }),
-    );
+    const creados = await db.$transaction(async (tx) => {
+      // 3.9a: el contexto del archivo se leyó antes de la transacción; debajo del bloqueo del proyecto se
+      // comprueba que las líneas que el archivo escribe sigan tomando dinero. Una factura a medias no se escribe.
+      await bloqueoEjecucionWrite(tx, id);
+      const referencias = facturasAbiertas.flatMap((factura) =>
+        factura.datos.repartos.map((reparto) => lineas.get(reparto.linea_id)),
+      );
+      const bloqueadas = await rechazoLineasBajoBloqueo(
+        tx,
+        id,
+        referencias.filter((linea): linea is LineaGasto => linea !== undefined),
+      );
+      if (bloqueadas) throw new RespuestaAbortada(bloqueadas);
+      return aplicarGastosImport(tx, {
+        proyectoId: id,
+        usuarioId: auth.usuario.id,
+        facturas: facturasAbiertas,
+        lineas,
+        loteId,
+      });
+    });
 
     const alertas: { fila: number; alertas: AlertaGasto[] }[] = [];
     for (const creado of creados) {
