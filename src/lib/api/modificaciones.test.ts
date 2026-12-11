@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { liveF_V1 } from "@/lib/proyectos/__fixtures__/versiones";
+import { RespuestaAbortada } from "@/lib/api/errors";
 
 const mocks = vi.hoisted(() => ({
   loadLive: vi.fn(),
@@ -16,6 +17,7 @@ import {
   loadEjecutadoPorLinea,
   loadHistorialPlantilla,
   planDeSolicitud,
+  rechazarModificacion,
   toSolicitudView,
   type SolicitudRow,
 } from "./modificaciones";
@@ -205,6 +207,49 @@ describe("evaluarSolicitud", () => {
     const { reglas, catalogo } = await evaluarSolicitud(cliente([], [{ codigo: "R20", nombre: "Imprevistos" }]), "pry-1", { tipo: "ADICION", detalle });
     expect(reglas).toEqual([]);
     expect(catalogo.get("R20")).toBe("Imprevistos");
+  });
+});
+
+// T6 (S3, S5): the rejection decides the frozen state with the estado read under the project lock.
+describe("rechazarModificacion", () => {
+  const input = { proyectoId: "pry-1", solicitudId: "sol-1", usuarioId: "ger-1", comentario: "No hay presupuesto" };
+  const txCon = (estado: string) => ({
+    $queryRaw: vi.fn(async () => [{ estado, valor_total: "100.00" }]),
+    solicitudModificacion: {
+      findFirst: vi.fn(async () => ({ id: "sol-1" })),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+    },
+    auditoriaCambio: { createMany: vi.fn(async () => ({ count: 1 })) },
+  });
+
+  it.each(["SUSPENDIDO", "CERRADO", "CANCELADO"])(
+    "refuses with the decision gate's 409 when the project is %s under the lock, writing nothing",
+    async (estado) => {
+      const tx = txCon(estado);
+      const error = await rechazarModificacion(tx as never, input).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(RespuestaAbortada);
+      const res = (error as RespuestaAbortada).response;
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        code: "INVALID_STATE",
+        error: "No se pueden aprobar o rechazar modificaciones de un proyecto suspendido, cerrado o cancelado.",
+      });
+      const sql = (tx.$queryRaw.mock.calls[0] as unknown[])[0] as readonly string[];
+      expect(sql.join(" ")).toMatch(/FROM "proyectos"[\s\S]*FOR UPDATE/);
+      expect(tx.solicitudModificacion.updateMany).not.toHaveBeenCalled();
+      expect(tx.auditoriaCambio.createMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects a request of a live project as before, after taking the lock", async () => {
+    const tx = txCon("EN_EJECUCION");
+    await rechazarModificacion(tx as never, input);
+    expect(tx.solicitudModificacion.updateMany).toHaveBeenCalledWith({
+      where: { id: "sol-1", estado: "PENDIENTE" },
+      data: expect.objectContaining({ estado: "RECHAZADA", decidido_por_id: "ger-1", comentario_decision: "No hay presupuesto" }),
+    });
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(tx.solicitudModificacion.updateMany.mock.invocationCallOrder[0]!);
+    expect(tx.auditoriaCambio.createMany).toHaveBeenCalledTimes(1);
   });
 });
 

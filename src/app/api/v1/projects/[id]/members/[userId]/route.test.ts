@@ -11,6 +11,7 @@ import type { Usuario } from "@prisma/client";
 
 const mocks = vi.hoisted(() => ({
   txUpdate: vi.fn(),
+  lock: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/lib/db", () => ({
     proyecto: { findFirst: vi.fn() },
     proyectoMiembro: { findFirst: vi.fn() },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn({ proyectoMiembro: { update: mocks.txUpdate } }),
+      fn({ $queryRaw: mocks.lock, proyectoMiembro: { update: mocks.txUpdate } }),
     ),
   },
 }));
@@ -70,6 +71,8 @@ beforeEach(() => {
   vi.mocked(db.proyecto.findFirst).mockResolvedValue({ id: "pry-1" } as never);
   vi.mocked(db.proyectoMiembro.findFirst).mockResolvedValue(membresia as never);
   mocks.txUpdate.mockResolvedValue(miembroRow as never);
+  // The project row lock (`lockProyecto`) answers a live project by default.
+  mocks.lock.mockResolvedValue([{ estado: "EN_EJECUCION", valor_total: null, fecha_inicio: null, fecha_fin: null, beneficiarios_meta: null }]);
 });
 
 afterEach(() => {
@@ -130,6 +133,34 @@ describe("DELETE /api/v1/projects/:id/members/:userId", () => {
     expect(res.status).toBe(404);
     expect(json.code).toBe("NOT_FOUND");
     expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
+  it("takes the project row lock before the soft removal (S3, S5)", async () => {
+    const res = await DELETE(deleteRequest(), routeContext);
+
+    expect(res.status).toBe(200);
+    expect(mocks.lock).toHaveBeenCalledTimes(1);
+    const sql = mocks.lock.mock.calls[0]![0] as readonly string[];
+    expect(sql.join(" ")).toMatch(/FROM "proyectos"[\s\S]*FOR UPDATE/);
+    expect(mocks.lock.mock.invocationCallOrder[0]!).toBeLessThan(mocks.txUpdate.mock.invocationCallOrder[0]!);
+  });
+
+  it("refuses with 409 when the project was suspended after the pre-transaction read (S3)", async () => {
+    vi.mocked(db.proyecto.findFirst).mockResolvedValue({ id: "pry-1", estado: "EN_EJECUCION" } as never);
+    mocks.lock.mockResolvedValueOnce([
+      { estado: "SUSPENDIDO", valor_total: null, fecha_inicio: null, fecha_fin: null, beneficiarios_meta: null },
+    ]);
+
+    const res = await DELETE(deleteRequest(), routeContext);
+    const json = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(json).toEqual({
+      code: "INVALID_STATE",
+      error: "No se puede cambiar el equipo de un proyecto suspendido, cerrado o cancelado.",
+    });
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+    expect(logChanges).not.toHaveBeenCalled();
   });
 
   it("soft-removes the member with removed_at and removido_por_id and audits EDITAR", async () => {

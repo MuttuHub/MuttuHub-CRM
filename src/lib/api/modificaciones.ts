@@ -804,11 +804,18 @@ const resumenAplicado = (base: BaseAuditoria, proyectoId: string, conteo: Conteo
   valor_nuevo: conteo,
 });
 
-/** Rejection: the request becomes RECHAZADA with the comment; no domain data changes. */
+/**
+ * Rejection: the request becomes RECHAZADA with the comment; no domain data changes. S3: the frozen state is decided
+ * again with the estado read under the project lock (same 409 as the decision gate), so a suspension that commits
+ * after the gate's read cannot let the rejection through.
+ */
 export async function rechazarModificacion(
   tx: Prisma.TransactionClient,
   input: { proyectoId: string; solicitudId: string; usuarioId: string; comentario: string },
 ): Promise<void> {
+  const proyecto = await lockProyecto(tx, input.proyectoId);
+  if (estaCongelado(proyecto.estado)) aborta(DECISION_ESTADO_MESSAGE, 409, "INVALID_STATE");
+
   const solicitud = await tx.solicitudModificacion.findFirst({
     where: { id: input.solicitudId, proyecto_id: input.proyectoId },
     select: { id: true },
