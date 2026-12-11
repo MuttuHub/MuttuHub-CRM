@@ -806,4 +806,15 @@ describe("PATCH expenses/:expenseId: the line is checked under the project row l
     );
     expect(mocks.updateMany).not.toHaveBeenCalled();
   });
+
+  it("answers 409 and writes nothing when a suspension won the race", async () => {
+    mocks.lock.mockResolvedValueOnce([
+      { estado: "SUSPENDIDO", valor_total: null, fecha_inicio: null, fecha_fin: null, beneficiarios_meta: null },
+    ]);
+    const res = await PATCH(patch({ descripcion: "Peajes del recorrido" }), ctx);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("INVALID_STATE");
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+    expect(mocks.repartoCreate).not.toHaveBeenCalled();
+  });
 });
