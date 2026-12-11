@@ -156,6 +156,47 @@ describe("evaluarSolicitud", () => {
     });
   });
 
+  // T4 (S2, S5): a programming cell above $0 on a disabled rubro is refused with the shared message; a $0 cell
+  // (a delete) is not money and is still accepted.
+  describe("programming cells on a rubro disabled for the project", () => {
+    const celdaR13 = (periodo: string) => liveF_V1().programacion.find((c) => c.rubro_codigo === "R13" && c.periodo === periodo)!.valor;
+    const nombreR13 = liveF_V1().presupuesto.find((r) => r.rubro_codigo === "R13")!.rubro_nombre;
+    const r13Deshabilitado = [{ rubro: { codigo: "R13", nombre: nombreR13 } }];
+    const findManyDe = (c: unknown) =>
+      (c as { proyectoRubroDeshabilitado: { findMany: ReturnType<typeof vi.fn> } }).proyectoRubroDeshabilitado.findMany;
+
+    it("refuses a programming item above $0 with the shared message, without a budget item", async () => {
+      const detalle = [
+        { elemento: "programacion" as const, clave: "R13|2026-12", campo: "valor", antes: celdaR13("2026-12"), despues: "0" },
+        { elemento: "programacion" as const, clave: "R13|2027-01", campo: "valor", antes: celdaR13("2027-01"), despues: String(Number(celdaR13("2027-01")) + Number(celdaR13("2026-12"))) },
+      ];
+      const c = cliente([], [], r13Deshabilitado);
+      const { reglas } = await evaluarSolicitud(c, "pry-1", { tipo: "REPROGRAMACION", detalle });
+      expect(reglas).toEqual([
+        {
+          codigo: "ELEMENTO_NO_PERMITIDO",
+          clave: "R13",
+          mensaje:
+            `El rubro R13 ${nombreR13} está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.`,
+        },
+      ]);
+      expect(findManyDe(c)).toHaveBeenCalledWith({
+        where: { proyecto_id: "pry-1", rubro: { codigo: { in: ["R13"] } } },
+        select: { rubro: { select: { codigo: true, nombre: true } } },
+      });
+    });
+
+    it("accepts a $0 programming item on it: only the cells left with money are checked", async () => {
+      const detalle = [
+        { elemento: "programacion" as const, clave: "R13|2027-01", campo: "valor", antes: celdaR13("2027-01"), despues: "0" },
+      ];
+      const c = cliente([], [], r13Deshabilitado);
+      const { reglas } = await evaluarSolicitud(c, "pry-1", { tipo: "REPROGRAMACION", detalle });
+      expect(reglas.filter((r) => r.codigo === "ELEMENTO_NO_PERMITIDO")).toEqual([]);
+      expect(findManyDe(c)).not.toHaveBeenCalled();
+    });
+  });
+
   it("brings a catalog rubro into the budget with its name", async () => {
     const detalle = [
       { elemento: "presupuesto" as const, clave: "R20", campo: "asignado", antes: "0", despues: "100" },

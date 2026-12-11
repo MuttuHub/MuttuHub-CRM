@@ -269,9 +269,15 @@ export async function evaluarSolicitud(
     }
   }
 
-  // B6: no money for a rubro the project disabled.
-  const presupuestoConDinero = solicitud.detalle.filter((i) => i.elemento === "presupuesto" && conDinero(i.despues));
-  reglas.push(...(await reglaRubrosDeshabilitados(client, proyectoId, presupuestoConDinero.map((i) => i.clave))));
+  // B6: no money for a rubro the project disabled, neither assigned nor programmed (S2: a programming cell
+  // names its line, `LINEA|AAAA-MM`; a cell left at $0 deletes the row and is not money).
+  const lineasConDinero = solicitud.detalle.flatMap((i): string[] => {
+    if (!conDinero(i.despues)) return [];
+    if (i.elemento === "presupuesto") return [i.clave];
+    if (i.elemento === "programacion" && i.clave.includes("|")) return [partirCelda(i.clave).linea];
+    return [];
+  });
+  reglas.push(...(await reglaRubrosDeshabilitados(client, proyectoId, [...new Set(lineasConDinero)])));
   if (reglas.length > 0) return { live, reglas, catalogo };
 
   const [ejecutado, parametros] = await Promise.all([loadEjecutadoPorLinea(client, proyectoId), getSemaforoParametrosV2()]);

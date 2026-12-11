@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   celdaDelete: vi.fn(),
   proyectoFindUnique: vi.fn(),
   proyectoUpdate: vi.fn(),
+  deshabilitadoFindMany: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ requireApiUser: vi.fn() }));
@@ -30,6 +31,8 @@ vi.mock("@/lib/db", () => {
       delete: mocks.celdaDelete,
     },
     $queryRaw: mocks.queryRaw,
+    // B6: the rubros disabled for the project.
+    proyectoRubroDeshabilitado: { findMany: mocks.deshabilitadoFindMany },
     // T13: the view reads the confirmation; a write clears it.
     proyecto: { findFirst: vi.fn(), findUniqueOrThrow: mocks.proyectoFindUnique, update: mocks.proyectoUpdate },
   };
@@ -124,6 +127,7 @@ beforeEach(() => {
   }));
   mocks.celdaUpdate.mockResolvedValue({});
   mocks.celdaDelete.mockResolvedValue({});
+  mocks.deshabilitadoFindMany.mockResolvedValue([]);
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -354,6 +358,51 @@ describe("PUT programming: writes", () => {
     const auditorias = vi.mocked(logChanges).mock.calls.flatMap((c) => c[1]);
     expect(auditorias.find((a) => a.campo === "programacion_confirmada_at")).toMatchObject({
       entidad: "proyecto", valor_anterior: "2026-11-14T15:00:00.000Z", valor_nuevo: null,
+    });
+  });
+
+  // T3 (S2, S5): a disabled rubro takes no programmed money; a $0 cell (a delete) is still accepted.
+  describe("a rubro disabled for the project", () => {
+    const transporteDeshabilitado = [{ rubro_id: "r12", rubro: { codigo: "R12", nombre: "Transporte" } }];
+
+    it("refuses a cell above $0 under the lock with the shared message and writes nothing", async () => {
+      mocks.deshabilitadoFindMany.mockResolvedValue(transporteDeshabilitado);
+      mocks.celdaFindMany.mockResolvedValue([celda("c3", "l12", "2026-10", "50")]);
+
+      const res = await PUT(
+        put({ filas: [{ linea_id: "l1", periodo: "2026-10", valor: "10" }, { linea_id: "l12", periodo: "2026-11", valor: "5" }] }),
+        ctx,
+      );
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        code: "VALIDATION_ERROR",
+        error:
+          "El rubro R12 Transporte está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.",
+      });
+      expect(mocks.deshabilitadoFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { proyecto_id: "pry-1", rubro_id: { in: ["r1", "r12"] } } }),
+      );
+      // S5: the project lock is taken before the disabled set is read.
+      const sql = mocks.queryRaw.mock.calls[0]![0] as readonly string[];
+      expect(sql.join(" ")).toMatch(/FROM "proyectos"[\s\S]*FOR UPDATE/);
+      expect(mocks.queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(mocks.deshabilitadoFindMany.mock.invocationCallOrder[0]!);
+      expect(mocks.celdaCreate).not.toHaveBeenCalled();
+      expect(mocks.celdaUpdate).not.toHaveBeenCalled();
+      expect(mocks.celdaDelete).not.toHaveBeenCalled();
+      expect(logChanges).not.toHaveBeenCalled();
+      expect(mocks.proyectoUpdate).not.toHaveBeenCalled();
+    });
+
+    it("accepts a $0 cell on it, deleting the stored row", async () => {
+      mocks.deshabilitadoFindMany.mockResolvedValue(transporteDeshabilitado);
+      mocks.celdaFindMany.mockResolvedValue([celda("c3", "l12", "2026-10", "50")]);
+
+      const res = await PUT(put({ filas: [{ linea_id: "l12", periodo: "2026-10", valor: "0" }] }), ctx);
+
+      expect(res.status).toBe(200);
+      expect(mocks.celdaDelete).toHaveBeenCalledWith({ where: { id: "c3" } });
+      expect(mocks.celdaCreate).not.toHaveBeenCalled();
     });
   });
 
