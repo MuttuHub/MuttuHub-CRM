@@ -7,8 +7,9 @@
 // a value above $0 are created or updated, every other existing cell is deleted
 // (a cell at $0 is "no programming"). Each row names its budget line. The
 // control per line (Σ cells − A) is informational in Borrador; the baseline
-// (S8.2) turns a non-zero control into a precondition. A cell above $0 on a rubro
-// disabled for the project is refused (400, `rubroDeshabilitadoMessage`).
+// (S8.2) turns a non-zero control into a precondition. A new or changed cell above $0
+// on a rubro disabled for the project is refused (400, `rubroDeshabilitadoMessage`);
+// a stored cell re-sent unchanged is accepted.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -132,10 +133,19 @@ export const PUT = withApiErrorHandling(
           if (!rubroDeLinea.has(lineaId)) invalid("La línea no está en el presupuesto del proyecto: agrégala primero.");
         }
 
-        // B6 (S2): a rubro disabled for the project takes no programmed money, read under the lock. A $0 cell
-        // deletes the row, so it is still accepted.
+        const existentes = await tx.programacionPeriodo.findMany({
+          where: { proyecto_id: id },
+          select: { id: true, linea_id: true, periodo: true, valor: true },
+        });
+
+        // B6 (S2): a rubro disabled for the project takes no new programmed money, read under the lock. Only a
+        // cell that is new or changes its value is checked: the toggle does not clear programming, so a stored
+        // cell re-sent unchanged is accepted. A $0 cell deletes the row, so it is accepted too.
+        const guardado = new Map(existentes.map((c) => [`${c.linea_id}|${c.periodo}`, toCents(c.valor)]));
         const conDinero = [...deseado].flatMap(([lineaId, porPeriodo]) =>
-          [...porPeriodo.values()].filter((cents) => cents > BigInt(0)).map((cents) => ({ rubroId: rubroDeLinea.get(lineaId)!, cents })),
+          [...porPeriodo]
+            .filter(([periodo, cents]) => cents > BigInt(0) && guardado.get(`${lineaId}|${periodo}`) !== cents)
+            .map(([, cents]) => ({ rubroId: rubroDeLinea.get(lineaId)!, cents })),
         );
         if (conDinero.length > 0) {
           const deshabilitados = await tx.proyectoRubroDeshabilitado.findMany({
@@ -149,11 +159,6 @@ export const PUT = withApiErrorHandling(
             if (rechazo) invalid(rechazo);
           }
         }
-
-        const existentes = await tx.programacionPeriodo.findMany({
-          where: { proyecto_id: id },
-          select: { id: true, linea_id: true, periodo: true, valor: true },
-        });
 
         const zero = toCents("0");
         const cambios: CambioInput[] = [];

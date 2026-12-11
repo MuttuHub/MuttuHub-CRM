@@ -404,6 +404,40 @@ describe("PUT programming: writes", () => {
       expect(mocks.celdaDelete).toHaveBeenCalledWith({ where: { id: "c3" } });
       expect(mocks.celdaCreate).not.toHaveBeenCalled();
     });
+
+    // L6: the toggle does not clear programming, so a stored cell can sit on a disabled rubro. Re-sending it
+    // unchanged is not new money and must not block an edit elsewhere.
+    it("accepts a stored cell re-sent unchanged on it while another line is edited", async () => {
+      mocks.deshabilitadoFindMany.mockResolvedValue(transporteDeshabilitado);
+      mocks.celdaFindMany.mockResolvedValue([celda("c1", "l1", "2026-10", "10"), celda("c3", "l12", "2026-10", "50")]);
+
+      const res = await PUT(
+        put({ filas: [{ linea_id: "l1", periodo: "2026-10", valor: "20" }, { linea_id: "l12", periodo: "2026-10", valor: "50" }] }),
+        ctx,
+      );
+
+      expect(res.status).toBe(200);
+      expect(mocks.celdaUpdate).toHaveBeenCalledTimes(1);
+      expect(mocks.celdaUpdate).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "c1" } }));
+      expect(mocks.celdaCreate).not.toHaveBeenCalled();
+      expect(mocks.celdaDelete).not.toHaveBeenCalled();
+    });
+
+    it("refuses a stored cell on it whose value changes, writing nothing", async () => {
+      mocks.deshabilitadoFindMany.mockResolvedValue(transporteDeshabilitado);
+      mocks.celdaFindMany.mockResolvedValue([celda("c3", "l12", "2026-10", "50")]);
+
+      const res = await PUT(put({ filas: [{ linea_id: "l12", periodo: "2026-10", valor: "40" }] }), ctx);
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        code: "VALIDATION_ERROR",
+        error:
+          "El rubro R12 Transporte está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.",
+      });
+      expect(mocks.celdaUpdate).not.toHaveBeenCalled();
+      expect(logChanges).not.toHaveBeenCalled();
+    });
   });
 
   it("accepts a control different from zero (informational in BORRADOR) and reports it", async () => {
