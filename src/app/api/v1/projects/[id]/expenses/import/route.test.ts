@@ -914,7 +914,7 @@ describe("POST expenses/import: overspend uses the line reread under the lock (S
       monto_proyectado_cop: new Prisma.Decimal("100000"),
       rubro: rubroTransporte,
     };
-    mocks.lineaFindMany.mockImplementation((async (args: { select?: Record<string, any> } = {}) => {
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
       const select = args?.select ?? {};
       if (select.actividad?.select?.["gastos_cerrados_at"]) return [];
       if (select.rubro_id) return [lineaBloqueada];
@@ -953,7 +953,7 @@ describe("POST expenses/import: rubro and activity closure decided under the loc
 
   it("refuses the file with 409 when the activity closed after the pre-lock read (S3)", async () => {
     let cierres = 0;
-    mocks.lineaFindMany.mockImplementation((async (args: { select?: Record<string, any> } = {}) => {
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
       const select = args?.select ?? {};
       if (select.actividad?.select?.["gastos_cerrados_at"]) {
         cierres += 1;
@@ -974,7 +974,7 @@ describe("POST expenses/import: rubro and activity closure decided under the loc
   });
 
   it("refuses the file with 400 when the line moved to a disabled rubro under the lock (S3)", async () => {
-    mocks.lineaFindMany.mockImplementation((async (args: { select?: Record<string, any> } = {}) => {
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
       const select = args?.select ?? {};
       if (select.actividad?.select?.["gastos_cerrados_at"]) return [];
       if (select.rubro_id) {
@@ -1001,7 +1001,7 @@ describe("POST expenses/import: rubro and activity closure decided under the loc
   });
 
   it("audits the locked line's rubro when it changed under the lock (S3)", async () => {
-    mocks.lineaFindMany.mockImplementation((async (args: { select?: Record<string, any> } = {}) => {
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
       const select = args?.select ?? {};
       if (select.actividad?.select?.["gastos_cerrados_at"]) return [];
       if (select.rubro_id) {
