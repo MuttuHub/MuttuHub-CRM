@@ -784,6 +784,48 @@ describe("PATCH expenses/:expenseId: the activity's expenses are closed (S11, T1
   });
 });
 
+// S2: una corrección que solo cambia metadatos de una factura repartida no revalida los montos asignados; si
+// cambia repartos, montos o rubro sobre una línea en $0 sigue rechazándose.
+describe("PATCH expenses/:expenseId: metadata-only correction of a split invoice (S2)", () => {
+  it("accepts a metadata-only correction even when a locked line is at $0", async () => {
+    current = repartida();
+    mocks.txLineas.mockResolvedValueOnce([
+      { id: "lin-12", monto_proyectado_cop: new Prisma.Decimal("1000000.50"), rubro_id: "rub-1" },
+      { id: "lin-13", monto_proyectado_cop: new Prisma.Decimal("0"), rubro_id: "rub-2" },
+    ]);
+
+    const res = await PATCH(patch({ descripcion: "Tiquetes corregidos" }), ctx);
+
+    expect(res.status).toBe(200);
+    expect(updatedData()).toMatchObject({ descripcion: "Tiquetes corregidos" });
+    expect(mocks.repartoDelete).not.toHaveBeenCalled();
+    expect(mocks.repartoCreate).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a reparto change on a line whose locked amount is $0", async () => {
+    current = repartida();
+    mocks.txLineas.mockResolvedValueOnce([
+      { id: "lin-12", monto_proyectado_cop: new Prisma.Decimal("0"), rubro_id: "rub-1" },
+      { id: "lin-13", monto_proyectado_cop: new Prisma.Decimal("10000000"), rubro_id: "rub-2" },
+    ]);
+
+    const res = await PATCH(
+      patch({
+        repartos: [
+          { linea_id: "lin-12", valor: "500000.50" },
+          { linea_id: "lin-13", valor: "1000000" },
+        ],
+      }),
+      ctx,
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Solo puedes registrar gastos en rubros con valor asignado.");
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+    expect(mocks.repartoCreate).not.toHaveBeenCalled();
+  });
+});
+
 // 3.9a: la corrección decide sobre la línea y el rubro debajo del bloqueo del proyecto.
 describe("PATCH expenses/:expenseId: the line is checked under the project row lock (3.9a)", () => {
   it("locks the project row FOR UPDATE before writing and checks the lines under it", async () => {
@@ -816,5 +858,93 @@ describe("PATCH expenses/:expenseId: the line is checked under the project row l
     expect((await res.json()).code).toBe("INVALID_STATE");
     expect(mocks.updateMany).not.toHaveBeenCalled();
     expect(mocks.repartoCreate).not.toHaveBeenCalled();
+  });
+});
+
+// S3: la corrección también decide el rubro de la línea y el cierre de la actividad bajo el bloqueo.
+describe("PATCH expenses/:expenseId: rubro and activity closure decided under the lock (S3)", () => {
+  const CERRADA_AT = new Date("2026-11-16T15:00:00.000Z");
+  const CERRADOS =
+    "Esta actividad tiene los gastos cerrados: no admite gastos nuevos. Reábrela con un motivo para registrar más.";
+  const lineaBloqueada = (id: string, data: Record<string, unknown> = {}) => ({
+    id,
+    monto_proyectado_cop: new Prisma.Decimal("10000000"),
+    rubro_id: "rub-1",
+    rubro: { id: "rub-1", codigo: "R12", nombre: "Transporte" },
+    ...data,
+  });
+
+  it("refuses the correction when a line that enters has its activity closed under the lock (S3)", async () => {
+    vi.mocked(db.lineaPresupuestal.findFirst).mockResolvedValueOnce({
+      id: "lin-9",
+      monto_proyectado_cop: new Prisma.Decimal("5000000"),
+      rubro: { id: "rub-9", codigo: "R09", nombre: "Equipos" },
+    } as never);
+    mocks.txLineas.mockImplementation((async (args: {
+      where?: { id?: { in?: string[] } };
+      select?: { actividad?: { select?: Record<string, unknown> } };
+    } = {}) => {
+      if (args?.select?.actividad?.select?.["gastos_cerrados_at"]) {
+        return [{ id: "lin-9", actividad: { gastos_cerrados_at: CERRADA_AT } }];
+      }
+      const ids = args?.where?.id?.in ?? [];
+      return ids.map((id) =>
+        id === "lin-9"
+          ? lineaBloqueada("lin-9", {
+              monto_proyectado_cop: new Prisma.Decimal("5000000"),
+              rubro_id: "rub-9",
+              rubro: { id: "rub-9", codigo: "R09", nombre: "Equipos" },
+            })
+          : lineaBloqueada(id),
+      );
+    }) as never);
+
+    const res = await PATCH(patch({ rubro_id: "rub-9" }), ctx);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: CERRADOS, code: "INVALID_STATE" });
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+    expect(mocks.repartoCreate).not.toHaveBeenCalled();
+    expect(logChanges).not.toHaveBeenCalled();
+  });
+
+  it("refuses the correction when the line moved to a disabled rubro under the lock (S3)", async () => {
+    mocks.txLineas.mockResolvedValue([
+      lineaBloqueada("lin-1", {
+        monto_proyectado_cop: new Prisma.Decimal("24000000"),
+        rubro_id: "rub-2",
+        rubro: { id: "rub-2", codigo: "R10", nombre: "Viáticos" },
+      }),
+    ]);
+    mocks.txDeshabilitados.mockResolvedValueOnce([
+      { rubro_id: "rub-2", rubro: { codigo: "R10", nombre: "Viáticos" } },
+    ]);
+
+    const res = await PATCH(patch({ descripcion: "Peajes del recorrido" }), ctx);
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(
+      "El rubro R10 Viáticos está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.",
+    );
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("audits the locked line's rubro when it changed under the lock (S3)", async () => {
+    mocks.txLineas.mockResolvedValue([
+      lineaBloqueada("lin-1", {
+        monto_proyectado_cop: new Prisma.Decimal("24000000"),
+        rubro_id: "rub-2",
+        rubro: { id: "rub-2", codigo: "R10", nombre: "Viáticos" },
+      }),
+    ]);
+
+    const res = await PATCH(patch({ descripcion: "Peajes del recorrido" }), ctx);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(logChanges).mock.calls[0][1]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ campo: "rubro_id", valor_anterior: "rub-1", valor_nuevo: "rub-2" }),
+      ]),
+    );
   });
 });
