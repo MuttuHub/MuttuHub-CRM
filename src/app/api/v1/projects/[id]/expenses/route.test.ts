@@ -1105,9 +1105,13 @@ describe("POST expenses: the rubro is checked under the project row lock (3.9a)"
     expect(res.status).toBe(201);
     expect(mocks.lock).toHaveBeenCalledTimes(1);
     expect(lockSql()).toMatch(/FROM "proyectos"[\s\S]*FOR UPDATE/);
-    expect(mocks.txLineas).toHaveBeenCalledTimes(1);
+    // S3: bajo el bloqueo se releen las líneas (monto y rubro) y también el cierre de su actividad.
+    expect(mocks.txLineas).toHaveBeenCalledTimes(2);
     expect(mocks.txDeshabilitados).toHaveBeenCalledTimes(1);
     expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(mocks.create.mock.invocationCallOrder[0]!);
+    for (const llamada of mocks.txLineas.mock.invocationCallOrder) {
+      expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(llamada);
+    }
     expect(mocks.txDeshabilitados.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.create.mock.invocationCallOrder[0]!,
     );
@@ -1144,5 +1148,74 @@ describe("POST expenses: the rubro is checked under the project row lock (3.9a)"
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("Solo puedes registrar gastos en rubros con valor asignado.");
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
+// S3: el rubro de la línea y el cierre de la actividad se deciden con lo releído bajo el bloqueo.
+describe("POST expenses: rubro and activity closure decided under the lock (S3)", () => {
+  const CERRADA_AT = new Date("2026-11-16T15:00:00.000Z");
+  const CERRADOS =
+    "Esta actividad tiene los gastos cerrados: no admite gastos nuevos. Reábrela con un motivo para registrar más.";
+  const lineaBloqueada = (data: Record<string, unknown> = {}) => ({
+    id: "lin-1",
+    monto_proyectado_cop: new Prisma.Decimal("24000000"),
+    rubro_id: "rub-1",
+    rubro: { id: "rub-1", codigo: "R12", nombre: "Transporte" },
+    ...data,
+  });
+
+  it("refuses the expense when the activity closed after the pre-lock read (S3)", async () => {
+    mocks.txLineas.mockImplementation((async (args: {
+      select?: { actividad?: { select?: Record<string, unknown> } };
+    } = {}) => {
+      if (args?.select?.actividad?.select?.["gastos_cerrados_at"]) {
+        return [{ id: "lin-1", actividad: { gastos_cerrados_at: CERRADA_AT } }];
+      }
+      return [lineaBloqueada()];
+    }) as never);
+
+    const res = await POST(post(valido), ctx);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: CERRADOS, code: "INVALID_STATE" });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.repartoCreate).not.toHaveBeenCalled();
+    expect(mocks.soporteCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuses the expense when the line moved to a disabled rubro under the lock (S3)", async () => {
+    mocks.txLineas.mockResolvedValue([
+      lineaBloqueada({
+        rubro_id: "rub-2",
+        rubro: { id: "rub-2", codigo: "R10", nombre: "Viáticos" },
+      }),
+    ]);
+    mocks.txDeshabilitados.mockResolvedValueOnce([
+      { rubro_id: "rub-2", rubro: { codigo: "R10", nombre: "Viáticos" } },
+    ]);
+
+    const res = await POST(post(valido), ctx);
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(
+      "El rubro R10 Viáticos está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.",
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("writes the header and audit rubro from the locked line when it changed under the lock (S3)", async () => {
+    mocks.txLineas.mockResolvedValue([
+      lineaBloqueada({
+        rubro_id: "rub-2",
+        rubro: { id: "rub-2", codigo: "R10", nombre: "Viáticos" },
+      }),
+    ]);
+
+    const res = await POST(post(valido), ctx);
+    const json = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(json.gasto.rubro).toEqual({ id: "rub-2", codigo: "R10", nombre: "Viáticos" });
+    expect(vi.mocked(logChange).mock.calls[0][1].valor_nuevo).toMatchObject({ rubro_id: "rub-2" });
   });
 });

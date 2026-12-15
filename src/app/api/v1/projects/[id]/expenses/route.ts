@@ -127,8 +127,6 @@ export const POST = withApiErrorHandling(
     // EV-05: the IVA each row is written with (what the request said, or in proportion to its value).
     const ivas = ivaPorReparto(repartos, montos.iva);
     if (!ivas.ok) return apiError(ivas.message, 400, "VALIDATION_ERROR");
-    // `gastos.linea_id` keeps its NOT NULL and means «the line of the first distribution row».
-    const cabecera = repartos[0].linea;
     // S11/T14.5: an activity with its expenses closed receives no new expenses. The check is the shared one the
     // import and the correction also call, it runs before anything is written (supports included) and it names
     // the reason and how to undo it.
@@ -153,13 +151,20 @@ export const POST = withApiErrorHandling(
     const claves = clavesNormalizadas({ ...tercero, numero_documento: input.numero_documento });
 
     try {
-      const { gasto, soportesCreados, nivel } = await db.$transaction(async (tx) => {
+      const { gasto, soportesCreados, nivel, repartos: repartosFinales } = await db.$transaction(async (tx) => {
         // 3.9a: el gate y los resolvers leyeron antes de la transacción. Debajo del bloqueo del proyecto se
         // vuelve a decidir: una aprobación a $0 o un toggle de rubro que entraron en el medio no dejan el gasto.
         await bloqueoEjecucionWrite(tx, id);
         const revalidados = await revalidarGastosBajoBloqueo(tx, id, repartos);
         if (!revalidados.ok) throw new RespuestaAbortada(revalidados.response);
         const repartosBloqueados = revalidados.value;
+        // S3: la actividad cerrada también se decide con la línea releída bajo el bloqueo.
+        const cerradosBajoBloqueo = await rechazarGastosCerrados(
+          repartosBloqueados.map((reparto) => reparto.linea.id),
+          tx,
+        );
+        if (cerradosBajoBloqueo) throw new RespuestaAbortada(cerradosBajoBloqueo);
+        const cabecera = repartosBloqueados[0].linea;
         // The overspend is checked against each row's own line and assigned amount, never the header's.
         const criticos: boolean[] = [];
         for (const reparto of repartosBloqueados) criticos.push(await superaAsignado(tx, reparto.linea, reparto.valor));
@@ -224,11 +229,11 @@ export const POST = withApiErrorHandling(
         // S2/L16: after saving, each line tells its level; the critical one also rings the Gerencia bell.
         const nivel = await nivelSobregastoDeFactura(
           tx,
-          repartos.map((reparto, indice) => ({ ...reparto, critico: criticos[indice] })),
+          repartosBloqueados.map((reparto, indice) => ({ ...reparto, critico: criticos[indice] })),
           periodo.value,
         );
         if (sobregasto) await notificarSobregasto(tx, { gastoId: created.id, proyectoId: id });
-        return { gasto: created, soportesCreados, nivel };
+        return { gasto: created, soportesCreados, nivel, repartos: repartosBloqueados };
       });
 
       const alertas: AlertaGasto[] = [];
@@ -239,8 +244,8 @@ export const POST = withApiErrorHandling(
       const view = toGastoView(
         {
           ...gasto,
-          linea: { rubro: cabecera.rubro },
-          repartos: repartosDeLineas(repartos),
+          linea: { rubro: repartosFinales[0].linea.rubro },
+          repartos: repartosDeLineas(repartosFinales),
           soportes: soportesCreados,
         },
         { puedeVerSoportes: true },

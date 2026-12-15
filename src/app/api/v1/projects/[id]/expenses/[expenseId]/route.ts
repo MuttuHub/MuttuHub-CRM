@@ -181,6 +181,14 @@ export const PATCH = withApiErrorHandling(
     // stored pointer, which the rows keep describing.
     const lineaCabecera = repartos ? repartos[0].linea.id : actual.linea_id;
     const rubroCabecera = repartos ? repartos[0].linea.rubro.id : rubroActual;
+    // S2: a metadata-only correction keeps its repartos, amounts and rubro, so it does not revalidate the
+    // lines' assigned amounts under the lock (the rubro-disabled and closure rules still apply).
+    const soloMetadatos =
+      repartosPedidos === undefined &&
+      valor === toCents(actual.monto_cop) &&
+      montos.subtotal === toCents(actual.subtotal_cop) &&
+      montos.iva === toCents(actual.iva_cop) &&
+      (input.rubro_id === undefined || input.rubro_id === rubroActual);
 
     // S11/T14.5: a correction may not MOVE the expense into an activity whose expenses are closed, and the check
     // is the same one the create and the import use. An expense that already sits in that activity is still
@@ -222,13 +230,26 @@ export const PATCH = withApiErrorHandling(
     };
 
     try {
-      const { gasto, nivel } = await db.$transaction(async (tx) => {
+      const {
+        gasto,
+        nivel,
+        repartos: efectivosFinales,
+        lineaCabecera: lineaCabeceraBloqueada,
+      } = await db.$transaction(async (tx) => {
         // 3.9a: el gate y los resolvers leyeron antes de la transacción; debajo del bloqueo del proyecto se
         // vuelve a decidir sobre la línea y el rubro que la corrección va a escribir.
         await bloqueoEjecucionWrite(tx, id);
-        const revalidados = await revalidarGastosBajoBloqueo(tx, id, efectivos);
+        const revalidados = await revalidarGastosBajoBloqueo(tx, id, efectivos, {
+          exigirAsignado: !soloMetadatos,
+        });
         if (!revalidados.ok) throw new RespuestaAbortada(revalidados.response);
         const efectivosBloqueados = revalidados.value;
+        // S3: el cierre de la actividad también se decide con la línea releída bajo el bloqueo.
+        const cerradosBajoBloqueo = await rechazarGastosCerrados(entran, tx);
+        if (cerradosBajoBloqueo) throw new RespuestaAbortada(cerradosBajoBloqueo);
+        const lineaCabeceraBloqueada =
+          efectivosBloqueados.find((reparto) => reparto.linea.id === lineaCabecera)?.linea ?? null;
+        const rubroCabeceraBloqueado = lineaCabeceraBloqueada?.rubro.id ?? rubroCabecera;
         // AJ-08: REGISTRADO already counts as executed, so the row being edited is left out of the sum. The
         // overspend is checked against each row's own line and assigned amount, never the header's.
         const criticos: boolean[] = [];
@@ -284,8 +305,8 @@ export const PATCH = withApiErrorHandling(
         const antes = gastoAuditable({ ...actual, rubro_id: rubroActual, repartos: repartosAntes });
         const despues = gastoAuditable({
           ...gasto,
-          rubro_id: rubroCabecera,
-          repartos: efectivos.map((reparto) => ({ linea_id: reparto.linea.id, valor: reparto.valor })),
+          rubro_id: rubroCabeceraBloqueado,
+          repartos: efectivosBloqueados.map((reparto) => ({ linea_id: reparto.linea.id, valor: reparto.valor })),
         });
         const cambios = diffFields(antes, despues, CAMPOS_AUDITABLES_GASTO);
         const filas: CambioInput[] = cambios.map((cambio) => ({
@@ -325,11 +346,16 @@ export const PATCH = withApiErrorHandling(
         // S2/L16: after saving, each line tells its level; the critical one also rings the Gerencia bell.
         const nivel = await nivelSobregastoDeFactura(
           tx,
-          efectivos.map((reparto, indice) => ({ ...reparto, critico: criticos[indice] })),
+          efectivosBloqueados.map((reparto, indice) => ({ ...reparto, critico: criticos[indice] })),
           periodo.value,
         );
         if (sobregasto) await notificarSobregasto(tx, { gastoId: gasto.id, proyectoId: id });
-        return { gasto, nivel };
+        return {
+          gasto,
+          nivel,
+          repartos: efectivosBloqueados,
+          lineaCabecera: lineaCabeceraBloqueada,
+        };
       });
 
       const alertas: AlertaGasto[] = [];
@@ -337,7 +363,14 @@ export const PATCH = withApiErrorHandling(
       if (alerta) alertas.push(alerta);
       alertas.push(...(await buscarDuplicados(auth.usuario, gasto)));
       return NextResponse.json({
-        gasto: toGastoView({ ...gasto, repartos: repartosDeLineas(efectivos) }, { puedeVerSoportes: true }),
+        gasto: toGastoView(
+          {
+            ...gasto,
+            linea: lineaCabeceraBloqueada ? { rubro: lineaCabeceraBloqueada.rubro } : gasto.linea,
+            repartos: repartosDeLineas(efectivosFinales),
+          },
+          { puedeVerSoportes: true },
+        ),
         alertas,
       });
     } catch (err) {

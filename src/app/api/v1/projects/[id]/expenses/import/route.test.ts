@@ -800,10 +800,13 @@ describe("the activity's expenses are closed (S11, T14.5)", () => {
   // the same table for `actividad.gastos_cerrados_at`, so the two calls are told apart by that select.
   const conCierre = (closed: string[]) =>
     mocks.lineaFindMany.mockImplementation((async (args: {
+      where?: { id?: { in?: string[] } };
       select?: { actividad?: { select?: Record<string, unknown> } };
     }) =>
       args?.select?.actividad?.select?.["gastos_cerrados_at"]
-        ? closed.map((id) => ({ id, actividad: { gastos_cerrados_at: CERRADA_AT } }))
+        ? closed
+            .filter((id) => !args.where?.id?.in || args.where.id.in.includes(id))
+            .map((id) => ({ id, actividad: { gastos_cerrados_at: CERRADA_AT } }))
         : [
             { id: "lin-1", monto_proyectado_cop: new Prisma.Decimal("24000000"), rubro: rubroTransporte },
             { id: "lin-2", monto_proyectado_cop: new Prisma.Decimal("5000000"), rubro: rubroViaticos },
@@ -893,5 +896,128 @@ describe("POST expenses/import: the file's lines are checked under the project r
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("INVALID_STATE");
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
+// S1: el sobregasto de la importación se decide con el monto de la línea releído bajo el bloqueo, no con el que
+// `cargarContextoImport` leyó antes.
+describe("POST expenses/import: overspend uses the line reread under the lock (S1)", () => {
+  it("stores the critical alert against the locked amount when it dropped after the pre-lock read", async () => {
+    const lineaBloqueada = {
+      id: "lin-1",
+      monto_proyectado_cop: new Prisma.Decimal("50000"),
+      rubro_id: "rub-1",
+      rubro: rubroTransporte,
+    };
+    const lineaPrevia = {
+      id: "lin-1",
+      monto_proyectado_cop: new Prisma.Decimal("100000"),
+      rubro: rubroTransporte,
+    };
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
+      const select = args?.select ?? {};
+      if (select.actividad?.select?.["gastos_cerrados_at"]) return [];
+      if (select.rubro_id) return [lineaBloqueada];
+      if (select.actividad || select.rubro) return [lineaPrevia];
+      return [lineaBloqueada];
+    }) as never);
+
+    const res = await POST(subida(await libro([fila({ Subtotal: 75000 })])), ctx);
+    expect(res.status).toBe(200);
+    expect(mocks.create.mock.calls[0][0].data.alerta_sobregasto).toBe(true);
+    const body = await res.json();
+    expect(body.alertas).toEqual([
+      { fila: 2, alertas: [{ tipo: "SOBREGASTO", mensaje: "Solicita un traslado al Gerente" }] },
+    ]);
+    expect(mocks.notificar).toHaveBeenCalled();
+  });
+});
+
+// S3: en la importación el rubro de la línea y el cierre de la actividad también se deciden bajo el bloqueo.
+describe("POST expenses/import: rubro and activity closure decided under the lock (S3)", () => {
+  const CERRADA_AT = new Date("2026-11-16T15:00:00.000Z");
+  const CERRADOS =
+    "Esta actividad tiene los gastos cerrados: no admite gastos nuevos. Reábrela con un motivo para registrar más.";
+  const lineaPrevia = () => ({
+    id: "lin-1",
+    monto_proyectado_cop: new Prisma.Decimal("24000000"),
+    rubro: rubroTransporte,
+  });
+  const lineaBloqueada = (data: Record<string, unknown> = {}) => ({
+    id: "lin-1",
+    monto_proyectado_cop: new Prisma.Decimal("24000000"),
+    rubro_id: "rub-1",
+    rubro: rubroTransporte,
+    ...data,
+  });
+
+  it("refuses the file with 409 when the activity closed after the pre-lock read (S3)", async () => {
+    let cierres = 0;
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
+      const select = args?.select ?? {};
+      if (select.actividad?.select?.["gastos_cerrados_at"]) {
+        cierres += 1;
+        return cierres === 1
+          ? []
+          : [{ id: "lin-1", actividad: { gastos_cerrados_at: CERRADA_AT } }];
+      }
+      if (select.rubro_id) return [lineaBloqueada()];
+      return [lineaPrevia()];
+    }) as never);
+
+    const res = await POST(subida(await libro([fila()])), ctx);
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe(CERRADOS);
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.repartoCreateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses the file with 400 when the line moved to a disabled rubro under the lock (S3)", async () => {
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
+      const select = args?.select ?? {};
+      if (select.actividad?.select?.["gastos_cerrados_at"]) return [];
+      if (select.rubro_id) {
+        return [
+          lineaBloqueada({
+            rubro_id: "rub-2",
+            rubro: { id: "rub-2", codigo: "R10", nombre: "Viáticos" },
+          }),
+        ];
+      }
+      return [lineaPrevia()];
+    }) as never);
+    mocks.txDeshabilitados.mockResolvedValueOnce([
+      { rubro_id: "rub-2", rubro: { codigo: "R10", nombre: "Viáticos" } },
+    ]);
+
+    const res = await POST(subida(await libro([fila()])), ctx);
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(
+      "El rubro R10 Viáticos está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.",
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("audits the locked line's rubro when it changed under the lock (S3)", async () => {
+    mocks.lineaFindMany.mockImplementation((async (args: { select?: { actividad?: { select?: Record<string, unknown> }; rubro_id?: unknown; rubro?: unknown } } = {}) => {
+      const select = args?.select ?? {};
+      if (select.actividad?.select?.["gastos_cerrados_at"]) return [];
+      if (select.rubro_id) {
+        return [
+          lineaBloqueada({
+            rubro_id: "rub-2",
+            rubro: { id: "rub-2", codigo: "R10", nombre: "Viáticos" },
+          }),
+        ];
+      }
+      return [lineaPrevia()];
+    }) as never);
+
+    const res = await POST(subida(await libro([fila()])), ctx);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(logChanges).mock.calls[0][1][0].valor_nuevo).toMatchObject({ rubro_id: "rub-2" });
   });
 });
