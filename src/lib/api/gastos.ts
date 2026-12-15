@@ -455,54 +455,90 @@ export async function resolverRepartos(
 type LectorGastoBajoBloqueo = Pick<Prisma.TransactionClient, "lineaPresupuestal" | "proyectoRubroDeshabilitado">;
 
 /** A line the write names, with the rubro the refusal message has to name. */
-type LineaConRubro = { id: string; rubro: { id: string } };
+type LineaConRubro = Pick<LineaGasto, "id" | "rubro"> & { asignado?: Cents };
+
+/** A line as the project lock sees it: its assigned amount and its rubro. */
+type LineaBloqueada = Pick<LineaGasto, "id" | "asignado" | "rubro">;
 
 /**
  * 3.9a: the resolvers above read before the transaction, and a modification approval (which takes the lines to
- * $0) plus a rubro toggle can commit in between. Under the project lock the rule is applied again: a rubro
- * disabled for the project takes no expense and a line without an assigned amount takes none either. Returns the
- * amounts read under the lock, so the caller can compute the overspend against them.
+ * $0) plus a rubro toggle can commit in between. Under the project lock the rule is applied again with the
+ * line's amount and rubro reread under it: a rubro disabled for the project takes no expense and a line without
+ * an assigned amount takes none either. Returns the amounts and rubros read under the lock, so the caller can
+ * compute the overspend, the disabled-rubro refusal and the header/audit rubro against them.
  */
 async function leerLineasBajoBloqueo(
   tx: LectorGastoBajoBloqueo,
   proyectoId: string,
   lineas: readonly LineaConRubro[],
+  opciones: { exigirAsignado?: boolean } = {},
 ): Promise<
-  | { ok: true; value: Map<string, Cents> }
+  | { ok: true; value: Map<string, LineaBloqueada> }
   | { ok: false; response: Response }
 > {
+  const filas = await tx.lineaPresupuestal.findMany({
+    where: { id: { in: [...new Set(lineas.map((linea) => linea.id))] }, proyecto_id: proyectoId },
+    select: {
+      id: true,
+      monto_proyectado_cop: true,
+      rubro_id: true,
+      rubro: { select: { id: true, codigo: true, nombre: true } },
+    },
+  });
+  const filaPorId = new Map(filas.map((fila) => [fila.id, fila]));
+  const rubroPorLinea = new Map<string, LineaGasto["rubro"]>();
+  for (const linea of lineas) {
+    const fila = filaPorId.get(linea.id);
+    const rubroId = fila?.rubro_id ?? fila?.rubro?.id ?? linea.rubro.id;
+    const rubro =
+      fila?.rubro && (fila.rubro.id === rubroId || fila.rubro_id === undefined)
+        ? fila.rubro
+        : { ...linea.rubro, id: rubroId };
+    rubroPorLinea.set(linea.id, rubro);
+  }
   const deshabilitados = await tx.proyectoRubroDeshabilitado.findMany({
-    where: { proyecto_id: proyectoId, rubro_id: { in: [...new Set(lineas.map((linea) => linea.rubro.id))] } },
+    where: { proyecto_id: proyectoId, rubro_id: { in: [...new Set([...rubroPorLinea.values()].map((rubro) => rubro.id))] } },
     select: { rubro_id: true, rubro: { select: { codigo: true, nombre: true } } },
   });
   const deshabilitadoPorRubro = new Map(deshabilitados.map((fila) => [fila.rubro_id, fila.rubro]));
-  const filas = await tx.lineaPresupuestal.findMany({
-    where: { id: { in: lineas.map((linea) => linea.id) }, proyecto_id: proyectoId },
-    select: { id: true, monto_proyectado_cop: true },
-  });
-  const asignadoPorLinea = new Map(filas.map((fila) => [fila.id, fila.monto_proyectado_cop]));
+  const value = new Map<string, LineaBloqueada>();
 
   for (const linea of lineas) {
-    const deshabilitado = deshabilitadoPorRubro.get(linea.rubro.id);
+    const rubro = rubroPorLinea.get(linea.id) ?? linea.rubro;
+    const deshabilitado = deshabilitadoPorRubro.get(rubro.id);
     if (deshabilitado) {
       return { ok: false, response: apiError(rubroDeshabilitadoMessage(deshabilitado), 400, "VALIDATION_ERROR") };
     }
-    const asignado = asignadoPorLinea.get(linea.id);
-    if (asignado === undefined || !tieneAsignado(asignado)) {
+    const fila = filaPorId.get(linea.id);
+    if (opciones.exigirAsignado !== false && (!fila || !tieneAsignado(fila.monto_proyectado_cop))) {
       return { ok: false, response: apiError(RUBRO_SIN_ASIGNADO_MESSAGE, 400, "VALIDATION_ERROR") };
     }
+    value.set(linea.id, {
+      id: linea.id,
+      asignado: fila ? toCents(fila.monto_proyectado_cop) : (linea.asignado ?? BigInt(0)),
+      rubro,
+    });
   }
-  return { ok: true, value: new Map([...asignadoPorLinea].map(([id, monto]) => [id, toCents(monto)])) };
+  return { ok: true, value };
 }
 
-/** The same check without refreshing amounts: what a bulk write needs before it applies its plan. */
-export async function rechazoLineasBajoBloqueo(
+/** The check for a bulk write: refuses the named lines, or returns them with the amounts read under the lock. */
+export async function revalidarLineasBajoBloqueo(
   tx: LectorGastoBajoBloqueo,
   proyectoId: string,
-  lineas: readonly LineaConRubro[],
-): Promise<Response | null> {
+  lineas: readonly LineaGasto[],
+): Promise<{ ok: true; value: Map<string, LineaGasto> } | { ok: false; response: Response }> {
   const leidas = await leerLineasBajoBloqueo(tx, proyectoId, lineas);
-  return leidas.ok ? null : leidas.response;
+  if (!leidas.ok) return leidas;
+  return {
+    ok: true,
+    value: new Map(
+      lineas.map((linea) => {
+        const locked = leidas.value.get(linea.id);
+        return [linea.id, locked ? { ...linea, asignado: locked.asignado, rubro: locked.rubro } : linea];
+      }),
+    ),
+  };
 }
 
 /** The check for a resolved invoice: refuses it, or returns its rows with the amounts read under the lock. */
@@ -510,15 +546,23 @@ export async function revalidarGastosBajoBloqueo(
   tx: LectorGastoBajoBloqueo,
   proyectoId: string,
   repartos: readonly RepartoFactura[],
+  opciones: { exigirAsignado?: boolean } = {},
 ): Promise<{ ok: true; value: RepartoFactura[] } | { ok: false; response: Response }> {
-  const leidas = await leerLineasBajoBloqueo(tx, proyectoId, repartos.map((fila) => fila.linea));
+  const leidas = await leerLineasBajoBloqueo(tx, proyectoId, repartos.map((fila) => fila.linea), opciones);
   if (!leidas.ok) return leidas;
   return {
     ok: true,
-    value: repartos.map((fila) => ({
-      ...fila,
-      linea: { ...fila.linea, asignado: leidas.value.get(fila.linea.id) ?? fila.linea.asignado },
-    })),
+    value: repartos.map((fila) => {
+      const locked = leidas.value.get(fila.linea.id);
+      return {
+        ...fila,
+        linea: {
+          ...fila.linea,
+          asignado: locked?.asignado ?? fila.linea.asignado,
+          rubro: locked?.rubro ?? fila.linea.rubro,
+        },
+      };
+    }),
   };
 }
 

@@ -28,8 +28,8 @@ import { requireApiUser } from "@/lib/supabase/server";
 import { isAllowedNameAndMime } from "@/lib/api/files";
 import { gateEjecucionWrite, bloqueoEjecucionWrite } from "@/lib/api/ejecucion";
 import { inspeccionarZip } from "@/lib/api/plantilla-import";
-import { alertaSobregasto, cargarSobregastos, rechazoLineasBajoBloqueo, type AlertaGasto, type LineaGasto } from "@/lib/api/gastos";
-import { GASTOS_CERRADOS_MESSAGE, lineasEnActividadesCerradas } from "@/lib/api/cierre-gastos";
+import { alertaSobregasto, cargarSobregastos, revalidarLineasBajoBloqueo, type AlertaGasto, type LineaGasto } from "@/lib/api/gastos";
+import { GASTOS_CERRADOS_MESSAGE, lineasEnActividadesCerradas, rechazarGastosCerrados } from "@/lib/api/cierre-gastos";
 import { IMPORT_MAX_BYTES } from "@/lib/proyectos/plantilla/columns";
 import {
   parseGastosImport,
@@ -187,17 +187,22 @@ export const POST = withApiErrorHandling(
       const referencias = facturasAbiertas.flatMap((factura) =>
         factura.datos.repartos.map((reparto) => lineas.get(reparto.linea_id)),
       );
-      const bloqueadas = await rechazoLineasBajoBloqueo(
+      const revalidadas = await revalidarLineasBajoBloqueo(
         tx,
         id,
         referencias.filter((linea): linea is LineaGasto => linea !== undefined),
       );
-      if (bloqueadas) throw new RespuestaAbortada(bloqueadas);
+      if (!revalidadas.ok) throw new RespuestaAbortada(revalidadas.response);
+      const cerradasBajoBloqueo = await rechazarGastosCerrados(
+        facturasAbiertas.flatMap((factura) => factura.datos.repartos.map((reparto) => reparto.linea_id)),
+        tx,
+      );
+      if (cerradasBajoBloqueo) throw new RespuestaAbortada(cerradasBajoBloqueo);
       return aplicarGastosImport(tx, {
         proyectoId: id,
         usuarioId: auth.usuario.id,
         facturas: facturasAbiertas,
-        lineas,
+        lineas: revalidadas.value,
         loteId,
       });
     });
