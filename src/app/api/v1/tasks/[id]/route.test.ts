@@ -503,41 +503,68 @@ describe("PATCH /api/v1/tasks/:id with proyecto_id (V2)", () => {
     expect(db.tarea.update).not.toHaveBeenCalled();
   });
 
-  // The project follows the opportunity: moving, linking or unlinking a task's opportunity sets its project to that
-  // opportunity's live project, or to none. Before V2 these moves succeeded, so they must not start failing.
-  it("moves a project-linked task to another opportunity and re-links it to that opportunity's project", async () => {
+  // 3.10: a task with its own project keeps it. The project only follows the opportunity when the task has none,
+  // and an implicit opportunity change that does not match the task's project is refused.
+  it("re-links a task when the caller moves it and names the new opportunity's project", async () => {
     authAs(gerencia);
     vi.mocked(db.tarea.findFirst).mockResolvedValue(
       writeTareaRow({ cliente_id: "c-1", oportunidad_id: "op-1", proyecto_id: "p-1" }) as never,
     );
     vi.mocked(db.oportunidad.findFirst).mockResolvedValue({ cliente_id: "c-1" } as never);
-    vi.mocked(db.proyecto.findFirst).mockResolvedValue({ id: "p-2" } as never);
+    vi.mocked(db.proyecto.findFirst).mockResolvedValue({ id: "p-2", oportunidad_id: "op-2", miembros: [] } as never);
     vi.mocked(db.tarea.update).mockResolvedValue(taskRow() as never);
 
-    const res = await PATCH(patchRequest({ oportunidad_id: "op-2" }), routeContext);
+    const res = await PATCH(patchRequest({ oportunidad_id: "op-2", proyecto_id: "p-2" }), routeContext);
 
     expect(res.status).toBe(200);
-    expect(db.proyecto.findFirst).toHaveBeenCalledWith({
-      where: { oportunidad_id: "op-2", deleted_at: null },
-      select: { id: true },
-    });
     expect(db.tarea.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ oportunidad_id: "op-2", proyecto_id: "p-2" }) }),
     );
   });
 
-  it("drops the project link when the task moves to an opportunity with no live project", async () => {
+  it("refuses an implicit opportunity change when the task's own project is not that opportunity's project", async () => {
     authAs(gerencia);
-    vi.mocked(db.tarea.findFirst).mockResolvedValue(
-      writeTareaRow({ cliente_id: "c-1", oportunidad_id: "op-1", proyecto_id: "p-1" }) as never,
-    );
+    vi.mocked(db.tarea.findFirst).mockResolvedValue(writeTareaRow({ cliente_id: "c-1", proyecto_id: "p-1" }) as never);
     vi.mocked(db.oportunidad.findFirst).mockResolvedValue({ cliente_id: "c-1" } as never);
-    vi.mocked(db.proyecto.findFirst).mockResolvedValue(null);
+    vi.mocked(db.proyecto.findFirst).mockResolvedValue({ id: "p-2" } as never);
+
+    const res = await PATCH(patchRequest({ oportunidad_id: "op-2" }), routeContext);
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: "El proyecto no corresponde a la oportunidad de la tarea.",
+      code: "VALIDATION_ERROR",
+    });
+    expect(db.tarea.update).not.toHaveBeenCalled();
+  });
+
+  it("keeps the task's own project when the new opportunity is its project's opportunity", async () => {
+    authAs(gerencia);
+    vi.mocked(db.tarea.findFirst).mockResolvedValue(writeTareaRow({ cliente_id: "c-1", proyecto_id: "p-1" }) as never);
+    vi.mocked(db.oportunidad.findFirst).mockResolvedValue({ cliente_id: "c-1" } as never);
+    vi.mocked(db.proyecto.findFirst).mockResolvedValue({ id: "p-1" } as never);
     vi.mocked(db.tarea.update).mockResolvedValue(taskRow() as never);
 
     const res = await PATCH(patchRequest({ oportunidad_id: "op-2" }), routeContext);
 
     expect(res.status).toBe(200);
+    const data = vi.mocked(db.tarea.update).mock.calls[0]![0]!.data as Record<string, unknown>;
+    expect(data.oportunidad_id).toBe("op-2");
+    expect(data).not.toHaveProperty("proyecto_id");
+  });
+
+  it("drops the project link only when the caller sends proyecto_id null with the new opportunity", async () => {
+    authAs(gerencia);
+    vi.mocked(db.tarea.findFirst).mockResolvedValue(
+      writeTareaRow({ cliente_id: "c-1", oportunidad_id: "op-1", proyecto_id: "p-1" }) as never,
+    );
+    vi.mocked(db.oportunidad.findFirst).mockResolvedValue({ cliente_id: "c-1" } as never);
+    vi.mocked(db.tarea.update).mockResolvedValue(taskRow() as never);
+
+    const res = await PATCH(patchRequest({ oportunidad_id: "op-2", proyecto_id: null }), routeContext);
+
+    expect(res.status).toBe(200);
+    expect(db.proyecto.findFirst).not.toHaveBeenCalled();
     expect(db.tarea.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ oportunidad_id: "op-2", proyecto_id: null }) }),
     );
@@ -558,7 +585,7 @@ describe("PATCH /api/v1/tasks/:id with proyecto_id (V2)", () => {
     );
   });
 
-  it("drops the project link when the task's opportunity is removed", async () => {
+  it("keeps the task's own project when the task's opportunity is removed", async () => {
     authAs(gerencia);
     vi.mocked(db.tarea.findFirst).mockResolvedValue(
       writeTareaRow({ cliente_id: "c-1", oportunidad_id: "op-1", proyecto_id: "p-1" }) as never,
@@ -568,9 +595,9 @@ describe("PATCH /api/v1/tasks/:id with proyecto_id (V2)", () => {
     const res = await PATCH(patchRequest({ oportunidad_id: null }), routeContext);
 
     expect(res.status).toBe(200);
-    expect(db.tarea.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ oportunidad_id: null, proyecto_id: null }) }),
-    );
+    const data = vi.mocked(db.tarea.update).mock.calls[0]![0]!.data as Record<string, unknown>;
+    expect(data.oportunidad_id).toBeNull();
+    expect(data).not.toHaveProperty("proyecto_id");
   });
 
   it("still updates a task without touching projects when proyecto_id is absent", async () => {
