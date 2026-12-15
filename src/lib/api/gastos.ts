@@ -452,6 +452,76 @@ export async function resolverRepartos(
   return { ok: true, value };
 }
 
+type LectorGastoBajoBloqueo = Pick<Prisma.TransactionClient, "lineaPresupuestal" | "proyectoRubroDeshabilitado">;
+
+/** A line the write names, with the rubro the refusal message has to name. */
+type LineaConRubro = { id: string; rubro: { id: string } };
+
+/**
+ * 3.9a: the resolvers above read before the transaction, and a modification approval (which takes the lines to
+ * $0) plus a rubro toggle can commit in between. Under the project lock the rule is applied again: a rubro
+ * disabled for the project takes no expense and a line without an assigned amount takes none either. Returns the
+ * amounts read under the lock, so the caller can compute the overspend against them.
+ */
+async function leerLineasBajoBloqueo(
+  tx: LectorGastoBajoBloqueo,
+  proyectoId: string,
+  lineas: readonly LineaConRubro[],
+): Promise<
+  | { ok: true; value: Map<string, Cents> }
+  | { ok: false; response: Response }
+> {
+  const deshabilitados = await tx.proyectoRubroDeshabilitado.findMany({
+    where: { proyecto_id: proyectoId, rubro_id: { in: [...new Set(lineas.map((linea) => linea.rubro.id))] } },
+    select: { rubro_id: true, rubro: { select: { codigo: true, nombre: true } } },
+  });
+  const deshabilitadoPorRubro = new Map(deshabilitados.map((fila) => [fila.rubro_id, fila.rubro]));
+  const filas = await tx.lineaPresupuestal.findMany({
+    where: { id: { in: lineas.map((linea) => linea.id) }, proyecto_id: proyectoId },
+    select: { id: true, monto_proyectado_cop: true },
+  });
+  const asignadoPorLinea = new Map(filas.map((fila) => [fila.id, fila.monto_proyectado_cop]));
+
+  for (const linea of lineas) {
+    const deshabilitado = deshabilitadoPorRubro.get(linea.rubro.id);
+    if (deshabilitado) {
+      return { ok: false, response: apiError(rubroDeshabilitadoMessage(deshabilitado), 400, "VALIDATION_ERROR") };
+    }
+    const asignado = asignadoPorLinea.get(linea.id);
+    if (asignado === undefined || !tieneAsignado(asignado)) {
+      return { ok: false, response: apiError(RUBRO_SIN_ASIGNADO_MESSAGE, 400, "VALIDATION_ERROR") };
+    }
+  }
+  return { ok: true, value: new Map([...asignadoPorLinea].map(([id, monto]) => [id, toCents(monto)])) };
+}
+
+/** The same check without refreshing amounts: what a bulk write needs before it applies its plan. */
+export async function rechazoLineasBajoBloqueo(
+  tx: LectorGastoBajoBloqueo,
+  proyectoId: string,
+  lineas: readonly LineaConRubro[],
+): Promise<Response | null> {
+  const leidas = await leerLineasBajoBloqueo(tx, proyectoId, lineas);
+  return leidas.ok ? null : leidas.response;
+}
+
+/** The check for a resolved invoice: refuses it, or returns its rows with the amounts read under the lock. */
+export async function revalidarGastosBajoBloqueo(
+  tx: LectorGastoBajoBloqueo,
+  proyectoId: string,
+  repartos: readonly RepartoFactura[],
+): Promise<{ ok: true; value: RepartoFactura[] } | { ok: false; response: Response }> {
+  const leidas = await leerLineasBajoBloqueo(tx, proyectoId, repartos.map((fila) => fila.linea));
+  if (!leidas.ok) return leidas;
+  return {
+    ok: true,
+    value: repartos.map((fila) => ({
+      ...fila,
+      linea: { ...fila.linea, asignado: leidas.value.get(fila.linea.id) ?? fila.linea.asignado },
+    })),
+  };
+}
+
 /**
  * The period must be a month of the project; it defaults to the month of the document date (and asks to be
  * chosen when that month is outside the project). Without HTTP.

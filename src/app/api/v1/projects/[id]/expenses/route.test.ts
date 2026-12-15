@@ -18,6 +18,10 @@ const mocks = vi.hoisted(() => ({
   programadoAggregate: vi.fn(),
   gerentes: vi.fn(),
   notificar: vi.fn(),
+  // 3.9a: el bloqueo del proyecto y la relectura de líneas y rubros que corre debajo de él.
+  lock: vi.fn(),
+  txLineas: vi.fn(),
+  txDeshabilitados: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ requireApiUser: vi.fn(), isSupabaseConfigured: vi.fn(() => true) }));
@@ -41,6 +45,9 @@ vi.mock("@/lib/db", () => ({
     proyectoMiembro: { findMany: vi.fn() },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
+        $queryRaw: mocks.lock,
+        lineaPresupuestal: { findMany: mocks.txLineas },
+        proyectoRubroDeshabilitado: { findMany: mocks.txDeshabilitados },
         gasto: { aggregate: mocks.aggregate, create: mocks.create },
         gastoReparto: { createMany: mocks.repartoCreate, aggregate: mocks.repartoAggregate },
         soporteProyecto: { create: mocks.soporteCreate },
@@ -193,6 +200,19 @@ beforeEach(() => {
   mocks.programadoAggregate.mockResolvedValue({ _sum: { valor: new Prisma.Decimal("24000000") } });
   mocks.gerentes.mockResolvedValue([{ id: "ger-1" }]);
   mocks.notificar.mockResolvedValue({ count: 1 });
+  // 3.9a: el bloqueo devuelve el proyecto vivo y, debajo de él, las líneas siguen con su monto y sin rubros
+  // deshabilitados; cada caso de la ventana cambia solo lo que necesita.
+  mocks.lock.mockResolvedValue([
+    { estado: "EN_EJECUCION", valor_total: null, fecha_inicio: null, fecha_fin: null, beneficiarios_meta: null },
+  ]);
+  mocks.txLineas.mockImplementation(async (args: { where?: { id?: { in?: string[] } } } = {}) => {
+    const ids = args?.where?.id?.in ?? [];
+    // Modela «nada cambió» bajo el bloqueo: cada línea vale lo que el resolver previo vio, salvo que el caso
+    // diga otra cosa con mockResolvedValueOnce. Las líneas del ejemplo S9 y `lin-2` son las de este archivo.
+    const fixture = [linea(), ...lineas(), { ...linea("5000000"), id: "lin-2" }];
+    return ids.map((id) => fixture.find((fila) => fila.id === id) ?? { ...linea(), id });
+  });
+  mocks.txDeshabilitados.mockResolvedValue([]);
   mocks.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => gastoRow(data));
   mocks.soporteCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => soporteRow(data));
 });
@@ -1072,5 +1092,57 @@ describe("GET expenses", () => {
     authAs(coordinador);
     vi.mocked(db.proyecto.findFirst).mockResolvedValue(proyecto("EN_EJECUCION", false));
     expect((await GET(get(), ctx)).status).toBe(403);
+  });
+});
+
+// 3.9a: la alta de gasto decide debajo del bloqueo del proyecto. Sin él, «aprobar a $0 → deshabilitar el rubro →
+// commit del gasto» dejaba un gasto sobre un rubro deshabilitado.
+describe("POST expenses: the rubro is checked under the project row lock (3.9a)", () => {
+  const lockSql = () => (mocks.lock.mock.calls[0]![0] as readonly string[]).join(" ");
+
+  it("locks the project row FOR UPDATE before writing and re-reads lines and rubros under it", async () => {
+    const res = await POST(post(valido), ctx);
+    expect(res.status).toBe(201);
+    expect(mocks.lock).toHaveBeenCalledTimes(1);
+    expect(lockSql()).toMatch(/FROM "proyectos"[\s\S]*FOR UPDATE/);
+    expect(mocks.txLineas).toHaveBeenCalledTimes(1);
+    expect(mocks.txDeshabilitados).toHaveBeenCalledTimes(1);
+    expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(mocks.create.mock.invocationCallOrder[0]!);
+    expect(mocks.txDeshabilitados.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.create.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("answers 409 and writes nothing when a suspension won the race", async () => {
+    mocks.lock.mockResolvedValueOnce([
+      { estado: "SUSPENDIDO", valor_total: null, fecha_inicio: null, fecha_fin: null, beneficiarios_meta: null },
+    ]);
+    const res = await POST(post(valido), ctx);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("INVALID_STATE");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses the expense when the rubro was disabled after the pre-lock read", async () => {
+    // La lectura previa al bloqueo vio la línea con dinero; el toggle entró en el medio.
+    mocks.txDeshabilitados.mockResolvedValueOnce([
+      { rubro_id: "rub-1", rubro: { codigo: "R12", nombre: "Transporte" } },
+    ]);
+    const res = await POST(post(valido), ctx);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(
+      "El rubro R12 Transporte está deshabilitado para este proyecto. Habilítalo en el presupuesto antes de asignarle dinero o registrarle gastos.",
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses the expense when the line lost its assigned amount after the pre-lock read", async () => {
+    mocks.txLineas.mockResolvedValueOnce([
+      { id: "lin-1", monto_proyectado_cop: new Prisma.Decimal("0"), rubro: { id: "rub-1" } },
+    ]);
+    const res = await POST(post(valido), ctx);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Solo puedes registrar gastos en rubros con valor asignado.");
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 });

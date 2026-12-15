@@ -6,9 +6,10 @@
 // body (400). Execution is only possible while the project is EN_EJECUCION;
 // no route moves a project there in S4 (baseline approval, S8.2, does).
 
-import type { Usuario } from "@prisma/client";
-import { apiError } from "@/lib/api/errors";
+import type { Prisma, Usuario } from "@prisma/client";
+import { RespuestaAbortada, apiError } from "@/lib/api/errors";
 import { db } from "@/lib/db";
+import { lockProyecto, type ProyectoBloqueado } from "@/lib/api/presupuesto";
 import { canExecuteProject, canManageProjects, type ProjectMembershipActor } from "@/lib/permissions";
 import { canReadProject, loadProjectScoped, projectReadActor } from "@/lib/api/projects";
 import { isoDate } from "@/lib/proyectos/proyecto-general";
@@ -50,6 +51,21 @@ export async function gateEjecucionWrite(
     return { ok: false, response: apiError(EJECUCION_STATE_MESSAGE, 409, "INVALID_STATE") };
   }
   return { ok: true, value: scoped.row };
+}
+
+/**
+ * Re-checks EN_EJECUCION under the project row lock: the gate read before the transaction, so a suspension or a
+ * close that committed in between must not let the write through. 404/409 like the gate.
+ */
+export async function bloqueoEjecucionWrite(
+  tx: Pick<Prisma.TransactionClient, "$queryRaw">,
+  proyectoId: string,
+): Promise<ProyectoBloqueado> {
+  const proyecto = await lockProyecto(tx, proyectoId);
+  if (proyecto.estado !== "EN_EJECUCION") {
+    throw new RespuestaAbortada(apiError(EJECUCION_STATE_MESSAGE, 409, "INVALID_STATE"));
+  }
+  return proyecto;
 }
 
 /** 404 -> 403 for an execution read; also returns the estado so the UI can explain an empty state. */

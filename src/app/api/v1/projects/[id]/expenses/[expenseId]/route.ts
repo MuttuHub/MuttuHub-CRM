@@ -24,7 +24,7 @@ import { db } from "@/lib/db";
 import { requireApiUser } from "@/lib/supabase/server";
 import { diffFields, logChanges, type CambioInput } from "@/lib/api/audit-cambios";
 import { NOTHING_TO_UPDATE, conflict, parseEstructuraBody } from "@/lib/api/estructura";
-import { gateEjecucionWrite } from "@/lib/api/ejecucion";
+import { gateEjecucionWrite, bloqueoEjecucionWrite } from "@/lib/api/ejecucion";
 import { RespuestaAbortada, decimalFromCents } from "@/lib/api/presupuesto";
 import { normalizeProjectDate } from "@/lib/api/projects";
 import {
@@ -50,6 +50,7 @@ import {
   resolverLinea,
   resolverRepartos,
   resolverPeriodo,
+  revalidarGastosBajoBloqueo,
   superaAsignado,
   toGastoView,
   type AlertaGasto,
@@ -222,10 +223,16 @@ export const PATCH = withApiErrorHandling(
 
     try {
       const { gasto, nivel } = await db.$transaction(async (tx) => {
+        // 3.9a: el gate y los resolvers leyeron antes de la transacción; debajo del bloqueo del proyecto se
+        // vuelve a decidir sobre la línea y el rubro que la corrección va a escribir.
+        await bloqueoEjecucionWrite(tx, id);
+        const revalidados = await revalidarGastosBajoBloqueo(tx, id, efectivos);
+        if (!revalidados.ok) throw new RespuestaAbortada(revalidados.response);
+        const efectivosBloqueados = revalidados.value;
         // AJ-08: REGISTRADO already counts as executed, so the row being edited is left out of the sum. The
         // overspend is checked against each row's own line and assigned amount, never the header's.
         const criticos: boolean[] = [];
-        for (const reparto of efectivos) {
+        for (const reparto of efectivosBloqueados) {
           criticos.push(await superaAsignado(tx, reparto.linea, reparto.valor, expenseId));
         }
         const sobregasto = criticos.some(Boolean);

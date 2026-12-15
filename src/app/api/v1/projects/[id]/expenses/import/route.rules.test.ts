@@ -28,6 +28,9 @@ const mocks = vi.hoisted(() => ({
   ejecutadoGroupBy: vi.fn(),
   usuarioFindMany: vi.fn(),
   notificacionCreateMany: vi.fn(),
+  // 3.9a: el bloqueo del proyecto y la comprobación de rubros que corre debajo de él.
+  lock: vi.fn(),
+  txDeshabilitados: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ requireApiUser: vi.fn() }));
@@ -37,6 +40,9 @@ vi.mock("@/lib/api/audit-cambios", async (importOriginal) => {
 });
 vi.mock("@/lib/db", () => {
   const tx = {
+    $queryRaw: mocks.lock,
+    lineaPresupuestal: { findMany: mocks.lineaFindMany },
+    proyectoRubroDeshabilitado: { findMany: mocks.txDeshabilitados },
     gasto: { aggregate: mocks.aggregate, groupBy: mocks.ejecutadoGroupBy, create: mocks.create },
     gastoReparto: { findMany: mocks.repartoFindMany, createMany: mocks.repartoCreateMany },
     soporteProyecto: { create: mocks.soporteCreate },
@@ -143,6 +149,10 @@ beforeEach(() => {
   authAs(gerencia);
   mocks.proyectoFindFirst.mockResolvedValue(proyecto());
   mocks.rubroFindMany.mockResolvedValue([rubroTransporte, rubroViaticos, rubroSinAsignar]);
+  mocks.lock.mockResolvedValue([
+    { estado: "EN_EJECUCION", valor_total: null, fecha_inicio: null, fecha_fin: null, beneficiarios_meta: null },
+  ]);
+  mocks.txDeshabilitados.mockResolvedValue([]);
   mocks.lineaFindMany.mockResolvedValue([
     { id: "lin-1", monto_proyectado_cop: new Prisma.Decimal("24000000"), rubro: rubroTransporte },
     { id: "lin-2", monto_proyectado_cop: new Prisma.Decimal("5000000"), rubro: rubroViaticos },
