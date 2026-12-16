@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-15 · `main` en `d8fd939c`
+**Corte:** 2026-12-15 · `main` en `0c4ac71a`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -36,7 +36,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 3.3 | T15: ítems S/M sin hacer (R1, R3, R4, R7, R10, A1, A2, A5, A7, F1, F8, F9, F12, F13, H4, H5, H8, H10, H11) y revisar los diálogos de T9 a 390 px | `odd/tasks/proyectos-redisenio-ui.md:150-152` |
 | 3.4 | Advertencias de revisión abiertas: fechaCorta-name-shadow, documentos-hint-overlay, R2-001, uploader-separator, doc-any-role | `odd/tasks/proyectos-redisenio-ui.md:179` |
 | 3.5 | Del log L4: vista previa del soporte, paginar más de 100 movimientos, recordar filtros en Actividades, cierre de Novedades guardado en servidor | `odd/tasks/proyectos-redisenio-ui.md:163` |
-| 3.6 | Una actividad transversal no puede volver a Normal desde la interfaz | `odd/tasks/po-2026-11-10-proyectos.md:731` |
+| 3.6 | Una actividad transversal no puede volver a Normal desde la interfaz | **Hecho** (#274, `66480397`): al editar una actividad transversal en «Gestión del proyecto» aparece el selector de Tipo y, al elegir Normal, uno de los objetivos del proyecto; el PATCH manda `{ tipo: "NORMAL", objetivo_id }` en el mismo parche y, sin objetivo elegido, avisa sin enviar. Crear en el grupo sigue siendo solo transversal |
 | 3.7 | Restos de AJ-08: la etiqueta «Gasto por revisar» en `requiere-atencion.tsx`; código muerto `canValidateExpense` y `notificarGastoRechazado` | `odd/tasks/po-2026-11-10-proyectos.md:551` |
 | 3.8 | Carrera del congelamiento en members POST/DELETE | **Hecho** (#270, `4ca65013`): `members` POST y DELETE deciden el congelamiento con el estado leído bajo el bloqueo del proyecto, y el rechazo de una solicitud revalida el estado bajo el mismo bloqueo con el 409 de la decisión. `expense-validations/route.ts:52` queda registrado como obsoleto: la ruta no existe y `src/lib/openapi/document.test.ts:277` afirma que el path es `undefined`, sin reemplazo inventado. Detalle en `odd/tasks/carreras-gastos-members.md` |
 | 3.9 | Advertencias de B6: carrera de 3 vías al crear un gasto; las celdas de programación no revisan rubros deshabilitados | **Hecho** (#270, `62f6cb9e`, `6d61f5ef`): alta, importación y corrección de gasto resuelven línea, rubro y estado dentro de la transacción después del bloqueo del proyecto, y un gasto tardío sobre un rubro recién deshabilitado se rechaza con el mensaje compartido (`62f6cb9e`). Una celda de programación mayor a $0 sobre un rubro deshabilitado se rechaza en el PUT de BORRADOR y en las solicitudes de modificación; el PUT revisa solo las celdas nuevas o cambiadas, porque el toggle no limpia la programación (`6d61f5ef`, decisión en `odd/tasks/carreras-gastos-members.md` L6) |
