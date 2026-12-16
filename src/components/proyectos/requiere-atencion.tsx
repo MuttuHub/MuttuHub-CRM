@@ -62,7 +62,7 @@ const DESTINO_LABEL: Record<AtencionDestino, string> = {
 /** Etiqueta llana por tipo (la del servidor se conserva para los tipos que el rediseño no redibuja). */
 const ETIQUETA: Partial<Record<AtencionTipo, string>> = {
   actividad_atrasada: "Actividad vencida",
-  gasto_observado: "Gasto por revisar",
+  gasto_observado: "Gasto observado",
   avance_sin_soporte: "Avance sin soporte",
 };
 

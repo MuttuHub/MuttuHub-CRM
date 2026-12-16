@@ -31,33 +31,6 @@ export async function notificarSobregasto(
   return count;
 }
 
-/**
- * M7: a rejected expense notifies its author (`registrado_por_id`). One row per (author, expense):
- * a repeated rejection (after the author corrected the expense) re-arms the same row as unread
- * instead of colliding with the unique key. The rejecter never notifies themselves. The reason is
- * not copied: it is read from the expense when the notification is listed. Returns whether a row
- * was written.
- */
-export async function notificarGastoRechazado(
-  tx: Pick<Prisma.TransactionClient, "notificacion">,
-  input: { gastoId: string; proyectoId: string; autorId: string; rechazadoPorId: string },
-): Promise<boolean> {
-  if (input.autorId === input.rechazadoPorId) return false;
-  await tx.notificacion.upsert({
-    where: {
-      usuario_id_tipo_gasto_id: { usuario_id: input.autorId, tipo: "GASTO_RECHAZADO", gasto_id: input.gastoId },
-    },
-    create: {
-      usuario_id: input.autorId,
-      tipo: "GASTO_RECHAZADO",
-      proyecto_id: input.proyectoId,
-      gasto_id: input.gastoId,
-    },
-    update: { leida: false, proyecto_id: input.proyectoId, created_at: new Date() },
-  });
-  return true;
-}
-
 // ---------------------------------------------------------------------------
 // Reads for the notifications snapshot (GET /api/v1/notifications, read-all)
 // ---------------------------------------------------------------------------

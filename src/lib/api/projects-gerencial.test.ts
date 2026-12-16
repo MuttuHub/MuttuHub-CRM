@@ -11,7 +11,6 @@ import {
   canApproveModification,
   canExecuteProject,
   canManageProjects,
-  canValidateExpense,
   canViewFinancialSupports,
 } from "@/lib/permissions"
 
@@ -38,14 +37,13 @@ describe("gerencial flag through the real project actor", () => {
     })
   })
 
-  it("the flag never opens a write, execute, approve or validate gate", () => {
+  it("the flag never opens a write, execute or approve gate", () => {
     // es_miembro: false isolates the flag: membership is what grants execution.
     const actor = projectReadActor(user("COLABORADOR", true), false)
     expect(canManageProjects(actor)).toBe(false)
     expect(canExecuteProject(actor)).toBe(false)
     expect(canApproveBaseline(actor)).toBe(false)
     expect(canApproveModification(actor)).toBe(false)
-    expect(canValidateExpense({ registrado_por_id: "otro" }, actor)).toBe(false)
   })
 
   it("the flag does not widen the financial supports gate", () => {
