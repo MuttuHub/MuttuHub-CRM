@@ -13,6 +13,7 @@ import {
   useProjectModifications,
   useProjectTechnicalStatus,
   useProjectVersionCompare,
+  useProjectVersionPlan,
   useProjectVersions,
   useRejectModification,
   useRequestModification,
@@ -80,6 +81,28 @@ describe("S8 hooks", () => {
     const solicitudes = renderHook(() => useProjectModifications("p1"), { wrapper })
     await waitFor(() => expect(solicitudes.result.current.data).toHaveLength(1))
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/projects/p1/modifications", expect.any(Object))
+  })
+
+  it("reads one frozen version with its snapshot", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          version: {
+            numero: 0,
+            tipo: "LINEA_BASE",
+            aprobado_at: "2026-10-08T15:00:00.000Z",
+            aprobado_por: { id: "g1", nombre: "Gina" },
+            motivo: null,
+            solicitud_id: null,
+            snapshot: { schema: 1 },
+          },
+        }),
+      ),
+    )
+    const plan = renderHook(() => useProjectVersionPlan("p1", 0), { wrapper })
+    await waitFor(() => expect(plan.result.current.data?.snapshot).toEqual({ schema: 1 }))
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/projects/p1/versions/0", expect.any(Object))
+    expect(projectQueryKeys.versionPlan("p1", 0)).toEqual(["projects", "version-plan", "p1", 0])
   })
 
   it("passes `base` to the financial sheet and the technical status, and keeps the keys apart", async () => {
