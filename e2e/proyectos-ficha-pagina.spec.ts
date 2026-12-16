@@ -126,5 +126,8 @@ test("Ficha page: opens in the same tab with header, semaforos, five tabs and no
     await page.goto("/proyectos/00000000-0000-0000-0000-000000000000", { timeout: 90_000 });
     await expect(page.getByText("Proyecto no encontrado")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("link", { name: "Volver a proyectos" })).toBeVisible();
+    // 3.12: a malformed id is also not-found (the API answers 404 instead of failing on the uuid column).
+    await page.goto("/proyectos/no-es-un-uuid", { timeout: 90_000 });
+    await expect(page.getByText("Proyecto no encontrado")).toBeVisible({ timeout: 60_000 });
   });
 });

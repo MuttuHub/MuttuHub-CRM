@@ -62,6 +62,9 @@ const EJECUCION_CAMPOS_EDITABLES = ["descripcion", "beneficiarios_meta", "etique
 
 export const dynamic = "force-dynamic";
 
+/** A project id is a uuid column; anything else can never exist and is refused before the query. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type RouteContext = { params: Promise<{ id: string }> };
 
 /** Fields the PATCH can write, and the audit diff watches. */
@@ -150,6 +153,11 @@ export const GET = withApiErrorHandling(
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
     const { id } = await ctx.params;
+    // 3.12: a malformed id can never match the uuid column; answer the same 404 without asking the
+    // database, where Prisma would fail and the ficha would read a 500 instead of not-found.
+    if (!UUID_RE.test(id)) {
+      return apiError("El proyecto no existe.", 404, "NOT_FOUND");
+    }
 
     // The membership probe rides the existence read, so the actor's
     // `es_miembro` is resolved from `proyecto_miembros` before the visibility
