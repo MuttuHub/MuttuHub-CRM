@@ -3,7 +3,7 @@
 // The text is built from our own month names: `toLocaleDateString("es-CO")` writes «05 oct.», «05 de oct. de» or
 // «sept» depending on the runtime's ICU data (S3). `Intl` is only asked for NUMERIC parts, which are stable.
 
-const SIN_DATO = "—"
+export const SIN_DATO = "—"
 const ZONA = "America/Bogota"
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] as const
 const MESES_LARGOS = [

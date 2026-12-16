@@ -30,7 +30,7 @@ import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyBlock, InlineError } from "@/components/proyectos/ui";
 import { SubirDocumentoDialog } from "@/components/proyectos/ficha/subir-documento-dialog";
-import { fechaInstante } from "@/lib/format/fechas";
+import { SIN_DATO, fechaInstante } from "@/lib/format/fechas";
 import { useCurrentUser } from "@/hooks/kanban";
 import { PROJECT_MEMBER_ROLES, canManageProjects } from "@/lib/permissions";
 import {
@@ -55,34 +55,39 @@ type Origen = ProjectSupport["origen"];
  * Order and wording of each origin: the filter label, the group title and how its supports are added (said once
  * for the first empty group, «Los soportes de…», and shortened for the next ones, «los de…»).
  */
-const GRUPOS: readonly { origen: Origen; filtro: string; titulo: string; primero: string; siguiente: string }[] = [
+const ENLACE_INDICADORES = "Actividades › Indicadores";
+
+/** A piece of the empty-groups explanation: plain text, or the «Actividades › Indicadores» link. */
+type Trozo = string | { enlace: string };
+
+const GRUPOS: readonly { origen: Origen; filtro: string; titulo: string; primero: Trozo[]; siguiente: Trozo[] }[] = [
   {
     origen: "avance",
     filtro: "Entregables",
     titulo: "Soportes de entregables",
-    primero: "Los soportes de entregables se adjuntan al registrar el avance en Actividades",
-    siguiente: "los de entregables, al registrar el avance en Actividades",
+    primero: ["Los soportes de entregables se adjuntan al registrar el avance en Actividades"],
+    siguiente: ["los de entregables, al registrar el avance en Actividades"],
   },
   {
     origen: "gasto",
     filtro: "Gastos",
     titulo: "Soportes de gastos",
-    primero: "Los soportes de gastos se adjuntan al registrar el gasto en Finanzas",
-    siguiente: "los de gastos, al registrar el gasto en Finanzas",
+    primero: ["Los soportes de gastos se adjuntan al registrar el gasto en Finanzas"],
+    siguiente: ["los de gastos, al registrar el gasto en Finanzas"],
   },
   {
     origen: "indicador",
     filtro: "Indicadores",
     titulo: "Soportes de indicadores",
-    primero: "Los soportes de las mediciones se adjuntan desde Actividades › Indicadores",
-    siguiente: "los de las mediciones, desde Actividades › Indicadores",
+    primero: ["Los soportes de las mediciones se adjuntan desde ", { enlace: ENLACE_INDICADORES }],
+    siguiente: ["los de las mediciones, desde ", { enlace: ENLACE_INDICADORES }],
   },
   {
     origen: "proyecto",
     filtro: "Del proyecto",
     titulo: "Documentos del proyecto",
-    primero: "Los del proyecto (convenio, actas de inicio) se suben con «Subir documento»",
-    siguiente: "los del proyecto (convenio, actas de inicio), con «Subir documento»",
+    primero: ["Los del proyecto (convenio, actas de inicio) se suben con «Subir documento»"],
+    siguiente: ["los del proyecto (convenio, actas de inicio), con «Subir documento»"],
   },
 ];
 
@@ -120,41 +125,49 @@ function enumerar(nombres: string[]): string {
 }
 
 /** Who cannot upload reads who does it instead of «Subir documento» (prototype wording). */
-const PROYECTO_SIN_SUBIR = {
-  primero: "Los del proyecto (convenio, actas de inicio) los sube el equipo del proyecto",
-  siguiente: "los del proyecto (convenio, actas de inicio) los sube el equipo del proyecto",
+const PROYECTO_SIN_SUBIR: { primero: Trozo[]; siguiente: Trozo[] } = {
+  primero: ["Los del proyecto (convenio, actas de inicio) los sube el equipo del proyecto"],
+  siguiente: ["los del proyecto (convenio, actas de inicio) los sube el equipo del proyecto"],
 };
 
 /**
  * The explanation of the empty groups, as in the prototype: a bold first sentence naming them and how each one
  * gets its documents; `null` when none is empty. «Subir documento» only for who may use it.
  */
-function explicacionVacios(vacios: typeof GRUPOS, puedeSubir: boolean): { cabeza: string; como: string } | null {
+function explicacionVacios(vacios: typeof GRUPOS, puedeSubir: boolean): { cabeza: string; como: Trozo[] } | null {
   if (vacios.length === 0) return null;
   const nombres = enumerar(vacios.map((grupo) => grupo.filtro));
   const cabeza = `${nombres} ${vacios.length === 1 ? "no tiene" : "no tienen"} documentos.`;
   const frases = vacios.map((grupo) => (grupo.origen === "proyecto" && !puedeSubir ? PROYECTO_SIN_SUBIR : grupo));
-  const como = frases.map((frase, indice) => (indice === 0 ? frase.primero : frase.siguiente)).join("; ");
-  return { cabeza, como: `${como}.` };
+  const como: Trozo[] = [];
+  frases.forEach((frase, indice) => {
+    if (indice > 0) como.push("; ");
+    como.push(...(indice === 0 ? frase.primero : frase.siguiente));
+  });
+  como.push(".");
+  return { cabeza, como };
 }
 
-const ENLACE_INDICADORES = "Actividades › Indicadores";
-
-/** The explanation's text, with «Actividades › Indicadores» as a link to the Actividades tab when it can go there. */
-function ComoSeAgregan({ texto, onVerIndicadores }: { texto: string; onVerIndicadores?: () => void }) {
-  const corte = texto.indexOf(ENLACE_INDICADORES);
-  if (!onVerIndicadores || corte === -1) return <span>{texto}</span>;
+/** The explanation's pieces, with «Actividades › Indicadores» as a link to the Actividades tab when it can go there. */
+function ComoSeAgregan({ texto, onVerIndicadores }: { texto: Trozo[]; onVerIndicadores?: () => void }) {
   return (
     <span>
-      {texto.slice(0, corte)}
-      <button
-        type="button"
-        className="rounded-sm font-medium text-primary underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        onClick={onVerIndicadores}
-      >
-        {ENLACE_INDICADORES}
-      </button>
-      {texto.slice(corte + ENLACE_INDICADORES.length)}
+      {texto.map((trozo, indice) =>
+        typeof trozo === "string" ? (
+          trozo
+        ) : onVerIndicadores ? (
+          <button
+            key={indice}
+            type="button"
+            className="rounded-sm font-medium text-primary underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            onClick={onVerIndicadores}
+          >
+            {trozo.enlace}
+          </button>
+        ) : (
+          trozo.enlace
+        ),
+      )}
     </span>
   );
 }
@@ -248,7 +261,7 @@ export function FichaDocumentos({
           <h3 className="font-display text-[18px] font-bold tracking-[-0.01em] text-ink-950 sm:text-[19px]">
             Documentos del proyecto
           </h3>
-          <HelpHint label="Qué documentos aparecen aquí" className="after:-inset-3">
+          <HelpHint label="Qué documentos aparecen aquí">
             Aquí ves todos los soportes del proyecto. Cada uno se sube desde donde nace: el avance de un entregable, un
             gasto o una medición. Usa «Subir documento» solo para los del proyecto, como el convenio o el acta de inicio.
           </HelpHint>
@@ -449,6 +462,8 @@ function GrupoDocumentos({
           {soportes.map((soporte) => {
             const origenTexto = origenDe(soporte);
             const abrible = puedeAbrir(soporte);
+            const fecha = fechaInstante(soporte.created_at);
+            const conFecha = fecha !== SIN_DATO;
             return (
               <li
                 key={soporte.id}
@@ -474,13 +489,19 @@ function GrupoDocumentos({
                 </span>
                 {/* «Quién · día» in one line on phones; name, then the day below it from `md` (prototype). */}
                 <span data-testid="documento-subio" className="min-w-0 text-[12.5px] text-ink-600">
-                  {soporte.subido_por && (
+                  {soporte.subido_por ? (
                     <>
                       <span className="md:block md:text-ink-800">{soporte.subido_por}</span>
-                      <span className="md:hidden"> · </span>
+                      {conFecha && (
+                        <>
+                          <span className="md:hidden"> · </span>
+                          <span className="md:block">{fecha}</span>
+                        </>
+                      )}
                     </>
+                  ) : (
+                    <span className="md:block">{fecha}</span>
                   )}
-                  <span className="md:block">{fechaInstante(soporte.created_at)}</span>
                 </span>
                 <span className="mt-1 flex items-center gap-2 md:mt-0 md:justify-end">
                   <Button

@@ -114,6 +114,22 @@ describe("FichaDocumentos", () => {
     expect(fila).not.toHaveTextContent("PDF")
   })
 
+  it("leaves the mobile separator out when the upload date is missing (R3-uploader-separator-without-date)", async () => {
+    setup({ soportes: [soporte("s1", "avance", "acta.pdf", { subido_por: "Ana", created_at: "" })] })
+
+    const lista = await screen.findByTestId("documentos-lista")
+    const fila = within(lista).getAllByTestId("documento-fila")[0]
+    expect(within(fila).getByTestId("documento-subio")).toHaveTextContent(/^Ana$/)
+  })
+
+  it("gives the documents help hint the default touch area instead of a custom overlay (R3-documentos-hint-overlay)", async () => {
+    setup()
+
+    const ayuda = await screen.findByRole("button", { name: "Ayuda: Qué documentos aparecen aquí" })
+    expect(ayuda.className).not.toMatch(/after:-inset-3/)
+    expect(ayuda.className).toMatch(/after:-inset-2/)
+  })
+
   it("titles the tab «Documentos del proyecto» and explains it behind an ⓘ", async () => {
     const user = userEvent.setup()
     setup()
