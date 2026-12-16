@@ -7,7 +7,7 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createElement, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { ProjectListRow } from "@/hooks/projects"
+import type { ProjectListRow, ProjectObjective } from "@/hooks/projects"
 import { EstructuraActividades } from "./estructura-actividades"
 
 function createWrapper() {
@@ -80,9 +80,27 @@ const TRANSVERSAL = {
   fuera_de_duracion: false,
 }
 
+const OBJ1: ProjectObjective = {
+  ...STAMP,
+  id: "o1",
+  codigo: "OBJ-1",
+  descripcion: "Fortalecer capacidades",
+  orden: 1,
+}
+const OBJ2: ProjectObjective = {
+  ...STAMP,
+  id: "o2",
+  codigo: "OBJ-2",
+  descripcion: "Medir resultados",
+  orden: 2,
+}
+
 const HINT_TRANSVERSAL = "Las actividades transversales van en «Gestión del proyecto», sin objetivo."
 const HINT_GRUPO_GESTION =
   "Las actividades de «Gestión del proyecto» son transversales y no tienen objetivo."
+const SIN_OBJETIVO = "Elige el objetivo al que se mueve la actividad."
+const HINT_SIN_OBJETIVOS =
+  "Este proyecto todavía no tiene objetivos. Crea uno antes de mover la actividad a Normal."
 
 describe("EstructuraActividades (T12 S6)", () => {
   const fetchMock = vi.fn()
@@ -90,8 +108,14 @@ describe("EstructuraActividades (T12 S6)", () => {
   function setup({
     objetivoId = "o1" as string | null,
     actividades = [NORMAL] as unknown[],
+    objetivos = [OBJ1, OBJ2] as ProjectObjective[],
     canEdit = true,
-  }: { objetivoId?: string | null; actividades?: unknown[]; canEdit?: boolean } = {}) {
+  }: {
+    objetivoId?: string | null
+    actividades?: unknown[]
+    objetivos?: ProjectObjective[]
+    canEdit?: boolean
+  } = {}) {
     fetchMock.mockImplementation((input: unknown, init?: RequestInit) => {
       const url = String(input)
       const method = init?.method ?? "GET"
@@ -103,13 +127,13 @@ describe("EstructuraActividades (T12 S6)", () => {
       if (method === "POST" && url.endsWith("/projects/p1/activities")) {
         return Promise.resolve(jsonResponse({ actividad: TRANSVERSAL }, 201))
       }
-      if (method === "PATCH" && url.endsWith("/projects/p1/activities/a1")) {
+      if (method === "PATCH" && /\/projects\/p1\/activities\/a\d+$/.test(url)) {
         return Promise.resolve(jsonResponse({ actividad: NORMAL }))
       }
       return Promise.resolve(jsonResponse({ ok: true }))
     })
     return render(
-      <EstructuraActividades proyecto={PROYECTO} objetivoId={objetivoId} canEdit={canEdit} />,
+      <EstructuraActividades proyecto={PROYECTO} objetivoId={objetivoId} objetivos={objetivos} canEdit={canEdit} />,
       { wrapper: createWrapper() },
     )
   }
@@ -236,6 +260,63 @@ describe("EstructuraActividades (T12 S6)", () => {
       tipo: "TRANSVERSAL",
       objetivo_id: null,
     })
+  })
+
+  it("moves a transversal from «Gestión del proyecto» to Normal under the chosen objective", async () => {
+    const user = userEvent.setup()
+    setup({ objetivoId: null, actividades: [TRANSVERSAL], objetivos: [OBJ1, OBJ2] })
+
+    await user.click(await screen.findByRole("button", { name: "Editar actividad ACT-9" }))
+    const form = screen.getByRole("form", { name: "Editar actividad ACT-9" })
+    // Al editar sí hay selector de tipo: la transversal puede volver a Normal.
+    expect(within(form).getByRole("combobox", { name: "Tipo" })).toBeInTheDocument()
+    expect(within(form).queryByRole("combobox", { name: "Objetivo" })).not.toBeInTheDocument()
+
+    await user.click(within(form).getByRole("combobox", { name: "Tipo" }))
+    await user.click(await screen.findByRole("option", { name: "Normal" }))
+    expect(within(form).getByRole("combobox", { name: "Objetivo" })).toBeInTheDocument()
+
+    await user.click(within(form).getByRole("combobox", { name: "Objetivo" }))
+    await user.click(await screen.findByRole("option", { name: /OBJ-2/ }))
+    await user.click(within(form).getByRole("button", { name: "Guardar" }))
+
+    await waitFor(() => expect(mutationCall("PATCH", "/activities/a9")).toBeDefined())
+    expect(mutationCall("PATCH", "/activities/a9")?.body).toEqual({
+      codigo: "ACT-9",
+      nombre: "Coordinación",
+      semana_inicio: 1,
+      semana_fin: 12,
+      responsable_id: null,
+      tipo: "NORMAL",
+      objetivo_id: "o2",
+    })
+  })
+
+  it("does not move a transversal to Normal without an objective", async () => {
+    const user = userEvent.setup()
+    setup({ objetivoId: null, actividades: [TRANSVERSAL], objetivos: [OBJ1, OBJ2] })
+
+    await user.click(await screen.findByRole("button", { name: "Editar actividad ACT-9" }))
+    const form = screen.getByRole("form", { name: "Editar actividad ACT-9" })
+    await user.click(within(form).getByRole("combobox", { name: "Tipo" }))
+    await user.click(await screen.findByRole("option", { name: "Normal" }))
+    await user.click(within(form).getByRole("button", { name: "Guardar" }))
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(SIN_OBJETIVO)
+    expect(mutationCall("PATCH", "/activities/a9")).toBeUndefined()
+  })
+
+  it("tells to create an objective first when moving to Normal and the project has none", async () => {
+    const user = userEvent.setup()
+    setup({ objetivoId: null, actividades: [TRANSVERSAL], objetivos: [] })
+
+    await user.click(await screen.findByRole("button", { name: "Editar actividad ACT-9" }))
+    const form = screen.getByRole("form", { name: "Editar actividad ACT-9" })
+    await user.click(within(form).getByRole("combobox", { name: "Tipo" }))
+    await user.click(await screen.findByRole("option", { name: "Normal" }))
+
+    expect(within(form).getByText(HINT_SIN_OBJETIVOS)).toBeInTheDocument()
+    expect(within(form).queryByRole("combobox", { name: "Objetivo" })).not.toBeInTheDocument()
   })
 
   it("leaves tipo out of a patch that does not change it", async () => {
