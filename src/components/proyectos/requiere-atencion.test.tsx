@@ -25,7 +25,7 @@ const RETRASO = { tipo: "alerta_retraso", titulo: "Posible retraso", detalle: "E
 const RUBRO = { tipo: "rubro_sobreejecucion", titulo: "Rubro sobreejecutado", detalle: "R1 supera lo asignado.", rubro_id: "r1" }
 const GASTO = {
   tipo: "gasto_observado",
-  titulo: "Gasto pendiente por revisión",
+  titulo: "Gasto observado",
   detalle: "Compra: supera lo asignado al rubro.",
   gasto_id: "g1",
 }
@@ -271,7 +271,7 @@ describe("RequiereAtencion («Qué falta»)", () => {
     renderCard({ onIrA, onAccion })
 
     const fila = await screen.findByTestId("atencion-gasto_observado")
-    expect(fila).toHaveTextContent("Gasto por revisar")
+    expect(fila).toHaveTextContent("Gasto observado")
     expect(await within(fila).findByText("$ 450.000 · Papelería del Sinú")).toBeInTheDocument()
     expect(fila).toHaveTextContent("Supera lo asignado al rubro R11 · Varios.")
     expect(fila).not.toHaveTextContent(/validarlo|rechazarlo/)

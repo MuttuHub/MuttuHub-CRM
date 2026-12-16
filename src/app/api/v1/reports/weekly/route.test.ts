@@ -85,8 +85,8 @@ beforeEach(() => {
         proyecto.id === "p1"
           ? [
               { tipo: "actividad_atrasada", titulo: "Actividad atrasada", detalle: "A1 Diagnóstico: vencida el 20 oct 2026 con avance 40 %.", actividad_id: "a1" },
-              { tipo: "gasto_observado", titulo: "Gasto pendiente por revisión", detalle: "Compra de refrigerios a Juan Pérez", gasto_id: "g1" },
-              { tipo: "gasto_observado", titulo: "Gasto pendiente por revisión", detalle: "Transporte", gasto_id: "g2" },
+              { tipo: "gasto_observado", titulo: "Gasto observado", detalle: "Compra de refrigerios a Juan Pérez", gasto_id: "g1" },
+              { tipo: "gasto_observado", titulo: "Gasto observado", detalle: "Transporte", gasto_id: "g2" },
               { tipo: "rubro_sobreejecucion", titulo: "Rubro sobreejecutado", detalle: "R01 Personal: ejecutado supera lo asignado.", rubro_id: "r1" },
             ]
           : [],
@@ -189,7 +189,7 @@ describe("GET /api/v1/reports/weekly", () => {
       {
         proyecto: { id: "p1", codigo: "PRY-p1", nombre: "Proyecto p1" },
         items: [
-          { tipo: "gasto_observado", titulo: "Gasto pendiente por revisión", detalle: "2 gastos registrados con observaciones." },
+          { tipo: "gasto_observado", titulo: "Gasto observado", detalle: "2 gastos registrados con observaciones." },
           { tipo: "rubro_sobreejecucion", titulo: "Rubro sobreejecutado", detalle: "R01 Personal: ejecutado supera lo asignado." },
         ],
       },
