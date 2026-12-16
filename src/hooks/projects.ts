@@ -23,6 +23,7 @@ import {
 import type { TipoActividad } from "@/lib/proyectos/actividad";
 import type { TipoModificacion } from "@/lib/proyectos/modificaciones";
 import type { CambioPlan, ResumenPlan } from "@/lib/proyectos/plantilla-cambios";
+import type { Snapshot } from "@/lib/proyectos/versiones";
 import type { AccionEstado } from "@/lib/proyectos/transiciones-estado";
 import { toast } from "sonner";
 import { clientQueryKeys } from "@/hooks/crm";
@@ -341,6 +342,7 @@ export const projectQueryKeys = {
     ["projects", "expense-duplicates", id, query] as const,
   versions: (id: string) => ["projects", "versions", id] as const,
   versionCompare: (id: string, from: string, to: string) => ["projects", "version-compare", id, from, to] as const,
+  versionPlan: (id: string, numero: number) => ["projects", "version-plan", id, numero] as const,
   modifications: (id: string) => ["projects", "modifications", id] as const,
   eligibleOpportunities: ["projects", "eligible-opportunities"] as const,
   // Los catálogos viven fuera de `projects` para que invalidar la lista de
@@ -2912,6 +2914,24 @@ export function useProjectVersionCompare(
       apiGet<ProjectVersionComparison>(
         `/api/v1/projects/${id}/versions/compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
       ),
+  });
+}
+
+export type ProjectVersionPlan = ProjectVersion & {
+  /** The frozen snapshot of that version (schema 1, or schema 2 when it carries the 3.14 structure). */
+  snapshot: Snapshot;
+};
+
+export function useProjectVersionPlan(
+  id: string,
+  numero: number,
+  enabled = true,
+): UseQueryResult<ProjectVersionPlan> {
+  return useQuery({
+    queryKey: projectQueryKeys.versionPlan(id, numero),
+    enabled: id !== "" && enabled,
+    queryFn: async () =>
+      (await apiGet<{ version: ProjectVersionPlan }>(`/api/v1/projects/${id}/versions/${numero}`)).version,
   });
 }
 
