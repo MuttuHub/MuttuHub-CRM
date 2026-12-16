@@ -25,6 +25,7 @@ import {
   toAvanceView,
 } from "@/lib/api/ejecucion";
 import { getSemaforoParametrosV2 } from "@/lib/settings";
+import { loadTecnicoStatus } from "@/lib/api/tecnico";
 import { assertIsoDate, todayInBogota } from "@/lib/proyectos/weeks";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ type RouteContext = { params: Promise<{ id: string; deliverableId: string }> };
 export const FECHA_FUTURA_MESSAGE = "La fecha del avance no puede ser posterior a hoy.";
 export const EXCESO_MESSAGE =
   "La cantidad acumulada supera la meta del entregable. Indica una justificación del exceso.";
+export const ACTIVIDAD_FINALIZADA_MESSAGE = "La actividad ya está finalizada: no admite registrar cantidad.";
 
 export const fechaField = z
   .string({ error: "La fecha es obligatoria." })
@@ -115,9 +117,25 @@ export const POST = withApiErrorHandling(
 
     const entregable = await db.entregable.findFirst({
       where: { id: deliverableId, proyecto_id: id, deleted_at: null },
-      select: { id: true, cantidad_meta: true },
+      select: { id: true, cantidad_meta: true, actividad_id: true },
     });
     if (!entregable) return apiError(ENTREGABLE_NO_EXISTE, 404, "NOT_FOUND");
+
+    // 3.2: a finished activity takes no more «Registrar cantidad». The ficha hides the button; the API
+    // decides it with the same rule (`estadoActividad` at today's corte via the technical status).
+    const parametros = await getSemaforoParametrosV2();
+    if (gate.value.fecha_inicio) {
+      const { actividades } = await loadTecnicoStatus({
+        proyectoId: id,
+        fechaInicio: gate.value.fecha_inicio,
+        corte: todayInBogota(),
+        parametros,
+      });
+      const estado = actividades.find((actividad) => actividad.id === entregable.actividad_id)?.estado;
+      if (estado === "FINALIZADA" || estado === "FINALIZADA_CON_RETRASO") {
+        return apiError(ACTIVIDAD_FINALIZADA_MESSAGE, 409, "INVALID_STATE");
+      }
+    }
 
     if (input.fecha > todayInBogota()) {
       return apiError(FECHA_FUTURA_MESSAGE, 400, "VALIDATION_ERROR");
@@ -125,7 +143,6 @@ export const POST = withApiErrorHandling(
 
     const cantidad = toDecimal2(input.cantidad);
     const justificacion = input.justificacion_exceso && input.justificacion_exceso.length > 0 ? input.justificacion_exceso : null;
-    const parametros = await getSemaforoParametrosV2();
     const requiereMedio = parametros.avance_requiere_medio.valor;
 
     try {

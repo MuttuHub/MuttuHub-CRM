@@ -99,7 +99,8 @@ registry.registerPath({
   description:
     `${WRITE_NOTE} La fecha no puede ser posterior a hoy (400). La suma de avances no anulados no puede superar la ` +
     "meta sin `justificacion_exceso` (400); la verificación y el insert comparten una transacción con bloqueo de fila " +
-    "sobre el entregable. Audita `CREAR avance` en la misma transacción.",
+    "sobre el entregable. Si la actividad del entregable ya está finalizada responde 409 `INVALID_STATE`. Audita " +
+    "`CREAR avance` en la misma transacción.",
   security: [{ sessionCookie: [] }],
   request: {
     params: ProjectDeliverableParams,
