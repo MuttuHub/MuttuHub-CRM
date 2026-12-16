@@ -5,7 +5,8 @@
 
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, ClipboardList, Gauge } from "lucide-react";
 import { useCurrentUser } from "@/hooks/kanban";
 import { Button } from "@/components/ui/button";
@@ -293,7 +294,10 @@ function EjecucionContent({
   onSolicitarModificacion?: () => void;
 }) {
   const [base, setBase] = useState<ProjectBase>("vigente");
-  const [filtro, setFiltro] = useState<Filtro>("porhacer");
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const [filtro, setFiltro] = useState<Filtro>(() => filtroDeUrl(search?.get("filtro") ?? null));
   const tecnicoQuery = useProjectTechnicalStatus(proyecto.id, base);
   const activitiesQuery = useProjectActivities(proyecto.id);
   const objetivosQuery = useProjectObjectives(proyecto.id);
@@ -309,6 +313,17 @@ function EjecucionContent({
   // `useQueries`, solo mientras la sección está montada.
   const deliverables = deliverablesQuery.data ?? [];
   const progreso = useProgresoEntregables(proyecto.id, deliverables);
+
+  // 3.5: el filtro de la Lista se recuerda en `?filtro=`. Se escribe solo cuando el filtro elegido difiere del
+  // que dice la URL: no se toca al montar con los valores por defecto ni con un valor desconocido (que cae al
+  // default). El Tablero no usa este filtro: muestra todas.
+  const filtroEnUrl = filtroDeUrl(search?.get("filtro") ?? null);
+  useEffect(() => {
+    if (!lista || filtro === filtroEnUrl) return;
+    const params = new URLSearchParams(search?.toString() ?? "");
+    params.set("filtro", filtro);
+    router.replace(`${pathname ?? ""}?${params.toString()}`, { scroll: false });
+  }, [filtro, filtroEnUrl, lista, pathname, router, search]);
 
   // A Tablero card asks for one activity: when the filter hides it, show «Todas» (once per request).
   const [enfoqueFiltrado, setEnfoqueFiltrado] = useState<string | null>(null);
@@ -430,6 +445,11 @@ function EjecucionContent({
 }
 
 type Filtro = "porhacer" | "finalizadas" | "todas";
+
+/** `?filtro=` (3.5): absent or unknown values fall back to «Por hacer» without rewriting the URL. */
+function filtroDeUrl(valor: string | null): Filtro {
+  return valor === "finalizadas" || valor === "todas" ? valor : "porhacer";
+}
 
 /** «Por hacer» = No iniciada or En curso; «Finalizadas» = Finalizada or Finalizada con retraso. */
 function grupoDe(estado: EstadoActividad | undefined): Filtro | null {
