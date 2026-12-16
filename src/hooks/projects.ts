@@ -13,10 +13,13 @@
 
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQueries,
   useQuery,
   useQueryClient,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
@@ -120,8 +123,9 @@ export type ProjectAuditEntry = {
   lote_id: string | null;
 };
 
-type ProjectAuditResponse = {
+export type ProjectAuditResponse = {
   historial: ProjectAuditEntry[];
+  nextCursor: string | null;
 };
 
 /* ── DTO: equipo del proyecto (E-07) ────────────────────────────────────── */
@@ -424,14 +428,18 @@ export function useProjectExpenseChanges(id: string, periodo: string, enabled = 
   });
 }
 
-export function useProjectAudit(id: string): UseQueryResult<ProjectAuditEntry[]> {
-  return useQuery({
+export function useProjectAudit(
+  id: string,
+): UseInfiniteQueryResult<InfiniteData<ProjectAuditResponse, string | null>, Error> {
+  return useInfiniteQuery({
     queryKey: projectQueryKeys.audit(id),
     enabled: id !== "",
-    queryFn: async () => {
-      const res = await apiGet<ProjectAuditResponse>(`/api/v1/projects/${id}/audit`);
-      return res.historial;
+    queryFn: ({ pageParam }) => {
+      const qs = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : "";
+      return apiGet<ProjectAuditResponse>(`/api/v1/projects/${id}/audit${qs}`);
     },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 }
 

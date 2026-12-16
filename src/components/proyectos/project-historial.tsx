@@ -7,6 +7,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
+import { LoaderCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HelpHint } from "@/components/ui/help-hint";
@@ -76,10 +77,30 @@ export function ProjectHistorial({
   const presupuesto = useProjectBudget(proyecto.id).data;
   const [filtro, setFiltro] = useState<Filtro>("todo");
   const [persona, setPersona] = useState("");
+  const [moreError, setMoreError] = useState<string | null>(null);
+  // Defensive `?? []`: older test harnesses mock a flat `data` for this hook.
+  const entradas = useMemo(
+    () => (query.data?.pages ?? []).flatMap((page) => page.historial),
+    [query.data],
+  );
+  const hasMore = query.hasNextPage ?? false;
+
+  async function loadMore() {
+    setMoreError(null);
+    try {
+      await query.fetchNextPage();
+    } catch (err) {
+      setMoreError(
+        err instanceof Error
+          ? err.message
+          : "No pudimos cargar más movimientos. Inténtalo de nuevo.",
+      );
+    }
+  }
 
   const ctx = useMemo<ContextoFrases>(
     () =>
-      contextoDeEntradas(query.data ?? [], {
+      contextoDeEntradas(entradas, {
         actividades: new Map(lista<{ id: string; codigo: string }>(actividades).map((a) => [a.id, a.codigo])),
         entregables: new Map(lista<{ id: string; codigo: string }>(entregables).map((e) => [e.id, e.codigo])),
         indicadores: new Map(lista<{ id: string; codigo: string }>(indicadores).map((i) => [i.id, i.codigo])),
@@ -91,11 +112,11 @@ export function ProjectHistorial({
         ),
         tiposModificacion: TIPO_MODIFICACION_LABEL,
       }),
-    [query.data, actividades, entregables, indicadores, presupuesto],
+    [entradas, actividades, entregables, indicadores, presupuesto],
   );
 
   const pasos = useMemo<Paso[]>(() => {
-    const legibles = pasosLegibles(query.data ?? [], nombresDelProyecto(proyecto));
+    const legibles = pasosLegibles(entradas, nombresDelProyecto(proyecto));
     return legibles
       .map((paso) => {
         const filas = paso.entradas.map(({ entry, cambio }) => ({ entry, cambio, frase: describirEntrada(entry, ctx) }));
@@ -110,7 +131,7 @@ export function ProjectHistorial({
         };
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [query.data, proyecto, ctx]);
+  }, [entradas, proyecto, ctx]);
 
   const personas = useMemo(() => [...new Set(pasos.map((paso) => paso.quien))].sort((a, b) => a.localeCompare(b)), [pasos]);
   const visibles = pasos.filter(
@@ -162,6 +183,31 @@ export function ProjectHistorial({
               {dias.map((dia) => (
                 <Dia key={dia.clave} clave={dia.clave} pasos={dia.pasos} ctx={ctx} onIrA={onIrA} />
               ))}
+            </div>
+          )}
+          {(hasMore || moreError) && (
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {moreError && (
+                <p role="alert" className="text-[12.5px] font-medium text-destructivo">
+                  {moreError}
+                </p>
+              )}
+              {hasMore && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={query.isFetchingNextPage}
+                  onClick={() => void loadMore()}
+                  className="px-4 font-semibold"
+                >
+                  {query.isFetchingNextPage ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : (
+                    <Plus className="size-4" strokeWidth={2} />
+                  )}
+                  Cargar más
+                </Button>
+              )}
             </div>
           )}
         </>

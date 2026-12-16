@@ -24,7 +24,9 @@ import {
   PROJECT_AUDIT_LIMIT,
   PROJECT_AUDIT_ORDER_BY,
   PROJECT_AUDIT_SELECT,
+  encodeProjectAuditCursor,
   listProjectAudit,
+  parseProjectAuditCursor,
   toProjectAuditEntry,
   type ProjectAuditRow,
 } from "./project-audit";
@@ -73,12 +75,39 @@ describe("toProjectAuditEntry", () => {
   });
 });
 
+describe("project audit cursor", () => {
+  it("encodes { created_at, id } as base64url JSON and parses it back", () => {
+    const raw = encodeProjectAuditCursor({ created_at: new Date("2026-10-06T20:39:51.751Z"), id: "aud-1" });
+
+    expect(JSON.parse(Buffer.from(raw, "base64url").toString("utf8"))).toEqual({
+      created_at: "2026-10-06T20:39:51.751Z",
+      id: "aud-1",
+    });
+    expect(parseProjectAuditCursor(raw)).toEqual({
+      created_at: "2026-10-06T20:39:51.751Z",
+      id: "aud-1",
+    });
+  });
+
+  it("rejects unparseable, incomplete or invalid-date cursors", () => {
+    const encode = (value: unknown) => Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
+
+    expect(parseProjectAuditCursor("not-a-cursor")).toBeNull();
+    expect(parseProjectAuditCursor("")).toBeNull();
+    expect(parseProjectAuditCursor(encode({ id: "aud-1" }))).toBeNull();
+    expect(parseProjectAuditCursor(encode({ created_at: "2026-10-06T20:39:51.751Z" }))).toBeNull();
+    expect(parseProjectAuditCursor(encode({ created_at: "no-es-fecha", id: "aud-1" }))).toBeNull();
+    expect(parseProjectAuditCursor(encode({ created_at: "2026-10-06T20:39:51.751Z", id: "" }))).toBeNull();
+    expect(parseProjectAuditCursor(encode(["2026-10-06T20:39:51.751Z", "aud-1"]))).toBeNull();
+  });
+});
+
 describe("listProjectAudit", () => {
   it("filters by proyecto_id and pages newest-first with the id tiebreaker", async () => {
     vi.mocked(db.auditoriaCambio.findMany).mockResolvedValue([]);
     vi.mocked(db.usuario.findMany).mockResolvedValue([]);
 
-    await listProjectAudit("pry-1");
+    const page = await listProjectAudit("pry-1");
 
     expect(db.auditoriaCambio.findMany).toHaveBeenCalledWith({
       where: { proyecto_id: "pry-1" },
@@ -86,7 +115,7 @@ describe("listProjectAudit", () => {
         { created_at: "desc" },
         { id: "desc" },
       ],
-      take: PROJECT_AUDIT_LIMIT,
+      take: PROJECT_AUDIT_LIMIT + 1,
       select: PROJECT_AUDIT_SELECT,
     });
     // The cap is the OpenAPI-documented bound, not a magic number in the route.
@@ -95,6 +124,97 @@ describe("listProjectAudit", () => {
       { created_at: "desc" },
       { id: "desc" },
     ]);
+    expect(page).toEqual({ historial: [], nextCursor: null });
+  });
+
+  it("returns the first page capped at PROJECT_AUDIT_LIMIT with nextCursor from its last row", async () => {
+    const rows = Array.from({ length: PROJECT_AUDIT_LIMIT + 1 }, (_, i) =>
+      row({
+        id: `aud-${String(i).padStart(3, "0")}`,
+        created_at: new Date(Date.UTC(2026, 9, 6, 20, 39, 51, 751) - i * 1000),
+      }),
+    );
+    vi.mocked(db.auditoriaCambio.findMany).mockResolvedValue(rows as never);
+    vi.mocked(db.usuario.findMany).mockResolvedValue([
+      { id: "user-1", nombre: "Ana Pérez" },
+    ] as never);
+
+    const page = await listProjectAudit("pry-1");
+
+    expect(page.historial).toHaveLength(PROJECT_AUDIT_LIMIT);
+    expect(page.historial[0]!.id).toBe("aud-000");
+    expect(page.historial[PROJECT_AUDIT_LIMIT - 1]!.id).toBe("aud-099");
+    expect(page.nextCursor).not.toBeNull();
+    expect(parseProjectAuditCursor(page.nextCursor!)).toEqual({
+      created_at: rows[PROJECT_AUDIT_LIMIT - 1]!.created_at.toISOString(),
+      id: rows[PROJECT_AUDIT_LIMIT - 1]!.id,
+    });
+  });
+
+  it("returns nextCursor null on a last page with PROJECT_AUDIT_LIMIT rows or fewer", async () => {
+    const rows = Array.from({ length: PROJECT_AUDIT_LIMIT }, (_, i) =>
+      row({ id: `aud-${String(i).padStart(3, "0")}` }),
+    );
+    vi.mocked(db.auditoriaCambio.findMany).mockResolvedValue(rows as never);
+    vi.mocked(db.usuario.findMany).mockResolvedValue([] as never);
+
+    const page = await listProjectAudit("pry-1");
+
+    expect(page.historial).toHaveLength(PROJECT_AUDIT_LIMIT);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it("continues strictly after the cursor in the same order on a next page", async () => {
+    const cursor = {
+      created_at: "2026-10-06T20:39:51.751Z",
+      id: "aud-100",
+    };
+    vi.mocked(db.auditoriaCambio.findMany).mockResolvedValue([
+      row({ id: "aud-099", created_at: new Date(cursor.created_at) }),
+    ] as never);
+    vi.mocked(db.usuario.findMany).mockResolvedValue([] as never);
+
+    const page = await listProjectAudit("pry-1", cursor);
+
+    expect(db.auditoriaCambio.findMany).toHaveBeenCalledWith({
+      where: {
+        proyecto_id: "pry-1",
+        OR: [
+          { created_at: { lt: new Date(cursor.created_at) } },
+          { created_at: new Date(cursor.created_at), id: { lt: cursor.id } },
+        ],
+      },
+      orderBy: [
+        { created_at: "desc" },
+        { id: "desc" },
+      ],
+      take: PROJECT_AUDIT_LIMIT + 1,
+      select: PROJECT_AUDIT_SELECT,
+    });
+    expect(page.historial.map((entry) => entry.id)).toEqual(["aud-099"]);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it("breaks a created_at tie strictly by id after the cursor", async () => {
+    const shared = "2026-10-06T20:39:51.751Z";
+    const cursor = { created_at: shared, id: "aud-2" };
+    vi.mocked(db.auditoriaCambio.findMany).mockResolvedValue([
+      row({ id: "aud-1", created_at: new Date(shared) }),
+    ] as never);
+    vi.mocked(db.usuario.findMany).mockResolvedValue([] as never);
+
+    const page = await listProjectAudit("pry-1", cursor);
+
+    const arg = vi.mocked(db.auditoriaCambio.findMany).mock.calls[0]![0]!;
+    expect(arg.where).toEqual({
+      proyecto_id: "pry-1",
+      OR: [
+        { created_at: { lt: new Date(shared) } },
+        { created_at: new Date(shared), id: { lt: "aud-2" } },
+      ],
+    });
+    // The equal-timestamp row with a smaller id is still reachable (not skipped by a created_at < only filter).
+    expect(page.historial.map((entry) => entry.id)).toEqual(["aud-1"]);
   });
 
   it("resolves the distinct actor ids in a second query and maps every row", async () => {
@@ -108,7 +228,7 @@ describe("listProjectAudit", () => {
       { id: "user-2", nombre: "Laura Gómez" },
     ] as never);
 
-    const historial = await listProjectAudit("pry-1");
+    const { historial } = await listProjectAudit("pry-1");
 
     expect(db.usuario.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["user-1", "user-2"] } },
@@ -127,7 +247,7 @@ describe("listProjectAudit", () => {
     ] as never);
     vi.mocked(db.usuario.findMany).mockResolvedValue([] as never);
 
-    const historial = await listProjectAudit("pry-1");
+    const { historial } = await listProjectAudit("pry-1");
 
     expect(historial).toHaveLength(1);
     expect(historial[0]!.usuario_nombre).toBeNull();
@@ -137,7 +257,7 @@ describe("listProjectAudit", () => {
   it("does not run the actor query when the project has no rows", async () => {
     vi.mocked(db.auditoriaCambio.findMany).mockResolvedValue([] as never);
 
-    await expect(listProjectAudit("pry-1")).resolves.toEqual([]);
+    await expect(listProjectAudit("pry-1")).resolves.toEqual({ historial: [], nextCursor: null });
     expect(db.usuario.findMany).not.toHaveBeenCalled();
   });
 });

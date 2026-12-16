@@ -16,9 +16,12 @@
  *    same composite order the v1 audit endpoint already uses
  *    (`src/app/api/v1/auditoria/route.ts`).
  *
- * 2. Bounded read. The ledger is append-only and grows forever, so the reader
- *    caps the page at `PROJECT_AUDIT_LIMIT` rows, newest first. The cap is part
- *    of the OpenAPI description, never a silent truncation.
+ * 2. Bounded read + keyset pagination. The ledger is append-only and grows
+ *    forever, so the reader caps each page at `PROJECT_AUDIT_LIMIT` rows,
+ *    newest first, and reports whether another page exists through an opaque
+ *    `nextCursor`. The cap is part of the OpenAPI description, never a silent
+ *    truncation. The cursor encodes `{ created_at, id }` exactly so a page
+ *    boundary on a shared `created_at` neither skips nor repeats a row.
  *
  * Actor names cannot come from a relation: `usuario_id` has no FK on purpose,
  * so the ledger survives a deleted user. The name is resolved in a SECOND
@@ -121,15 +124,79 @@ async function resolveProjectAuditActors(
   return new Map(usuarios.map((usuario) => [usuario.id, usuario.nombre]));
 }
 
+/**
+ * Keyset position of the last row of a page: the `(created_at, id)` pair the
+ * next page continues strictly after. Serialized as base64url JSON so the
+ * transport stays opaque without a second encoding table.
+ */
+export type ProjectAuditCursor = {
+  created_at: string;
+  id: string;
+};
+
+export type ProjectAuditPage = {
+  historial: ProjectAuditEntry[];
+  nextCursor: string | null;
+};
+
+export function encodeProjectAuditCursor(row: { created_at: Date | string; id: string }): string {
+  const created_at =
+    typeof row.created_at === "string" ? row.created_at : row.created_at.toISOString();
+  return Buffer.from(JSON.stringify({ created_at, id: row.id }), "utf8").toString("base64url");
+}
+
+/** Reverse of `encodeProjectAuditCursor`, or null when the input is not a valid cursor. */
+export function parseProjectAuditCursor(raw: string): ProjectAuditCursor | null {
+  if (!raw) return null;
+  try {
+    const decoded = Buffer.from(raw, "base64url").toString("utf8");
+    const parsed: unknown = JSON.parse(decoded);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+    const { created_at, id } = parsed as Record<string, unknown>;
+    if (typeof created_at !== "string" || typeof id !== "string" || id === "") return null;
+    if (Number.isNaN(new Date(created_at).getTime())) return null;
+    return { created_at, id };
+  } catch {
+    return null;
+  }
+}
+
+/** `where` of the history read: the project the caller may read, and the keyset boundary when paging. */
+function projectAuditPageWhere(
+  proyectoId: string,
+  cursor?: ProjectAuditCursor | null,
+): Prisma.AuditoriaCambioWhereInput {
+  if (!cursor) return projectAuditWhere(proyectoId);
+  const created_at = new Date(cursor.created_at);
+  return {
+    ...projectAuditWhere(proyectoId),
+    OR: [
+      { created_at: { lt: created_at } },
+      { created_at, id: { lt: cursor.id } },
+    ],
+  };
+}
+
 /** Newest-first, capped history of one project with actor names resolved. */
-export async function listProjectAudit(proyectoId: string): Promise<ProjectAuditEntry[]> {
+export async function listProjectAudit(
+  proyectoId: string,
+  cursor?: ProjectAuditCursor | null,
+): Promise<ProjectAuditPage> {
   const rows = await db.auditoriaCambio.findMany({
-    where: projectAuditWhere(proyectoId),
+    where: projectAuditPageWhere(proyectoId, cursor),
     orderBy: PROJECT_AUDIT_ORDER_BY,
-    take: PROJECT_AUDIT_LIMIT,
+    take: PROJECT_AUDIT_LIMIT + 1,
     select: PROJECT_AUDIT_SELECT,
   });
 
-  const actores = await resolveProjectAuditActors(rows);
-  return rows.map((row) => toProjectAuditEntry(row, actores.get(row.usuario_id) ?? null));
+  const hasMore = rows.length > PROJECT_AUDIT_LIMIT;
+  const pageRows = hasMore ? rows.slice(0, PROJECT_AUDIT_LIMIT) : rows;
+  const actores = await resolveProjectAuditActors(pageRows);
+  const historial = pageRows.map((row) =>
+    toProjectAuditEntry(row, actores.get(row.usuario_id) ?? null),
+  );
+  const nextCursor = hasMore
+    ? encodeProjectAuditCursor(pageRows[pageRows.length - 1]!)
+    : null;
+  return { historial, nextCursor };
 }
