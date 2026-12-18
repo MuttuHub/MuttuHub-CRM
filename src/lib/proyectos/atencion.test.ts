@@ -106,11 +106,29 @@ describe("construirAtencion", () => {
       expect(items[0]).toMatchObject({ avance_id: "av1", titulo: "Avance sin soporte" })
     })
 
-    it("writes the avance date as a readable calendar date, never ISO", () => {
+    it("titles it with the readable date and the activity code and name", () => {
+      const items = construirAtencion(
+        input({
+          avances: [
+            {
+              id: "av1",
+              entregable_id: "e1",
+              fecha: "2026-02-10",
+              tiene_soporte: false,
+              actividad: { codigo: "1.2", nombre: "Talleres de formación." },
+            },
+          ],
+        }),
+      )
+      expect(items[0].detalle).toBe("Avance del 10 feb 2026 · 1.2 Talleres de formación: sin soporte adjunto.")
+      expect(items[0].detalle).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    })
+
+    it("writes the avance date as a readable calendar date and keeps the old text without activity", () => {
       const items = construirAtencion(
         input({ avances: [{ id: "av1", entregable_id: "e1", fecha: "2026-02-10", tiene_soporte: false }] }),
       )
-      expect(items[0].detalle).toMatch(/^Avance del 10 feb 2026 sin soporte adjunto\.$/)
+      expect(items[0].detalle).toBe("Avance del 10 feb 2026 sin soporte adjunto.")
       expect(items[0].detalle).not.toMatch(/\d{4}-\d{2}-\d{2}/)
     })
 
