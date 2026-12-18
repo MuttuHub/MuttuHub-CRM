@@ -21,10 +21,27 @@ vi.mock("@/components/proyectos/project-versiones", () => ({
   ),
 }))
 vi.mock("@/components/proyectos/project-historial", () => ({
-  ProjectHistorial: ({ onIrA }: { onIrA?: (tab: string) => void }) => (
+  ProjectHistorial: ({
+    onIrA,
+    onVerVersiones,
+    onVerSolicitudes,
+  }: {
+    onIrA?: (tab: string) => void
+    onVerVersiones?: () => void
+    onVerSolicitudes?: () => void
+  }) => (
     <div data-testid="segmento-auditoria">
       <button type="button" onClick={() => onIrA?.("actividades")}>
         Ir a actividades
+      </button>
+      <button type="button" onClick={() => onIrA?.("documentos")}>
+        Ir a documentos
+      </button>
+      <button type="button" onClick={onVerVersiones}>
+        Ir a versiones
+      </button>
+      <button type="button" onClick={onVerSolicitudes}>
+        Ir a solicitudes
       </button>
     </div>
   ),
@@ -198,5 +215,21 @@ describe("FichaHistorial", () => {
 
     await user.click(screen.getByRole("button", { name: "Ir a actividades" }))
     expect(onIrA).toHaveBeenCalledWith("actividades")
+    await user.click(screen.getByRole("button", { name: "Ir a documentos" }))
+    expect(onIrA).toHaveBeenCalledWith("documentos")
+  })
+
+  it("switches to Versiones and Solicitudes from the change log's links (H7)", async () => {
+    const user = userEvent.setup()
+    render(<FichaHistorial proyecto={PROYECTO} />)
+
+    await user.click(screen.getByRole("button", { name: "Ir a versiones" }))
+    expect(tab(/^Versiones del plan$/)).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByTestId("segmento-versiones")).toBeInTheDocument()
+
+    await user.click(tab(/^Registro de cambios$/))
+    await user.click(screen.getByRole("button", { name: "Ir a solicitudes" }))
+    expect(tab(/^Solicitudes de modificación$/)).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByTestId("segmento-modificaciones")).toBeInTheDocument()
   })
 })
