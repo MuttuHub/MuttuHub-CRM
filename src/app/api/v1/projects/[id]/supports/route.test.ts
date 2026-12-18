@@ -118,12 +118,53 @@ describe("GET /projects/:id/supports", () => {
     expect(vi.mocked(db.soporteProyecto.findMany).mock.lastCall?.[0]?.where).not.toHaveProperty("gasto_id");
   });
 
-  it("never exposes the link of an expense support", async () => {
+  it("never exposes the link of an expense support and carries its status and overspend flag", async () => {
     vi.mocked(db.soporteProyecto.findMany).mockResolvedValue([
-      { ...base, id: "s-3", nombre: "Factura", gasto_id: "g-1", url_externa: "https://x.test/f", gasto: { numero_documento: "F-9", descripcion: "Software" } },
+      {
+        ...base,
+        id: "s-3",
+        nombre: "Factura",
+        gasto_id: "g-1",
+        url_externa: "https://x.test/f",
+        gasto: { numero_documento: "F-9", descripcion: "Software", estado: "RECHAZADO", alerta_sobregasto: true },
+      },
     ] as never);
     const { soportes } = await (await GET(get(), ctx)).json();
-    expect(soportes[0]).toMatchObject({ origen: "gasto", origen_id: "g-1", vinculo: "Gasto F-9 · Software", url_externa: null });
+    expect(soportes[0]).toMatchObject({
+      origen: "gasto",
+      origen_id: "g-1",
+      vinculo: "Gasto F-9 · Software",
+      url_externa: null,
+      gasto_estado: "RECHAZADO",
+      gasto_supera: true,
+    });
+    expect(vi.mocked(db.soporteProyecto.findMany).mock.lastCall?.[0]?.include?.gasto).toMatchObject({
+      select: expect.objectContaining({ estado: true, alerta_sobregasto: true }),
+    });
+  });
+
+  it("exposes expense status and overspend only for expense supports (null and false otherwise)", async () => {
+    vi.mocked(db.soporteProyecto.findMany).mockResolvedValue([
+      {
+        ...base,
+        id: "s-5",
+        nombre: "Factura normal",
+        gasto_id: "g-2",
+        gasto: { numero_documento: "F-10", descripcion: "Software", estado: "REGISTRADO", alerta_sobregasto: true },
+      },
+      {
+        ...base,
+        id: "s-6",
+        nombre: "Acta",
+        avance_id: "av-2",
+        avance: { entregable: { codigo: "E2", descripcion: "Taller" } },
+      },
+    ] as never);
+
+    const { soportes } = await (await GET(get(), ctx)).json();
+
+    expect(soportes[0]).toMatchObject({ origen: "gasto", gasto_estado: "REGISTRADO", gasto_supera: true });
+    expect(soportes[1]).toMatchObject({ origen: "avance", gasto_estado: null, gasto_supera: false });
   });
 });
 

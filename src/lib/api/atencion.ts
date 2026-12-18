@@ -114,7 +114,14 @@ export async function cargarAtencion(input: {
       }),
       db.avanceEntregable.findMany({
         where: { proyecto_id: proyectoId, anulado_at: null, fecha: { lte: hasta } },
-        select: { id: true, entregable_id: true, fecha: true, cantidad: true, created_at: true },
+        select: {
+          id: true,
+          entregable_id: true,
+          fecha: true,
+          cantidad: true,
+          created_at: true,
+          entregable: { select: { actividad: { select: { codigo: true, nombre: true } } } },
+        },
       }),
       // AJ-07: the same reports the technical semáforo reads, so an activity that reported its
       // progress is not listed as overdue with the progress of its deliverables alone.
@@ -191,6 +198,7 @@ export async function cargarAtencion(input: {
     entregable_id: avance.entregable_id,
     fecha: isoDate(avance.fecha),
     tiene_soporte: (medios.get(avance.id) ?? 0) > 0,
+    actividad: avance.entregable?.actividad ?? null,
   }));
 
   const indicadoresInput: AtencionIndicadorInput[] = indicadores.map((indicador) => ({

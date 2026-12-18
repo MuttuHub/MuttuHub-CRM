@@ -75,6 +75,8 @@ export type AtencionAvanceInput = {
   entregable_id: string
   fecha: IsoDate
   tiene_soporte: boolean
+  /** Activity of the deliverable, for the row title; absent or null keeps the date-only copy. */
+  actividad?: { codigo: string; nombre: string } | null
 }
 
 export type AtencionIndicadorInput = {
@@ -232,10 +234,13 @@ export function construirAtencion(input: AtencionInput): AtencionItem[] {
 
   for (const avance of input.avances) {
     if (!avance.tiene_soporte) {
+      const actividad = avance.actividad
       items.push({
         tipo: "avance_sin_soporte",
         titulo: ATENCION_TITULO.avance_sin_soporte,
-        detalle: `Avance del ${fechaLegible(avance.fecha)} sin soporte adjunto.`,
+        detalle: actividad
+          ? `Avance del ${fechaLegible(avance.fecha)} · ${actividad.codigo} ${sinPuntoFinal(actividad.nombre)}: sin soporte adjunto.`
+          : `Avance del ${fechaLegible(avance.fecha)} sin soporte adjunto.`,
         avance_id: avance.id,
       })
     }

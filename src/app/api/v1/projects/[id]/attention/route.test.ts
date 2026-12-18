@@ -88,6 +88,30 @@ describe("GET projects/:id/attention", () => {
     expect(body.items[0].titulo).toBe("Posible retraso")
   })
 
+  it("titles an unsupported avance with its activity code and name", async () => {
+    vi.mocked(db.avanceEntregable.findMany).mockResolvedValueOnce([
+      {
+        id: "av1",
+        entregable_id: "e1",
+        fecha: new Date("2026-02-01T00:00:00.000Z"),
+        cantidad: { toString: () => "5" },
+        created_at: new Date("2026-02-01T12:00:00.000Z"),
+        entregable: { actividad: { codigo: "A-01", nombre: "Actividad 1" } },
+      },
+    ] as never)
+
+    const body = await (await GET(get(), ctx)).json()
+
+    expect(body.items).toEqual([
+      expect.objectContaining({
+        tipo: "avance_sin_soporte",
+        titulo: "Avance sin soporte",
+        detalle: "Avance del 01 feb 2026 · A-01 Actividad 1: sin soporte adjunto.",
+        avance_id: "av1",
+      }),
+    ])
+  })
+
   it("lists the project's pending modification requests for whoever reads the ficha (AJ-09)", async () => {
     vi.mocked(db.solicitudModificacion.findMany).mockResolvedValueOnce([
       {

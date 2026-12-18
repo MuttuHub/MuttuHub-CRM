@@ -26,6 +26,8 @@ import {
 import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusChip } from "@/components/ui/status-chip";
+import type { UiTone } from "@/lib/catalogs";
 import { errorMessage } from "@/components/proyectos/estructura-ui";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyBlock, InlineError } from "@/components/proyectos/ui";
@@ -111,6 +113,14 @@ function origenDe(soporte: ProjectSupport): { principal: string; detalle: string
   if (soporte.origen === "avance") return { principal: `Entregable ${soporte.vinculo}`, detalle: null };
   if (soporte.origen === "indicador") return { principal: `Indicador ${soporte.vinculo}`, detalle: null };
   return { principal: soporte.vinculo, detalle: null };
+}
+
+/** D7: expense supports show either «Gasto rechazado» or «Supera lo asignado»; the rest show nothing. */
+function estadoDe(soporte: ProjectSupport): { texto: string; tone: UiTone } | null {
+  if (soporte.origen !== "gasto") return null;
+  if (soporte.gasto_estado === "RECHAZADO") return { texto: "Gasto rechazado", tone: "destructivo" };
+  if (soporte.gasto_supera) return { texto: "Supera lo asignado", tone: "alerta" };
+  return null;
 }
 
 /** «A», «A y B», «A, B y C». */
@@ -430,7 +440,8 @@ function GrupoDocumentos({
   onAbrir: (soporte: ProjectSupport) => void;
   onEliminar: (soporte: ProjectSupport) => void;
 }) {
-  const COLUMNAS = "md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-center md:gap-4";
+  const COLUMNAS =
+    "md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-4";
   return (
     <section data-testid={`documentos-grupo-${origen}`}>
       <h4 className="text-[14.5px] font-bold text-ink-900">{titulo}</h4>
@@ -442,12 +453,14 @@ function GrupoDocumentos({
         >
           <span>Documento</span>
           <span>De dónde viene</span>
+          <span>Estado</span>
           <span>Subió</span>
           <span className="w-24" />
         </div>
         <ul className="flex flex-col gap-2 md:gap-0 md:divide-y md:divide-border">
           {soportes.map((soporte) => {
             const origenTexto = origenDe(soporte);
+            const estado = estadoDe(soporte);
             const abrible = puedeAbrir(soporte);
             return (
               <li
@@ -470,6 +483,13 @@ function GrupoDocumentos({
                       <span className="block font-medium text-ink-800">{origenTexto.principal}</span>
                       {origenTexto.detalle && <span className="block text-ink-500">{origenTexto.detalle}</span>}
                     </>
+                  )}
+                </span>
+                <span data-testid="documento-estado" className={estado ? "min-w-0" : "hidden min-w-0 md:block"}>
+                  {estado && (
+                    <StatusChip dot={false} tone={estado.tone}>
+                      {estado.texto}
+                    </StatusChip>
                   )}
                 </span>
                 {/* «Quién · día» in one line on phones; name, then the day below it from `md` (prototype). */}
