@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-15 · `main` en `d8fd939c`
+**Corte:** 2026-12-16 · `main` en `0c4ac71a`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -31,7 +31,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 
 | # | Qué | Origen |
 |---|---|---|
-| 3.1 | Puntos de la ficha que esperan API: R5, F10, F11, D6, D7, H7, H9 (F4 sale por la decisión 7 de la PO) | `odd/tasks/proyectos-redisenio-ui.md` |
+| 3.1 | Puntos de la ficha que esperan API: R5, F10, F11, D6, D7, H7, H9 (F4 sale por la decisión 7 de la PO) | **Hecho** en parte (#280, `c00ed0b8`, `0191e517`; ids de `docs/archive/ux-crm-2026-11/t10-diferencias-prototipo.md`): R5 (el avance sin soporte se titula «Avance del {fecha} · {código} {actividad}: sin soporte adjunto.», con la actividad cargada en la API de atención) y D7 (columna «Estado» en Documentos con «Gasto rechazado» y «Supera lo asignado»; `/supports` expone `gasto_estado` y `gasto_supera`). Resueltos: H9 con #278 («Ver el plan» y «Comparar con la original» en Versiones) y F11, obsoleto por AJ-08 (ya no existe paso de validación de gastos). Quedan abiertos: F10 (vista previa del soporte, compartida con 3.5) y D6/H7 para un PR siguiente |
 | 3.2 | «Ver el plan» de una versión; la API acepta «Registrar cantidad» en una actividad terminada | `odd/tasks/proyectos-redisenio-ui.md:163` |
 | 3.3 | T15: ítems S/M sin hacer (R1, R3, R4, R7, R10, A1, A2, A5, A7, F1, F8, F9, F12, F13, H4, H5, H8, H10, H11) y revisar los diálogos de T9 a 390 px | `odd/tasks/proyectos-redisenio-ui.md:150-152` |
 | 3.4 | Advertencias de revisión abiertas: fechaCorta-name-shadow, documentos-hint-overlay, R2-001, uploader-separator, doc-any-role | `odd/tasks/proyectos-redisenio-ui.md:179` |
