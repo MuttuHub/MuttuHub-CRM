@@ -31,6 +31,7 @@ import type { EstadoActividad, Tendencia } from "@/lib/proyectos/avance";
 import type { ReportePlantilla } from "@/lib/proyectos/plantilla-reporte";
 import type {
   AccionAuditoria,
+  EstadoGasto,
   EstadoProyecto,
   OrigenProyecto,
   RolUsuario,
@@ -2276,6 +2277,10 @@ export type ProjectSupport = {
   origen: "avance" | "indicador" | "gasto" | "proyecto";
   origen_id: string | null;
   vinculo: string | null;
+  /** Estado of the owning expense (D7); null for any other origin. */
+  gasto_estado: EstadoGasto | null;
+  /** Whether the owning expense exceeds its assignment (D7); false for any other origin. */
+  gasto_supera: boolean;
   url_externa: string | null;
   subido_por: string | null;
   /** Uploader id: the ficha uses it to decide who may delete their own project documents. */
