@@ -12,7 +12,7 @@ import { apiError } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
 import { canReadProject, loadProjectScoped } from "@/lib/api/projects";
-import { listProjectAudit } from "@/lib/api/project-audit";
+import { listProjectAudit, parseProjectAuditCursor } from "@/lib/api/project-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 export const GET = withApiErrorHandling(
   "projects",
   "No pudimos cargar el historial del proyecto. Inténtalo de nuevo.",
-  async (_request: Request, ctx: RouteContext) => {
+  async (request: Request, ctx: RouteContext) => {
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
     const { id } = await ctx.params;
@@ -42,7 +42,18 @@ export const GET = withApiErrorHandling(
       return apiError("No tienes permisos sobre este proyecto.", 403, "FORBIDDEN");
     }
 
-    const historial = await listProjectAudit(id);
-    return NextResponse.json({ historial });
+    // Keyset pagination: `?cursor=` is the opaque `nextCursor` of the previous
+    // page. An unparseable cursor is a client error, never a silent first page.
+    const rawCursor = new URL(request.url).searchParams.get("cursor");
+    let cursor = null;
+    if (rawCursor !== null) {
+      cursor = parseProjectAuditCursor(rawCursor);
+      if (!cursor) {
+        return apiError("El parámetro 'cursor' no es válido.", 400, "VALIDATION_ERROR");
+      }
+    }
+
+    const page = await listProjectAudit(id, cursor);
+    return NextResponse.json(page);
   },
 );

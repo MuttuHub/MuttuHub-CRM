@@ -9,6 +9,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProjectListRow } from "@/hooks/projects"
 import { ProjectEjecucion, useProgresoEntregablesConCarga } from "./project-ejecucion"
 
+const { replace, search } = vi.hoisted(() => ({
+  replace: vi.fn(),
+  search: { value: "" },
+}))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    replace: (url: string, options?: unknown) => {
+      replace(url, options)
+      search.value = url.includes("?") ? url.slice(url.indexOf("?") + 1) : ""
+    },
+  }),
+  usePathname: () => "/proyectos/p1",
+  useSearchParams: () => new URLSearchParams(search.value),
+}))
+
 function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -241,6 +257,8 @@ describe("ProjectEjecucion", () => {
   beforeEach(() => {
     fetchMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
+    replace.mockReset()
+    search.value = ""
   })
 
   afterEach(() => {
@@ -556,6 +574,48 @@ describe("ProjectEjecucion", () => {
 
       await waitFor(() => expect(chip(/^Todas/)).toHaveAttribute("aria-pressed", "true"))
       await waitFor(() => expect(document.activeElement?.id).toBe("actividad-a1"))
+    })
+
+    it("reads the initial filter from ?filtro=finalizadas", async () => {
+      search.value = "filtro=finalizadas"
+      setup({ lista: true, actividades: TRES, entregables: [], tecnico: TECNICO_TRES })
+
+      await screen.findAllByTestId("ejecucion-actividad")
+      expect(chip(/^Finalizadas/)).toHaveAttribute("aria-pressed", "true")
+      expect(visibles()).toEqual(["actividad-a1"])
+      expect(replace).not.toHaveBeenCalled()
+    })
+
+    it("falls back to «Por hacer» for an unknown ?filtro value without rewriting the URL", async () => {
+      search.value = "filtro=raro"
+      setup({ lista: true, actividades: TRES, entregables: [], tecnico: TECNICO_TRES })
+
+      await screen.findAllByTestId("ejecucion-actividad")
+      expect(chip(/^Por hacer/)).toHaveAttribute("aria-pressed", "true")
+      expect(visibles()).toEqual(["actividad-a2", "actividad-a3"])
+      expect(replace).not.toHaveBeenCalled()
+    })
+
+    it("writes the chosen filter to the URL keeping other search params", async () => {
+      const user = userEvent.setup()
+      search.value = "vista=lista&otro=1"
+      setup({ lista: true, actividades: TRES, entregables: [], tecnico: TECNICO_TRES })
+
+      await screen.findAllByTestId("ejecucion-actividad")
+      await user.click(chip(/^Finalizadas/))
+      expect(replace).toHaveBeenCalledWith("/proyectos/p1?vista=lista&otro=1&filtro=finalizadas", { scroll: false })
+
+      await user.click(chip(/^Todas/))
+      expect(replace).toHaveBeenLastCalledWith("/proyectos/p1?vista=lista&otro=1&filtro=todas", { scroll: false })
+    })
+
+    it("persists «Todas» when the Tablero asks for an activity the remembered filter hides", async () => {
+      search.value = "vista=lista&filtro=porhacer"
+      setup({ lista: true, actividades: TRES, entregables: [], tecnico: TECNICO_TRES, enfocarId: "a1" })
+
+      await waitFor(() => expect(chip(/^Todas/)).toHaveAttribute("aria-pressed", "true"))
+      await waitFor(() => expect(document.activeElement?.id).toBe("actividad-a1"))
+      expect(replace).toHaveBeenCalledWith("/proyectos/p1?vista=lista&filtro=todas", { scroll: false })
     })
 
     it("groups the activities under «Objetivo N.» and hides a goal with nothing visible", async () => {

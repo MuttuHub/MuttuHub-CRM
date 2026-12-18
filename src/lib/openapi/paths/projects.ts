@@ -299,24 +299,45 @@ registry.registerPath({
   tags: ["Projects"],
   summary: "Historial de cambios de un proyecto (P02)",
   description:
-    "Devuelve el libro de cambios del proyecto, más recientes primero, con un máximo de 100 filas " +
+    "Devuelve el libro de cambios del proyecto, más recientes primero, con un máximo de 100 filas por página " +
     "(`PROJECT_AUDIT_LIMIT`): el libro es append-only y crece sin cota. El orden es `created_at` descendente con " +
     "`id` como desempate, porque en Postgres `now()` es el instante de la transacción y las filas de un mismo " +
-    "`lote_id` pueden compartirlo. Un id desconocido responde 404; un proyecto que existe pero queda fuera del " +
+    "`lote_id` pueden compartirlo. Paginación por keyset: pasa el `nextCursor` de la página anterior como " +
+    "`?cursor=` (base64url de `{ created_at, id }`) para pedir la siguiente, que continúa estrictamente después de " +
+    "esa fila en el mismo orden. `nextCursor` es `null` en la última página; un cursor inválido responde 400 " +
+    "VALIDATION_ERROR. Un id desconocido responde 404; un proyecto que existe pero queda fuera del " +
     "alcance del actor responde 403. El nombre del actor se resuelve en una segunda consulta y llega en `null` " +
     `cuando el usuario ya no existe. ${SCOPE_NOTE}`,
   security: [{ sessionCookie: [] }],
-  request: { params: ProjectIdParams },
+  request: {
+    params: ProjectIdParams,
+    query: z.object({
+      cursor: z
+        .string()
+        .optional()
+        .openapi({
+          description:
+            "Cursor opaco (base64url JSON `{ created_at, id }`) devuelto en `nextCursor` por la página anterior; pide la siguiente página. Un cursor inválido responde 400.",
+          example: "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMC0wNlQyMDozOTo1MS43NTFaIiwiaWQiOiJhdWQtMSJ9",
+        }),
+    }),
+  },
   responses: {
     200: {
-      description: "Historial del proyecto (máximo 100 filas, más recientes primero).",
+      description: "Página del historial del proyecto (máximo 100 filas, más recientes primero) con el cursor de la siguiente página.",
       content: {
         "application/json": {
-          schema: z.object({ historial: z.array(ProjectAuditEntrySchema) }),
+          schema: z.object({
+            historial: z.array(ProjectAuditEntrySchema),
+            nextCursor: z.string().nullable().openapi({
+              description:
+                "Cursor opaco para pedir la siguiente página con `?cursor=`; `null` cuando no hay más movimientos.",
+            }),
+          }),
         },
       },
     },
-    ...standardErrorResponses([401, 403, 404, 500]),
+    ...standardErrorResponses([400, 401, 403, 404, 500]),
   },
 });
 

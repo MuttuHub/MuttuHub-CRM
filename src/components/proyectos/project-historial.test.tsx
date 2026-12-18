@@ -109,14 +109,30 @@ describe("ProjectHistorial (Registro de cambios)", () => {
 
   function setup(
     historial: ProjectAuditEntry[] | null,
-    { status = 200, onIrA }: { status?: number; onIrA?: (destino: "actividades" | "finanzas") => void } = {},
+    {
+      status = 200,
+      onIrA,
+      nextCursor = null,
+      nextPage,
+    }: {
+      status?: number
+      onIrA?: (destino: "actividades" | "finanzas") => void
+      nextCursor?: string | null
+      nextPage?: { historial: ProjectAuditEntry[]; nextCursor: string | null } | "pending"
+    } = {},
   ) {
     fetchMock.mockImplementation((input: unknown) => {
       const url = String(input)
+      if (url.includes("/audit?cursor=")) {
+        if (nextPage === "pending") return new Promise(() => {})
+        return Promise.resolve(jsonResponse(nextPage ?? { historial: [], nextCursor: null }))
+      }
       if (url.endsWith("/audit")) {
         if (historial === null) return new Promise(() => {})
         return Promise.resolve(
-          status === 200 ? jsonResponse({ historial }) : jsonResponse({ error: "Falló el servidor." }, status),
+          status === 200
+            ? jsonResponse({ historial, nextCursor })
+            : jsonResponse({ error: "Falló el servidor." }, status),
         )
       }
       if (url.endsWith("/activities")) return Promise.resolve(jsonResponse({ actividades: [{ id: "act-13", codigo: "1.3", nombre: "Acompañamiento" }] }))
@@ -323,5 +339,45 @@ describe("ProjectHistorial (Registro de cambios)", () => {
 
     setup([])
     expect(await screen.findByText("Sin movimientos registrados.")).toBeInTheDocument()
+  })
+
+  it("shows «Cargar más» only with a next page, requests the cursor and appends the loaded rows", async () => {
+    const user = userEvent.setup()
+    const { unmount } = setup([AVANCE], {
+      nextCursor: "cursor-1",
+      nextPage: { historial: [GASTO], nextCursor: null },
+    })
+
+    await screen.findByTestId("historial-paso")
+    const mas = await screen.findByRole("button", { name: "Cargar más" })
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("?cursor="))).toBe(false)
+
+    await user.click(mas)
+    await waitFor(() => expect(screen.getAllByTestId("historial-paso")).toHaveLength(2))
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/projects/p1/audit?cursor=cursor-1",
+      expect.any(Object),
+    )
+    expect(screen.queryByRole("button", { name: "Cargar más" })).not.toBeInTheDocument()
+
+    // The client-side filters keep working over every loaded row.
+    await user.click(screen.getByRole("button", { name: "Gastos" }))
+    expect(screen.getAllByTestId("historial-paso")).toHaveLength(1)
+    expect(screen.getByTestId("historial-paso")).toHaveTextContent("FV-4007")
+
+    unmount()
+    setup([AVANCE], { nextCursor: null })
+    await screen.findByTestId("historial-paso")
+    expect(screen.queryByRole("button", { name: "Cargar más" })).not.toBeInTheDocument()
+  })
+
+  it("disables «Cargar más» while the next page is loading", async () => {
+    const user = userEvent.setup()
+    setup([AVANCE], { nextCursor: "cursor-1", nextPage: "pending" })
+
+    await screen.findByTestId("historial-paso")
+    const mas = await screen.findByRole("button", { name: "Cargar más" })
+    await user.click(mas)
+    await waitFor(() => expect(mas).toBeDisabled())
   })
 })

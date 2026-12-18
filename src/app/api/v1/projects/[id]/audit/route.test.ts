@@ -38,8 +38,9 @@ function authAs(usuario: Usuario) {
   });
 }
 
-function getRequest(): Request {
-  return new Request("http://localhost/api/v1/projects/pry-1/audit");
+function getRequest(cursor?: string): Request {
+  const qs = cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`;
+  return new Request(`http://localhost/api/v1/projects/pry-1/audit${qs}`);
 }
 
 // The E-05 conversion: CONVERTIR (oportunidad) and CREAR (proyecto) written by
@@ -133,6 +134,63 @@ describe("GET /api/v1/projects/:id/audit", () => {
       "lote-1",
       "lote-1",
     ]);
+    expect(json.nextCursor).toBeNull();
+  });
+
+  it("round-trips nextCursor through the cursor query param to the next page", async () => {
+    const base = Date.UTC(2026, 9, 6, 20, 39, 51, 751);
+    const many = Array.from({ length: 101 }, (_, i) => ({
+      ...filas[0],
+      id: `aud-${String(i).padStart(3, "0")}`,
+      created_at: new Date(base - i * 1000),
+    }));
+    vi.mocked(db.auditoriaCambio.findMany)
+      .mockResolvedValueOnce(many as never)
+      .mockResolvedValueOnce([filas[0]] as never);
+
+    const first = await GET(getRequest(), routeContext);
+    const firstJson = await first.json();
+
+    expect(first.status).toBe(200);
+    expect(firstJson.historial).toHaveLength(100);
+    expect(typeof firstJson.nextCursor).toBe("string");
+
+    const second = await GET(getRequest(firstJson.nextCursor), routeContext);
+    const secondJson = await second.json();
+
+    expect(second.status).toBe(200);
+    expect(secondJson.historial).toHaveLength(1);
+    expect(secondJson.nextCursor).toBeNull();
+    expect(db.auditoriaCambio.findMany).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(db.auditoriaCambio.findMany).mock.calls[1]![0]).toMatchObject({
+      where: {
+        proyecto_id: "pry-1",
+        OR: [
+          { created_at: { lt: many[99]!.created_at } },
+          { created_at: many[99]!.created_at, id: { lt: "aud-099" } },
+        ],
+      },
+    });
+  });
+
+  it("answers 400 VALIDATION_ERROR for a cursor missing its keyset fields", async () => {
+    const first = await GET(getRequest("e30"), routeContext);
+    const json = await first.json();
+
+    expect(first.status).toBe(400);
+    expect(json.code).toBe("VALIDATION_ERROR");
+    expect(json.error).toBe("El parámetro 'cursor' no es válido.");
+    expect(db.auditoriaCambio.findMany).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 VALIDATION_ERROR for an unparseable cursor without reading the ledger", async () => {
+    const res = await GET(getRequest("not-a-cursor"), routeContext);
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.code).toBe("VALIDATION_ERROR");
+    expect(json.error).toBe("El parámetro 'cursor' no es válido.");
+    expect(db.auditoriaCambio.findMany).not.toHaveBeenCalled();
   });
 
   it("returns 404 for an unknown or deleted project without reading the ledger", async () => {

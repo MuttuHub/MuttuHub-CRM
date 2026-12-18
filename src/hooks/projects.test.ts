@@ -254,16 +254,51 @@ describe("useProjectAudit", () => {
     vi.unstubAllGlobals()
   })
 
-  it("requests the audit endpoint and returns the historial array", async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse({ historial: AUDITORIA })))
+  it("requests the audit endpoint and returns the first page", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(jsonResponse({ historial: AUDITORIA, nextCursor: null })),
+    )
 
     const { result } = renderHook(() => useProjectAudit("p1"), { wrapper: createWrapper() })
 
-    await waitFor(() => expect(result.current.data).toEqual(AUDITORIA))
+    await waitFor(() =>
+      expect(result.current.data?.pages[0]).toEqual({ historial: AUDITORIA, nextCursor: null }),
+    )
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/projects/p1/audit", expect.any(Object))
+    expect(result.current.hasNextPage).toBe(false)
     // El nombre del actor y el lote viajan tal cual; el JSON no se reescribe.
-    expect(result.current.data?.[0].usuario_nombre).toBe("Ana Pérez")
-    expect(result.current.data?.[1].lote_id).toBe("lote-1")
+    expect(result.current.data?.pages[0].historial[0].usuario_nombre).toBe("Ana Pérez")
+    expect(result.current.data?.pages[0].historial[1].lote_id).toBe("lote-1")
+  })
+
+  it("fetches the next page with the server cursor and stops when nextCursor is null", async () => {
+    fetchMock.mockImplementation((input: unknown) => {
+      const url = String(input)
+      if (url.includes("cursor=cursor-1")) {
+        return Promise.resolve(jsonResponse({ historial: [AUDITORIA[1]], nextCursor: null }))
+      }
+      return Promise.resolve(jsonResponse({ historial: [AUDITORIA[0]], nextCursor: "cursor-1" }))
+    })
+
+    const { result } = renderHook(() => useProjectAudit("p1"), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(1))
+    expect(result.current.hasNextPage).toBe(true)
+
+    await act(async () => {
+      await result.current.fetchNextPage()
+    })
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2))
+
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/v1/projects/p1/audit?cursor=cursor-1",
+      expect.any(Object),
+    )
+    expect(result.current.data?.pages.flatMap((page) => page.historial)).toEqual([
+      AUDITORIA[0],
+      AUDITORIA[1],
+    ])
+    expect(result.current.hasNextPage).toBe(false)
   })
 
   it("does not request anything while the id is empty", () => {
