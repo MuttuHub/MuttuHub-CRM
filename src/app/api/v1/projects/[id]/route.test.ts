@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   txLineasCreateMany: vi.fn(),
   txMunicipiosDeleteMany: vi.fn(),
   txMunicipiosCreateMany: vi.fn(),
+  txMiembroFindFirst: vi.fn(),
+  txMiembroCreate: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -82,6 +84,10 @@ vi.mock("@/lib/db", () => {
           proyectoMunicipio: {
             deleteMany: mocks.txMunicipiosDeleteMany,
             createMany: mocks.txMunicipiosCreateMany,
+          },
+          proyectoMiembro: {
+            findFirst: mocks.txMiembroFindFirst,
+            create: mocks.txMiembroCreate,
           },
         }),
       ),
@@ -318,7 +324,7 @@ describe("PATCH /api/v1/projects/:id", () => {
     expect(vi.mocked(logChanges)).not.toHaveBeenCalled();
   });
 
-  describe("EN_EJECUCION (UX-3): only descripcion and beneficiarios_meta", () => {
+  describe("EN_EJECUCION (UX-3): only the fields outside the baseline", () => {
     const enEjecucion = { ...existente, estado: "EN_EJECUCION" };
     beforeEach(() => {
       vi.mocked(db.proyecto.findFirst).mockResolvedValue(enEjecucion as never);
@@ -345,7 +351,6 @@ describe("PATCH /api/v1/projects/:id", () => {
       ["nombre", { nombre: "Otro" }],
       ["fecha_inicio", { fecha_inicio: "2026-11-01" }],
       ["fecha_fin", { fecha_fin: "2027-02-01" }],
-      ["responsable_id", { responsable_id: "user-9" }],
       ["lineas", { lineas: [{ id: "linea-1", principal: true }] }],
       ["municipio_ids", { municipio_ids: ["mun-1"] }],
     ])("rejects %s with 409 and a clear message, even next to an allowed field", async (_campo, extra) => {
@@ -355,10 +360,107 @@ describe("PATCH /api/v1/projects/:id", () => {
       expect(res.status).toBe(409);
       expect(json.code).toBe("INVALID_STATE");
       expect(json.error).toBe(
-        "En un proyecto en ejecución solo se pueden editar la descripción, los beneficiarios y las etiquetas. Los demás datos cambian la línea base: solicítalo como modificación.",
+        "En un proyecto en ejecución solo se pueden editar la descripción, los beneficiarios, las etiquetas y el responsable. Los demás datos cambian la línea base: solicítalo como modificación.",
       );
       expect(mocks.txUpdate).not.toHaveBeenCalled();
       expect(vi.mocked(logChanges)).not.toHaveBeenCalled();
+    });
+
+    describe("responsable_id", () => {
+      beforeEach(() => {
+        vi.mocked(db.usuario.findFirst).mockResolvedValue({ id: "user-9" } as never);
+        mocks.txMiembroFindFirst.mockResolvedValue(null);
+        mocks.txMiembroCreate.mockResolvedValue({ id: "miembro-9", usuario_id: "user-9" });
+      });
+
+      it("lets a manager change it, audits it and adds the new responsable to the team", async () => {
+        const res = await PATCH(patchRequest({ responsable_id: "user-9" }), routeContext);
+
+        expect(res.status).toBe(200);
+        expect(mocks.txUpdate).toHaveBeenCalledWith({
+          where: { id: "pry-1" },
+          data: { responsable_id: "user-9" },
+        });
+        expect(mocks.txMiembroFindFirst).toHaveBeenCalledWith({
+          where: { proyecto_id: "pry-1", usuario_id: "user-9", removed_at: null },
+          select: { id: true },
+        });
+        expect(mocks.txMiembroCreate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: { proyecto_id: "pry-1", usuario_id: "user-9", agregado_por_id: "ger-1" },
+          }),
+        );
+        const rows = vi.mocked(logChanges).mock.calls.flatMap(([, lote]) => lote);
+        expect(rows).toEqual([
+          expect.objectContaining({
+            accion: "EDITAR",
+            entidad: "proyecto",
+            campo: "responsable_id",
+            valor_anterior: "user-2",
+            valor_nuevo: "user-9",
+          }),
+          expect.objectContaining({
+            accion: "CREAR",
+            entidad: "proyecto_miembro",
+            entidad_id: "miembro-9",
+            proyecto_id: "pry-1",
+          }),
+        ]);
+      });
+
+      it("does not add a second membership when the new responsable is already in the team", async () => {
+        mocks.txMiembroFindFirst.mockResolvedValue({ id: "miembro-1" });
+
+        const res = await PATCH(patchRequest({ responsable_id: "user-9" }), routeContext);
+
+        expect(res.status).toBe(200);
+        expect(mocks.txUpdate).toHaveBeenCalled();
+        expect(mocks.txMiembroCreate).not.toHaveBeenCalled();
+      });
+
+      it("does not touch the team when the responsable is sent unchanged", async () => {
+        const res = await PATCH(patchRequest({ responsable_id: "user-2" }), routeContext);
+
+        expect(res.status).toBe(200);
+        expect(mocks.txMiembroCreate).not.toHaveBeenCalled();
+      });
+
+      it.each([coordinador, colaborador])("denies a team member who is not a manager ($rol) with 403", async (usuario) => {
+        authAs(usuario);
+        vi.mocked(db.proyecto.findFirst).mockResolvedValue({ ...enEjecucion, miembros: [{ id: "m-1" }] } as never);
+
+        const res = await PATCH(patchRequest({ descripcion: "Nueva", responsable_id: "user-9" }), routeContext);
+
+        expect(res.status).toBe(403);
+        expect((await res.json()).code).toBe("FORBIDDEN");
+        expect(mocks.txUpdate).not.toHaveBeenCalled();
+        expect(mocks.txMiembroCreate).not.toHaveBeenCalled();
+      });
+
+      it("still lets a team member edit the other allowed fields", async () => {
+        authAs(coordinador);
+        vi.mocked(db.proyecto.findFirst).mockResolvedValue({ ...enEjecucion, miembros: [{ id: "m-1" }] } as never);
+
+        const res = await PATCH(patchRequest({ descripcion: "Nueva" }), routeContext);
+
+        expect(res.status).toBe(200);
+      });
+
+      it("cannot be cleared", async () => {
+        const res = await PATCH(patchRequest({ responsable_id: null }), routeContext);
+
+        expect(res.status).toBe(400);
+        expect(mocks.txUpdate).not.toHaveBeenCalled();
+      });
+
+      it("rejects a missing or inactive user", async () => {
+        vi.mocked(db.usuario.findFirst).mockResolvedValue(null);
+
+        const res = await PATCH(patchRequest({ responsable_id: "user-9" }), routeContext);
+
+        expect(res.status).toBe(400);
+        expect(mocks.txUpdate).not.toHaveBeenCalled();
+      });
     });
 
     it("rejects a typed valor_total with 400 before the state rule: it is derived (S2)", async () => {
@@ -537,6 +639,14 @@ describe("PATCH /api/v1/projects/:id", () => {
       "El responsable no existe o está inactivo.",
     );
     expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not touch the team when the responsable changes in BORRADOR", async () => {
+    const res = await PATCH(patchRequest({ responsable_id: "user-9" }), routeContext);
+
+    expect(res.status).toBe(200);
+    expect(mocks.txUpdate).toHaveBeenCalled();
+    expect(mocks.txMiembroCreate).not.toHaveBeenCalled();
   });
 
   it("audits a responsable change against the stored column", async () => {

@@ -97,7 +97,12 @@ describe("cuerpoDeCambios", () => {
     })
   })
 
-  it("sends ONLY descripcion and beneficiarios_meta in EN_EJECUCION", () => {
+  it("sends the responsable in EN_EJECUCION when it changed, and never a blank one", () => {
+    expect(cuerpoDeCambios(BASE, { ...BASE, responsableId: "u2" }, "EN_EJECUCION")).toEqual({ responsable_id: "u2" })
+    expect(cuerpoDeCambios(BASE, { ...BASE, responsableId: "" }, "EN_EJECUCION")).toEqual({})
+  })
+
+  it("never sends the baseline fields in EN_EJECUCION", () => {
     const actual = { ...BASE, nombre: "Otro", fechaFin: "2027-01-01", descripcion: "Nueva", beneficiarios: "150" }
     expect(cuerpoDeCambios(BASE, actual, "EN_EJECUCION")).toEqual({ descripcion: "Nueva", beneficiarios_meta: 150 })
   })

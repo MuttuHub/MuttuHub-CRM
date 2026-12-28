@@ -1,5 +1,5 @@
 // "Editar datos generales" (UX-3): diálogo de la ficha Resumen. En BORRADOR edita todos los datos generales; en
-// EN_EJECUCION solo la descripción, los beneficiarios y las etiquetas (T1, S1), porque fechas y valor cambian la línea base y se piden
+// EN_EJECUCION solo el responsable, la descripción, los beneficiarios y las etiquetas (T1, S1), porque fechas y valor cambian la línea base y se piden
 // como modificación (el diálogo las muestra de solo lectura y lleva al Historial). El valor total nunca se digita
 // (T11 S2): es la suma de las líneas del presupuesto y aquí solo se muestra. Las reglas son las de la
 // creación (`validarDatosGenerales`) y el cuerpo solo lleva lo que cambió. La API sigue siendo la autoridad.
@@ -106,7 +106,7 @@ export function EditarDatosGenerales({
           <DialogDescription>
             {modo === "BORRADOR"
               ? "Cambia lo que necesites y guarda. Todo queda en el historial."
-              : "En ejecución puedes cambiar la descripción, los beneficiarios y las etiquetas."}
+              : "En ejecución puedes cambiar el responsable, la descripción, los beneficiarios y las etiquetas."}
           </DialogDescription>
         </DialogHeader>
         {open && (
@@ -271,6 +271,7 @@ function EditarForm({
       ) : (
         <>
           <SoloLectura proyecto={proyecto} onSolicitarModificacion={onSolicitarModificacion} />
+          <CampoResponsable proyecto={proyecto} datos={datos} cambiar={cambiar} />
           {camposTexto}
         </>
       )}
@@ -330,6 +331,40 @@ function SoloLectura({
   );
 }
 
+function CampoResponsable({
+  proyecto,
+  datos,
+  cambiar,
+}: {
+  proyecto: ProjectListRow;
+  datos: DatosGenerales;
+  cambiar: (cambio: Partial<DatosGenerales>) => void;
+}) {
+  const usuarios = useUsers().data ?? [];
+  const responsables = conLoDelProyecto(
+    usuarios,
+    proyecto.responsable ? [{ id: proyecto.responsable.id, nombre: proyecto.responsable.nombre }] : [],
+  );
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="editar-responsable">Responsable</Label>
+      <Select value={datos.responsableId} onValueChange={(value) => cambiar({ responsableId: value ?? "" })}>
+        <SelectTrigger id="editar-responsable" aria-label="Responsable" className="w-full px-3">
+          <SelectValue placeholder="Selecciona el responsable" />
+        </SelectTrigger>
+        <SelectContent>
+          {responsables.map((usuario) => (
+            <SelectItem key={usuario.id} value={usuario.id}>
+              {usuario.nombre}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function CamposBorrador({
   proyecto,
   datos,
@@ -351,13 +386,8 @@ function CamposBorrador({
   mensaje: (campo: CampoDatosGenerales) => ReactNode;
   children: ReactNode;
 }) {
-  const usuarios = useUsers().data ?? [];
   const lineas = conLoDelProyecto(useStrategicLines().data ?? [], proyecto.lineas);
   const municipios = conLoDelProyecto(useMunicipalities().data ?? [], proyecto.municipios);
-  const responsables = conLoDelProyecto(
-    usuarios,
-    proyecto.responsable ? [{ id: proyecto.responsable.id, nombre: proyecto.responsable.nombre }] : [],
-  );
 
   return (
     <>
@@ -376,21 +406,7 @@ function CamposBorrador({
           {mensaje("nombre")}
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="editar-responsable">Responsable</Label>
-          <Select value={datos.responsableId} onValueChange={(value) => cambiar({ responsableId: value ?? "" })}>
-            <SelectTrigger id="editar-responsable" aria-label="Responsable" className="w-full px-3">
-              <SelectValue placeholder="Selecciona el responsable" />
-            </SelectTrigger>
-            <SelectContent>
-              {responsables.map((usuario) => (
-                <SelectItem key={usuario.id} value={usuario.id}>
-                  {usuario.nombre}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <CampoResponsable proyecto={proyecto} datos={datos} cambiar={cambiar} />
 
         <div className="flex flex-col gap-2" data-testid="editar-valor-total">
           <span className="text-sm leading-none font-medium">Valor total</span>

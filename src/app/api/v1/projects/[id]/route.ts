@@ -1,7 +1,7 @@
 // GET /api/v1/projects/:id — one project ficha (contract E-06, P02).
 // PATCH /api/v1/projects/:id — general data of a BORRADOR project (E-06, P06). An EN_EJECUCION
-// project accepts ONLY `descripcion`, `beneficiarios_meta` and `etiquetas` (UX-3, T1): the other fields change the
-// baseline and go through a modification request instead.
+// project accepts ONLY `descripcion`, `beneficiarios_meta`, `etiquetas` (UX-3, T1) and `responsable_id` (managers
+// only): the other fields change the baseline and go through a modification request instead.
 //
 // PATCH accepts nombre, descripcion, origen, fecha_inicio, fecha_fin,
 // beneficiarios_meta, responsable_id, `etiquetas` (full replacement), `lineas` (N..N replacement) and
@@ -25,7 +25,7 @@ import { apiError, parseJsonBody, RespuestaAbortada } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
 import { parseDate } from "@/lib/api/crm";
-import { canEditProjectData } from "@/lib/permissions";
+import { canEditProjectData, canManageProjects } from "@/lib/permissions";
 import { diffFields, logChanges, type CambioInput } from "@/lib/api/audit-cambios";
 import { validarLineas } from "@/lib/proyectos/proyecto-general";
 import { MENSAJE_BENEFICIARIOS } from "@/lib/proyectos/linea-base";
@@ -33,6 +33,7 @@ import {
   AUDITED_PROJECT_FIELDS,
   PROJECT_DESCRIPCION_SCHEMA,
   PROJECT_SELECT_V2,
+  addProyectoMiembros,
   canReadProject,
   checkLineasExisten,
   checkMunicipiosExisten,
@@ -54,11 +55,15 @@ const PROYECTO_GENERAL_STATE_MESSAGE =
 const PROYECTO_GENERAL_CAMBIO_ESTADO_MESSAGE =
   "El proyecto cambió de estado mientras lo editabas. Recarga la ficha e inténtalo de nuevo.";
 const EJECUCION_CAMPOS_MESSAGE =
-  "En un proyecto en ejecución solo se pueden editar la descripción, los beneficiarios y las etiquetas. Los demás datos cambian la línea base: solicítalo como modificación.";
+  "En un proyecto en ejecución solo se pueden editar la descripción, los beneficiarios, las etiquetas y el responsable. Los demás datos cambian la línea base: solicítalo como modificación.";
 
 /** The only fields an EN_EJECUCION project lets the PATCH write (the rest changes the baseline). */
 // T1 (S1): tags classify the project for reports; they are not part of the baseline.
-const EJECUCION_CAMPOS_EDITABLES = ["descripcion", "beneficiarios_meta", "etiquetas"] as const;
+// The responsable is not part of the baseline either, but only a manager may hand a running project over.
+const EJECUCION_CAMPOS_EDITABLES = ["descripcion", "beneficiarios_meta", "etiquetas", "responsable_id"] as const;
+const RESPONSABLE_SOLO_GESTION_MESSAGE =
+  "Solo Administración o Gerencia puede cambiar el responsable de un proyecto en ejecución.";
+const RESPONSABLE_OBLIGATORIO_MESSAGE = "Un proyecto en ejecución debe tener un responsable.";
 
 export const dynamic = "force-dynamic";
 
@@ -216,6 +221,9 @@ export const PATCH = withApiErrorHandling(
       if (Object.keys(body).some((field) => !permitidos.includes(field))) {
         return apiError(EJECUCION_CAMPOS_MESSAGE, 409, "INVALID_STATE");
       }
+      if ("responsable_id" in body && !canManageProjects(auth.usuario)) {
+        return apiError(RESPONSABLE_SOLO_GESTION_MESSAGE, 403, "FORBIDDEN");
+      }
     }
 
     const parsed = PROJECT_PATCH_SCHEMA.safeParse(body);
@@ -243,6 +251,10 @@ export const PATCH = withApiErrorHandling(
       (parsed.data.beneficiarios_meta === null || parsed.data.beneficiarios_meta < 1)
     ) {
       return apiError(MENSAJE_BENEFICIARIOS, 400, "VALIDATION_ERROR");
+    }
+
+    if (enEjecucion && parsed.data.responsable_id === null) {
+      return apiError(RESPONSABLE_OBLIGATORIO_MESSAGE, 400, "VALIDATION_ERROR");
     }
 
     const patch: ProjectPatch = {};
@@ -336,6 +348,12 @@ export const PATCH = withApiErrorHandling(
       );
     }
 
+    // ADR-09: the responsable joins the team, whatever their role. BORRADOR keeps its previous behavior.
+    const nuevoResponsableId =
+      enEjecucion && patch.responsable_id && patch.responsable_id !== existente.responsable_id
+        ? patch.responsable_id
+        : null;
+
     const row = await db.$transaction(async (tx) => {
       // The estado that allowed this edit is re-checked under the row lock: an approval racing with it
       // (BORRADOR -> EN_EJECUCION) must not slip a baseline-changing write in.
@@ -377,6 +395,20 @@ export const PATCH = withApiErrorHandling(
 
       if (cambios.length > 0) {
         await logChanges(tx, cambios);
+      }
+      if (nuevoResponsableId) {
+        // Read under the project lock, which the members routes also take.
+        const miembro = await tx.proyectoMiembro.findFirst({
+          where: { proyecto_id: id, usuario_id: nuevoResponsableId, removed_at: null },
+          select: { id: true },
+        });
+        if (!miembro) {
+          await addProyectoMiembros(tx, {
+            proyectoId: id,
+            usuarioIds: [nuevoResponsableId],
+            agregadoPorId: auth.usuario.id,
+          });
+        }
       }
 
       return fresh;
