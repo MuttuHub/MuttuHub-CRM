@@ -290,6 +290,9 @@ const ProjectAuditEntrySchema = registry.register(
     lote_id: z.string().nullable().openapi({
       description: "Agrupa las filas de una misma operación; la conversión (CONVERTIR oportunidad) y la creación (CREAR proyecto) comparten uno.",
     }),
+    nombres_usuarios: z.record(z.string(), z.string()).optional().openapi({
+      description: "Nombres por id de los usuarios que citan los valores: el responsable anterior y el nuevo, o el integrante agregado. Ausente si la fila no cita ninguno.",
+    }),
   }),
 );
 
