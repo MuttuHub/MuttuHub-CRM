@@ -118,6 +118,8 @@ export type ProjectAuditEntry = {
   valor_anterior: unknown;
   valor_nuevo: unknown;
   lote_id: string | null;
+  /** Nombres por id de los usuarios que citan los valores (responsable, integrante); ausente si no cita ninguno. */
+  nombres_usuarios?: Record<string, string>;
 };
 
 type ProjectAuditResponse = {

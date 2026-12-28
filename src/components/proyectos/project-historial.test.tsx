@@ -196,6 +196,17 @@ describe("ProjectHistorial (Registro de cambios)", () => {
     expect(paso.querySelector(".line-through")).toBeNull()
   })
 
+  it("names both sides of every responsable change (A -> B -> C)", async () => {
+    const [a, b, c] = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`) as [string, string, string]
+    const cambio = (anterior: string, nuevo: string, nombres: Record<string, string>) =>
+      fila({ accion: "EDITAR", entidad_id: "p1", campo: "responsable_id", valor_anterior: anterior, valor_nuevo: nuevo, nombres_usuarios: nombres })
+    setup([cambio(b, c, { [b]: "Berta", [c]: "Carla" }), cambio(a, b, { [a]: "Ana", [b]: "Berta" })])
+
+    expect(await screen.findByText(/Ana/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Berta/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/Carla/)).toBeInTheDocument()
+  })
+
   it("filters by type, one at a time, keeping the day grouping", async () => {
     const user = userEvent.setup()
     setup([AVANCE, ANULACION, GASTO, EDICION])

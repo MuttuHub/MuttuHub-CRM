@@ -290,6 +290,9 @@ const ProjectAuditEntrySchema = registry.register(
     lote_id: z.string().nullable().openapi({
       description: "Agrupa las filas de una misma operación; la conversión (CONVERTIR oportunidad) y la creación (CREAR proyecto) comparten uno.",
     }),
+    nombres_usuarios: z.record(z.string(), z.string()).optional().openapi({
+      description: "Nombres por id de los usuarios que citan los valores: el responsable anterior y el nuevo, o el integrante agregado. Ausente si la fila no cita ninguno.",
+    }),
   }),
 );
 
@@ -332,7 +335,7 @@ registry.registerPath({
   description:
     "Acepta `nombre`, `descripcion` (máx. 2000; vacío guarda null), `origen`, `fecha_inicio`, `fecha_fin`, `beneficiarios_meta`, `responsable_id`, `etiquetas` (reemplazo completo; [] las quita), " +
     "`lineas` (reemplazo N..N, 1..n con exactamente una principal) y `municipio_ids` (reemplazo N..N). " +
-    "En `EN_EJECUCION` solo acepta `descripcion`, `beneficiarios_meta` (mayor que cero, no se puede vaciar) y `etiquetas`: cualquier otro campo responde 409 INVALID_STATE, porque cambia la línea base y se pide como modificación. " +
+    "En `EN_EJECUCION` solo acepta `descripcion`, `beneficiarios_meta` (mayor que cero, no se puede vaciar), `etiquetas` y `responsable_id` (solo ADM/GER, si no 403; no se puede vaciar; si no está en el equipo se agrega): cualquier otro campo responde 409 INVALID_STATE, porque cambia la línea base y se pide como modificación. " +
     "En cualquier otro estado responde 409 INVALID_STATE (código compartido del envelope). Las escrituras y las filas de auditoría van en una sola " +
     "transacción: una por campo cambiado, por línea y por municipio cambiados. `codigo`, `estado`, `miembro_ids` " +
     "(S2.6), `diferencia_valor_oportunidad` (S2.4) y `valor_total` se rechazan con 400, también en `EN_EJECUCION`. " +

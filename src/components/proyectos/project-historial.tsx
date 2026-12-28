@@ -95,7 +95,11 @@ export function ProjectHistorial({
   );
 
   const pasos = useMemo<Paso[]>(() => {
-    const legibles = pasosLegibles(query.data ?? [], nombresDelProyecto(proyecto));
+    const nombres = nombresDelProyecto(proyecto);
+    for (const entrada of query.data ?? []) {
+      for (const [id, nombre] of Object.entries(entrada.nombres_usuarios ?? {})) nombres.set(id, nombre);
+    }
+    const legibles = pasosLegibles(query.data ?? [], nombres);
     return legibles
       .map((paso) => {
         const filas = paso.entradas.map(({ entry, cambio }) => ({ entry, cambio, frase: describirEntrada(entry, ctx) }));

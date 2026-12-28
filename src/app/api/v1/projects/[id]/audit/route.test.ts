@@ -196,6 +196,37 @@ describe("GET /api/v1/projects/:id/audit", () => {
     expect(db.auditoriaCambio.findMany).not.toHaveBeenCalled();
   });
 
+  it("names the users a responsable change and a team addition refer to, and only on those rows", async () => {
+    vi.mocked(db.auditoriaCambio.findMany).mockResolvedValue([
+      { ...filas[0], id: "a1", accion: "EDITAR", campo: "responsable_id", valor_anterior: "u-a", valor_nuevo: "u-b" },
+      {
+        ...filas[0],
+        id: "a2",
+        entidad: "proyecto_miembro",
+        valor_nuevo: { usuario_id: "u-b", agregado_por_id: "ger-1" },
+      },
+      filas[1],
+    ] as never);
+    vi.mocked(db.usuario.findMany).mockResolvedValue([
+      { id: "ger-1", nombre: "Gerencia Demo" },
+      { id: "u-a", nombre: "Ana" },
+      { id: "u-b", nombre: "Berta" },
+    ] as never);
+
+    const res = await GET(getRequest(), routeContext);
+    const { historial } = await res.json();
+
+    // No `activo` filter: a suspended user keeps their name in the history.
+    expect(db.usuario.findMany).toHaveBeenCalledTimes(1);
+    expect(db.usuario.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["ger-1", "u-a", "u-b"] } },
+      select: { id: true, nombre: true },
+    });
+    expect(historial[0].nombres_usuarios).toEqual({ "u-a": "Ana", "u-b": "Berta" });
+    expect(historial[1].nombres_usuarios).toEqual({ "u-b": "Berta" });
+    expect(historial[2]).not.toHaveProperty("nombres_usuarios");
+  });
+
   it("degrades to usuario_nombre null when the actor no longer exists", async () => {
     vi.mocked(db.usuario.findMany).mockResolvedValue([] as never);
 

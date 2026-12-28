@@ -252,7 +252,7 @@ describe("EditarDatosGenerales", () => {
   })
 
   describe("EN_EJECUCION", () => {
-    it("edits only description and beneficiaries; dates and value are read-only with the explanation", async () => {
+    it("keeps the baseline fields out of the form; dates and value are read-only with the explanation", async () => {
       renderDialog(EN_EJECUCION)
 
       const dialog = await screen.findByRole("dialog", { name: "Editar datos generales" })
@@ -290,11 +290,24 @@ describe("EditarDatosGenerales", () => {
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     })
 
+    it("changes the responsable during execution, and sends only it", async () => {
+      const user = userEvent.setup()
+      renderDialog(EN_EJECUCION)
+      const dialog = await screen.findByRole("dialog")
+
+      await user.click(within(dialog).getByRole("combobox", { name: "Responsable" }))
+      await user.click(await screen.findByRole("option", { name: "Luis Mora" }))
+      await user.click(within(dialog).getByRole("button", { name: "Guardar cambios" }))
+
+      await waitFor(() => expect(patches()).toHaveLength(1))
+      expect(JSON.parse((patches()[0]![1] as RequestInit).body as string)).toEqual({ responsable_id: "u2" })
+    })
+
     it("T1 (S1): edits the tags during execution too, and sends only them", async () => {
       const user = userEvent.setup()
       renderDialog(EN_EJECUCION)
       const dialog = await screen.findByRole("dialog")
-      expect(within(dialog).getByText("En ejecución puedes cambiar la descripción, los beneficiarios y las etiquetas.")).toBeInTheDocument()
+      expect(within(dialog).getByText("En ejecución puedes cambiar el responsable, la descripción, los beneficiarios y las etiquetas.")).toBeInTheDocument()
 
       const grupo = within(dialog).getByRole("group", { name: "Etiquetas" })
       expect(within(grupo).getByRole("button", { name: "Reconstrucción" })).toHaveAttribute("aria-pressed", "true")

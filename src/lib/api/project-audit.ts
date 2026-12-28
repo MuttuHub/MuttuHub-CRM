@@ -68,6 +68,8 @@ export type ProjectAuditEntry = {
   valor_anterior: unknown;
   valor_nuevo: unknown;
   lote_id: string | null;
+  /** Names by id of the users the values refer to; absent when the row refers to none. */
+  nombres_usuarios?: Record<string, string>;
 };
 
 /**
@@ -103,15 +105,32 @@ export function toProjectAuditEntry(
   };
 }
 
+/** Users named inside the values of a row: both sides of a project responsable change and an added member. */
+function usuariosCitados(
+  row: Pick<ProjectAuditRow, "entidad" | "campo" | "valor_anterior" | "valor_nuevo">,
+): string[] {
+  const esId = (valor: unknown): valor is string => typeof valor === "string" && valor !== "";
+  if (row.entidad === "proyecto" && row.campo === "responsable_id") {
+    return [row.valor_anterior, row.valor_nuevo].filter(esId);
+  }
+  if (row.entidad === "proyecto_miembro") {
+    const nuevo = row.valor_nuevo;
+    if (typeof nuevo === "object" && nuevo !== null && !Array.isArray(nuevo)) {
+      return [nuevo.usuario_id].filter(esId);
+    }
+  }
+  return [];
+}
+
 /**
- * Names of the distinct actors of `rows`, in one second query. The map simply
+ * Names of the distinct actors of `rows` and of the users their values refer to, in one second query. The map simply
  * omits any id that no longer has a `usuario` row, which is what makes the
  * "no fabricated name" fallback possible at the mapper's call site.
  */
-async function resolveProjectAuditActors(
-  rows: readonly Pick<ProjectAuditRow, "usuario_id">[],
+async function resolveProjectAuditUsers(
+  rows: readonly ProjectAuditRow[],
 ): Promise<Map<string, string>> {
-  const ids = [...new Set(rows.map((row) => row.usuario_id))];
+  const ids = [...new Set(rows.flatMap((row) => [row.usuario_id, ...usuariosCitados(row)]))];
   if (ids.length === 0) return new Map();
 
   const usuarios = await db.usuario.findMany({
@@ -130,6 +149,13 @@ export async function listProjectAudit(proyectoId: string): Promise<ProjectAudit
     select: PROJECT_AUDIT_SELECT,
   });
 
-  const actores = await resolveProjectAuditActors(rows);
-  return rows.map((row) => toProjectAuditEntry(row, actores.get(row.usuario_id) ?? null));
+  const nombres = await resolveProjectAuditUsers(rows);
+  return rows.map((row) => {
+    const entrada = toProjectAuditEntry(row, nombres.get(row.usuario_id) ?? null);
+    const citados = usuariosCitados(row).flatMap((id) => {
+      const nombre = nombres.get(id);
+      return nombre === undefined ? [] : [[id, nombre] as const];
+    });
+    return citados.length > 0 ? { ...entrada, nombres_usuarios: Object.fromEntries(citados) } : entrada;
+  });
 }

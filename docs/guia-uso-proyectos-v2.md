@@ -267,6 +267,8 @@ En el encabezado, siempre visible:
   diferencia con la oportunidad; también las **Líneas estratégicas** y los **Municipios**.
   - **Editar datos generales** (Administración, Gerencia o un integrante) abre el formulario. Si el proyecto ya salió de Borrador,
     algunos cambios se convierten en una **solicitud de modificación** en lugar de aplicarse de inmediato.
+    En ejecución, Administración y Gerencia también pueden cambiar el **Responsable**; si la persona no está en el
+    equipo, se agrega automáticamente. Quitar a alguien del equipo no cambia el responsable.
 - **Equipo**: quiénes participan y con qué rol. Administrador y Gerencia agregan o quitan integrantes. Se pueden
   agregar usuarios con rol **Coordinador** o **Colaborador**.
 
