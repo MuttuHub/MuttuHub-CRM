@@ -38,7 +38,7 @@ const VENCIDA = {
 const SIN_SOPORTE = {
   tipo: "avance_sin_soporte",
   titulo: "Avance sin soporte",
-  detalle: "Avance del 02 nov 2026 sin soporte adjunto.",
+  detalle: "Avance del 02 nov 2026 · 1.3 Acompañamiento: sin soporte adjunto.",
   avance_id: "v1",
 }
 const SOLICITUD = {
@@ -311,7 +311,7 @@ describe("RequiereAtencion («Qué falta»)", () => {
 
     const fila = await screen.findByTestId("atencion-avance_sin_soporte")
     expect(fila).toHaveTextContent("Avance sin soporte")
-    expect(fila).toHaveTextContent("Avance del 02 nov 2026 sin soporte adjunto.")
+    expect(fila).toHaveTextContent("Avance del 02 nov 2026 · 1.3 Acompañamiento: sin soporte adjunto.")
     expect(fila).toHaveTextContent("Adjunta el archivo o el enlace que lo respalda.")
     await user.click(await within(fila).findByRole("button", { name: "Adjuntar soporte" }))
     expect(onAccion).toHaveBeenCalledWith({ tipo: "adjuntar-soporte", avanceId: "v1" })

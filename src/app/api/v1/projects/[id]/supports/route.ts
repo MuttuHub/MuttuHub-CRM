@@ -13,6 +13,7 @@
 // REAL size. Create is audited inside the same transaction.
 
 import { NextResponse } from "next/server";
+import type { EstadoGasto } from "@prisma/client";
 import { db } from "@/lib/db";
 import { parseJsonBody } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
@@ -45,6 +46,10 @@ export type SoporteListView = {
   origen_id: string | null;
   /** Human label of what the soporte backs (activity/deliverable, indicator, expense document). */
   vinculo: string | null;
+  /** Estado of the owning expense (D7); null for any other origin. */
+  gasto_estado: EstadoGasto | null;
+  /** Whether the owning expense exceeds its assignment (D7); false for any other origin. */
+  gasto_supera: boolean;
   /** Only for link supports that are not financial. */
   url_externa: string | null;
   subido_por: string | null;
@@ -75,7 +80,7 @@ export const GET = withApiErrorHandling(
       include: {
         avance: { select: { entregable: { select: { codigo: true, descripcion: true } } } },
         medicion: { select: { indicador: { select: { codigo: true, nombre: true } } } },
-        gasto: { select: { numero_documento: true, descripcion: true } },
+        gasto: { select: { numero_documento: true, descripcion: true, estado: true, alerta_sobregasto: true } },
       },
     });
 
@@ -109,6 +114,8 @@ export const GET = withApiErrorHandling(
         origen,
         origen_id: row.avance_id ?? row.gasto_id ?? null,
         vinculo,
+        gasto_estado: origen === "gasto" ? (row.gasto?.estado ?? null) : null,
+        gasto_supera: origen === "gasto" ? Boolean(row.gasto?.alerta_sobregasto) : false,
         url_externa: origen === "gasto" ? null : row.url_externa,
         subido_por: nombrePorId.get(row.subido_por_id) ?? null,
         subido_por_id: row.subido_por_id,

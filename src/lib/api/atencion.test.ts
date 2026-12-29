@@ -107,13 +107,31 @@ describe("cargarAtencion", () => {
       },
     ] as never)
     vi.mocked(db.avanceEntregable.findMany).mockResolvedValue([
-      { id: "av1", entregable_id: "e1", fecha: new Date("2026-02-01T00:00:00.000Z"), cantidad: num("5"), created_at: new Date("2026-02-01T12:00:00.000Z") },
+      {
+        id: "av1",
+        entregable_id: "e1",
+        fecha: new Date("2026-02-01T00:00:00.000Z"),
+        cantidad: num("5"),
+        created_at: new Date("2026-02-01T12:00:00.000Z"),
+        entregable: { actividad: { codigo: "A-01", nombre: "Actividad 1" } },
+      },
     ] as never)
 
     const result = await cargar()
     const tipos = result.ok ? result.value.items.map((item) => item.tipo) : []
     expect(tipos).toContain("actividad_atrasada")
     expect(tipos).toContain("avance_sin_soporte")
+    const avanceSinSoporte = result.ok
+      ? result.value.items.find((item) => item.tipo === "avance_sin_soporte")
+      : undefined
+    expect(avanceSinSoporte?.detalle).toBe("Avance del 01 feb 2026 · A-01 Actividad 1: sin soporte adjunto.")
+    expect(db.avanceEntregable.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          entregable: { select: { actividad: { select: { codigo: true, nombre: true } } } },
+        }),
+      }),
+    )
   })
 
   describe("activity reports (AJ-07)", () => {
