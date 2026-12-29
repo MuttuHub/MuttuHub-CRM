@@ -25,6 +25,7 @@ import { clienteScopeWhere, parseDashboardFilters, rangoDeFechas, tareaScopeWher
 import { hasCommercialAccess } from "@/lib/permissions"
 import { fromCents, sumCents, toCents } from "@/lib/proyectos/money"
 import { todayInBogota, toDayNumber } from "@/lib/proyectos/weeks"
+import { diaSiguiente, inicioDiaBogota } from "@/lib/reportes/semana"
 
 const ETIQUETA_REQUERIDA_MESSAGE = "Elige una etiqueta."
 /** How many bitácora entries the report lists (the latest ones). */
@@ -51,7 +52,8 @@ export async function cargarReporteEtiqueta(usuario: Usuario, url: URL) {
   const abiertasAlCorte = {
     deleted_at: null,
     estado: { in: [...OPEN_OPPORTUNITY_STATES] },
-    created_at: rangoDeFechas({ hasta: corte }),
+    // The cut-off is a Bogotá day: one created at 8 p. m. there is already the next day in UTC.
+    created_at: { lt: inicioDiaBogota(diaSiguiente(corte)) },
   } satisfies Prisma.OportunidadWhereInput
 
   const portafolioUrl = new URL(url.origin)

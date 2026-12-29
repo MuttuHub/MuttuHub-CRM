@@ -13,16 +13,20 @@
 
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQueries,
   useQuery,
   useQueryClient,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type { TipoActividad } from "@/lib/proyectos/actividad";
 import type { TipoModificacion } from "@/lib/proyectos/modificaciones";
 import type { CambioPlan, ResumenPlan } from "@/lib/proyectos/plantilla-cambios";
+import type { Snapshot } from "@/lib/proyectos/versiones";
 import type { AccionEstado } from "@/lib/proyectos/transiciones-estado";
 import { toast } from "sonner";
 import { clientQueryKeys } from "@/hooks/crm";
@@ -31,6 +35,7 @@ import type { EstadoActividad, Tendencia } from "@/lib/proyectos/avance";
 import type { ReportePlantilla } from "@/lib/proyectos/plantilla-reporte";
 import type {
   AccionAuditoria,
+  EstadoGasto,
   EstadoProyecto,
   OrigenProyecto,
   RolUsuario,
@@ -122,8 +127,9 @@ export type ProjectAuditEntry = {
   nombres_usuarios?: Record<string, string>;
 };
 
-type ProjectAuditResponse = {
+export type ProjectAuditResponse = {
   historial: ProjectAuditEntry[];
+  nextCursor: string | null;
 };
 
 /* ── DTO: equipo del proyecto (E-07) ────────────────────────────────────── */
@@ -343,6 +349,7 @@ export const projectQueryKeys = {
     ["projects", "expense-duplicates", id, query] as const,
   versions: (id: string) => ["projects", "versions", id] as const,
   versionCompare: (id: string, from: string, to: string) => ["projects", "version-compare", id, from, to] as const,
+  versionPlan: (id: string, numero: number) => ["projects", "version-plan", id, numero] as const,
   modifications: (id: string) => ["projects", "modifications", id] as const,
   eligibleOpportunities: ["projects", "eligible-opportunities"] as const,
   // Los catálogos viven fuera de `projects` para que invalidar la lista de
@@ -426,14 +433,18 @@ export function useProjectExpenseChanges(id: string, periodo: string, enabled = 
   });
 }
 
-export function useProjectAudit(id: string): UseQueryResult<ProjectAuditEntry[]> {
-  return useQuery({
+export function useProjectAudit(
+  id: string,
+): UseInfiniteQueryResult<InfiniteData<ProjectAuditResponse, string | null>, Error> {
+  return useInfiniteQuery({
     queryKey: projectQueryKeys.audit(id),
     enabled: id !== "",
-    queryFn: async () => {
-      const res = await apiGet<ProjectAuditResponse>(`/api/v1/projects/${id}/audit`);
-      return res.historial;
+    queryFn: ({ pageParam }) => {
+      const qs = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : "";
+      return apiGet<ProjectAuditResponse>(`/api/v1/projects/${id}/audit${qs}`);
     },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 }
 
@@ -2278,6 +2289,10 @@ export type ProjectSupport = {
   origen: "avance" | "indicador" | "gasto" | "proyecto";
   origen_id: string | null;
   vinculo: string | null;
+  /** Estado of the owning expense (D7); null for any other origin. */
+  gasto_estado: EstadoGasto | null;
+  /** Whether the owning expense exceeds its assignment (D7); false for any other origin. */
+  gasto_supera: boolean;
   url_externa: string | null;
   subido_por: string | null;
   /** Uploader id: the ficha uses it to decide who may delete their own project documents. */
@@ -2914,6 +2929,24 @@ export function useProjectVersionCompare(
       apiGet<ProjectVersionComparison>(
         `/api/v1/projects/${id}/versions/compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
       ),
+  });
+}
+
+export type ProjectVersionPlan = ProjectVersion & {
+  /** The frozen snapshot of that version (schema 1, or schema 2 when it carries the 3.14 structure). */
+  snapshot: Snapshot;
+};
+
+export function useProjectVersionPlan(
+  id: string,
+  numero: number,
+  enabled = true,
+): UseQueryResult<ProjectVersionPlan> {
+  return useQuery({
+    queryKey: projectQueryKeys.versionPlan(id, numero),
+    enabled: id !== "" && enabled,
+    queryFn: async () =>
+      (await apiGet<{ version: ProjectVersionPlan }>(`/api/v1/projects/${id}/versions/${numero}`)).version,
   });
 }
 

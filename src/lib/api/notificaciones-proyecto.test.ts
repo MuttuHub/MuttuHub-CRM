@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   listarNotificacionesProyecto,
   marcarNotificacionesProyectoLeidas,
-  notificarGastoRechazado,
   notificarSobregasto,
 } from "./notificaciones-proyecto";
 
@@ -32,26 +31,6 @@ describe("notificarSobregasto", () => {
     const tx = { usuario: { findMany: vi.fn().mockResolvedValue([]) }, notificacion: { createMany } };
     expect(await notificarSobregasto(tx as never, { gastoId: "g", proyectoId: "p" })).toBe(0);
     expect(createMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("notificarGastoRechazado", () => {
-  const input = { gastoId: "gas-1", proyectoId: "pry-1", autorId: "u-1", rechazadoPorId: "ger-2" };
-
-  it("upserts one GASTO_RECHAZADO row for the author and re-arms it as unread on a repeated rejection", async () => {
-    const upsert = vi.fn().mockResolvedValue({});
-    expect(await notificarGastoRechazado({ notificacion: { upsert } } as never, input)).toBe(true);
-    expect(upsert).toHaveBeenCalledWith({
-      where: { usuario_id_tipo_gasto_id: { usuario_id: "u-1", tipo: "GASTO_RECHAZADO", gasto_id: "gas-1" } },
-      create: { usuario_id: "u-1", tipo: "GASTO_RECHAZADO", proyecto_id: "pry-1", gasto_id: "gas-1" },
-      update: { leida: false, proyecto_id: "pry-1", created_at: expect.any(Date) },
-    });
-  });
-
-  it("does not notify when the rejecter is the author", async () => {
-    const upsert = vi.fn();
-    expect(await notificarGastoRechazado({ notificacion: { upsert } } as never, { ...input, rechazadoPorId: "u-1" })).toBe(false);
-    expect(upsert).not.toHaveBeenCalled();
   });
 });
 

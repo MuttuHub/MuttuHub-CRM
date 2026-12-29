@@ -9,6 +9,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProjectListRow } from "@/hooks/projects"
 import { FichaActividades } from "./ficha-actividades"
 
+const { replace, search } = vi.hoisted(() => ({
+  replace: vi.fn(),
+  search: { value: "" },
+}))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    replace: (url: string, options?: unknown) => {
+      replace(url, options)
+      search.value = url.includes("?") ? url.slice(url.indexOf("?") + 1) : ""
+    },
+  }),
+  usePathname: () => "/proyectos/p1",
+  useSearchParams: () => new URLSearchParams(search.value),
+}))
+
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return createElement(QueryClientProvider, { client }, children)
@@ -124,6 +140,8 @@ describe("FichaActividades", () => {
   beforeEach(() => {
     fetchMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
+    replace.mockReset()
+    search.value = ""
   })
 
   afterEach(() => {
@@ -174,6 +192,58 @@ describe("FichaActividades", () => {
       await user.click(screen.getByRole("tab", { name: "Cronograma" }))
       expect(await screen.findByTestId("gantt")).toBeInTheDocument()
       expect(screen.queryByTestId("estructura")).not.toBeInTheDocument()
+    })
+
+    it("opens the view named by ?vista=tablero", async () => {
+      search.value = "vista=tablero"
+      setup()
+
+      expect(await screen.findByTestId("tablero")).toBeInTheDocument()
+      expect(screen.getByRole("tab", { name: "Tablero" })).toHaveAttribute("aria-selected", "true")
+      expect(replace).not.toHaveBeenCalled()
+    })
+
+    it("falls back to Lista for an unknown ?vista value without rewriting the URL", async () => {
+      search.value = "vista=desconocida"
+      setup()
+
+      await screen.findByTestId("ejecucion")
+      expect(screen.getByRole("tab", { name: "Lista" })).toHaveAttribute("aria-selected", "true")
+      expect(replace).not.toHaveBeenCalled()
+    })
+
+    it("writes the chosen view to the URL keeping other search params", async () => {
+      const user = userEvent.setup()
+      search.value = "tab=resumen&filtro=finalizadas"
+      setup()
+
+      await screen.findByTestId("ejecucion")
+      await user.click(screen.getByRole("tab", { name: "Cronograma" }))
+
+      expect(await screen.findByTestId("gantt")).toBeInTheDocument()
+      expect(replace).toHaveBeenCalledWith("/proyectos/p1?tab=resumen&filtro=finalizadas&vista=cronograma", {
+        scroll: false,
+      })
+    })
+
+    it("writes ?vista=lista when a Tablero card opens the Lista", async () => {
+      const user = userEvent.setup()
+      search.value = "vista=tablero&filtro=porhacer"
+      setup()
+
+      await user.click(await screen.findByRole("button", { name: /Taller de formación/ }))
+
+      await screen.findByTestId("ejecucion-actividad")
+      expect(replace).toHaveBeenCalledWith("/proyectos/p1?vista=lista&filtro=porhacer", { scroll: false })
+    })
+
+    it("keeps the Tablero showing every activity even when ?filtro hides it in the Lista", async () => {
+      search.value = "vista=tablero&filtro=finalizadas"
+      setup()
+
+      const tablero = await screen.findByTestId("tablero")
+      expect(await within(tablero).findByRole("button", { name: /Taller de formación/ })).toBeInTheDocument()
+      expect(replace).not.toHaveBeenCalled()
     })
   })
 

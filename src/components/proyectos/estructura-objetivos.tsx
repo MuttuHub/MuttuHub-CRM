@@ -92,7 +92,7 @@ export function EstructuraObjetivos({
       )}
 
       {/* T12 (S6): las transversales se agrupan aparte de los objetivos. */}
-      <GestionDelProyecto proyecto={proyecto} canEdit={canEdit} />
+      <GestionDelProyecto proyecto={proyecto} objetivos={query.data} canEdit={canEdit} />
 
       {canEdit &&
         (abierto === "new" ? (
@@ -110,13 +110,26 @@ export function EstructuraObjetivos({
  * más de la estructura y su encabezado lo pone `EstructuraActividades` al abrirse con `objetivoId`
  * nulo. Sin transversales y sin permiso para crearlas no se muestra.
  */
-function GestionDelProyecto({ proyecto, canEdit }: { proyecto: ProjectListRow; canEdit: boolean }) {
+function GestionDelProyecto({
+  proyecto,
+  objetivos,
+  canEdit,
+}: {
+  proyecto: ProjectListRow;
+  objetivos: ProjectObjective[];
+  canEdit: boolean;
+}) {
   const actividades = useProjectActivities(proyecto.id);
   const hayTransversales = (actividades.data ?? []).some(esGestionDelProyecto);
   if (!canEdit && !hayTransversales) return null;
   return (
     <div data-testid="estructura-gestion" className="mt-3 rounded-inner border border-border bg-panel p-3">
-      <EstructuraActividades proyecto={proyecto} objetivoId={null} canEdit={canEdit} />
+      <EstructuraActividades
+        proyecto={proyecto}
+        objetivoId={null}
+        objetivos={objetivos}
+        canEdit={canEdit}
+      />
     </div>
   );
 }

@@ -128,6 +128,9 @@ const existente = {
 };
 
 const routeContext = { params: Promise.resolve({ id: "pry-1" }) };
+// 3.12: the GET guard only accepts a well-formed uuid; PATCH keeps the fixture id.
+const PROYECTO_ID = "9a3c1b2e-4d5f-4a6b-8c7d-0e1f2a3b4c5d";
+const getContext = { params: Promise.resolve({ id: PROYECTO_ID }) };
 
 function authAs(usuario: Usuario) {
   vi.mocked(requireApiUser).mockResolvedValue({
@@ -171,14 +174,14 @@ describe("GET /api/v1/projects/:id", () => {
       }),
     });
 
-    const res = await GET(getRequest(), routeContext);
+    const res = await GET(getRequest(), getContext);
 
     expect(res.status).toBe(401);
     expect(db.proyecto.findFirst).not.toHaveBeenCalled();
   });
 
   it("returns one project as ProjectItemV2", async () => {
-    const res = await GET(getRequest(), routeContext);
+    const res = await GET(getRequest(), getContext);
     const json = await res.json();
 
     expect(res.status).toBe(200);
@@ -208,13 +211,13 @@ describe("GET /api/v1/projects/:id", () => {
   it("returns 404 for an unknown or deleted project", async () => {
     vi.mocked(db.proyecto.findFirst).mockResolvedValue(null);
 
-    const res = await GET(getRequest(), routeContext);
+    const res = await GET(getRequest(), getContext);
     const json = await res.json();
 
     expect(res.status).toBe(404);
     expect(json.code).toBe("NOT_FOUND");
     expect(db.proyecto.findFirst).toHaveBeenCalledWith({
-      where: { id: "pry-1", deleted_at: null },
+      where: { id: PROYECTO_ID, deleted_at: null },
       select: expect.objectContaining({ codigo: true }),
     });
   });
@@ -222,7 +225,7 @@ describe("GET /api/v1/projects/:id", () => {
   it("returns 403 for a COLABORADOR (P02: no project read scope)", async () => {
     authAs(colaborador);
 
-    const res = await GET(getRequest(), routeContext);
+    const res = await GET(getRequest(), getContext);
     const json = await res.json();
 
     expect(res.status).toBe(403);
@@ -237,7 +240,7 @@ describe("GET /api/v1/projects/:id", () => {
       miembros: [{ id: "miembro-1" }],
     } as never);
 
-    const res = await GET(getRequest(), routeContext);
+    const res = await GET(getRequest(), getContext);
 
     expect(res.status).toBe(200);
   });
@@ -245,7 +248,7 @@ describe("GET /api/v1/projects/:id", () => {
   it("returns 403 for a COORDINADOR who is not an active member", async () => {
     authAs(coordinador);
 
-    const res = await GET(getRequest(), routeContext);
+    const res = await GET(getRequest(), getContext);
     const json = await res.json();
 
     expect(res.status).toBe(403);
@@ -256,9 +259,20 @@ describe("GET /api/v1/projects/:id", () => {
     authAs(colaborador);
     vi.mocked(db.proyecto.findFirst).mockResolvedValue(null);
 
-    const res = await GET(getRequest(), routeContext);
+    const res = await GET(getRequest(), getContext);
 
     expect(res.status).toBe(404);
+  });
+
+  it("returns 404 for a malformed id without querying the database", async () => {
+    const malformed = { params: Promise.resolve({ id: "no-es-un-uuid" }) };
+
+    const res = await GET(getRequest(), malformed);
+    const json = await res.json();
+
+    expect(res.status).toBe(404);
+    expect(json.code).toBe("NOT_FOUND");
+    expect(db.proyecto.findFirst).not.toHaveBeenCalled();
   });
 });
 

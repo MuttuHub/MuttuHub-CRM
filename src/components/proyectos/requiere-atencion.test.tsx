@@ -25,7 +25,7 @@ const RETRASO = { tipo: "alerta_retraso", titulo: "Posible retraso", detalle: "E
 const RUBRO = { tipo: "rubro_sobreejecucion", titulo: "Rubro sobreejecutado", detalle: "R1 supera lo asignado.", rubro_id: "r1" }
 const GASTO = {
   tipo: "gasto_observado",
-  titulo: "Gasto pendiente por revisión",
+  titulo: "Gasto observado",
   detalle: "Compra: supera lo asignado al rubro.",
   gasto_id: "g1",
 }
@@ -38,7 +38,7 @@ const VENCIDA = {
 const SIN_SOPORTE = {
   tipo: "avance_sin_soporte",
   titulo: "Avance sin soporte",
-  detalle: "Avance del 02 nov 2026 sin soporte adjunto.",
+  detalle: "Avance del 02 nov 2026 · 1.3 Acompañamiento: sin soporte adjunto.",
   avance_id: "v1",
 }
 const SOLICITUD = {
@@ -271,7 +271,7 @@ describe("RequiereAtencion («Qué falta»)", () => {
     renderCard({ onIrA, onAccion })
 
     const fila = await screen.findByTestId("atencion-gasto_observado")
-    expect(fila).toHaveTextContent("Gasto por revisar")
+    expect(fila).toHaveTextContent("Gasto observado")
     expect(await within(fila).findByText("$ 450.000 · Papelería del Sinú")).toBeInTheDocument()
     expect(fila).toHaveTextContent("Supera lo asignado al rubro R11 · Varios.")
     expect(fila).not.toHaveTextContent(/validarlo|rechazarlo/)
@@ -311,7 +311,7 @@ describe("RequiereAtencion («Qué falta»)", () => {
 
     const fila = await screen.findByTestId("atencion-avance_sin_soporte")
     expect(fila).toHaveTextContent("Avance sin soporte")
-    expect(fila).toHaveTextContent("Avance del 02 nov 2026 sin soporte adjunto.")
+    expect(fila).toHaveTextContent("Avance del 02 nov 2026 · 1.3 Acompañamiento: sin soporte adjunto.")
     expect(fila).toHaveTextContent("Adjunta el archivo o el enlace que lo respalda.")
     await user.click(await within(fila).findByRole("button", { name: "Adjuntar soporte" }))
     expect(onAccion).toHaveBeenCalledWith({ tipo: "adjuntar-soporte", avanceId: "v1" })

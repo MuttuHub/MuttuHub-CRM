@@ -63,8 +63,6 @@ export function usePermisosGastos(proyecto: ProjectListRow) {
     /** ADMINISTRADOR or GERENCIA: what the managers-only views (Cambios del periodo) still ask for. */
     esManager,
     puedeRegistrar,
-    /** Validar / Rechazar: a manager while the project is EN_EJECUCION (the API also refuses the registrant). */
-    puedeValidar: esManager && enEjecucion,
     soloConsulta,
     nombreDe: (id: string) => nombres.get(id) ?? null,
   };

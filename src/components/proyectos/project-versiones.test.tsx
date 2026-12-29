@@ -45,6 +45,43 @@ const VERSIONES = [
   { numero: 0, tipo: "LINEA_BASE", aprobado_at: "2026-10-08T15:00:00.000Z", aprobado_por: { id: "g1", nombre: "Gina Gerente" }, motivo: null, solicitud_id: null },
 ]
 
+const SNAPSHOT_V1 = {
+  schema: 1,
+  proyecto: { valor_total: "177360000.00", fecha_inicio: "2026-10-05", fecha_fin: "2027-01-29", beneficiarios_meta: 500 },
+  presupuesto: [
+    { rubro_codigo: "R12", rubro_nombre: "Transporte", asignado: "24000000.00" },
+    { rubro_codigo: "R13", rubro_nombre: "Dotación", asignado: "12800000.00" },
+  ],
+  programacion: [],
+  actividades: [
+    { codigo: "1.1", objetivo_codigo: "OE1", nombre: "Taller de arranque", semana_inicio: 1, semana_fin: 4, peso: "1" },
+  ],
+  entregables: [
+    { codigo: "E1.1", actividad_codigo: "1.1", descripcion: "Actas firmadas", cantidad_meta: "1", unidad: "acta" },
+  ],
+  indicadores: [
+    { codigo: "IND-01", objetivo_codigo: "OE1", nombre: "Participantes formados", meta: "120", unidad: "personas", linea_base: "0" },
+  ],
+}
+
+const PLAN_V0 = {
+  numero: 0,
+  tipo: "LINEA_BASE",
+  aprobado_at: "2026-10-08T15:00:00.000Z",
+  aprobado_por: { id: "g1", nombre: "Gina Gerente" },
+  motivo: null,
+  solicitud_id: null,
+  snapshot: SNAPSHOT_V1,
+}
+
+const SNAPSHOT_V2 = {
+  ...SNAPSHOT_V1,
+  schema: 2,
+  objetivos: [{ codigo: "OE3", descripcion: "Fortalecer capacidades locales" }],
+  lineas: [{ codigo: "LE-02", principal: true }],
+  municipios: [{ nombre: "Cereté", departamento: "Córdoba" }],
+}
+
 const DIFERENCIAS = [
   { elemento: "presupuesto", clave: "R12", campo: "asignado", desde: "24000000.00", hasta: "23000000.00" },
   { elemento: "presupuesto", clave: "R13", campo: "asignado", desde: "12800000.00", hasta: "13800000.00" },
@@ -61,6 +98,8 @@ describe("ProjectVersiones", () => {
     versiones = VERSIONES as unknown,
     compare = { desde: "0", hasta: "vigente", diferencias: DIFERENCIAS } as unknown,
     versionesStatus = 200,
+    plan = PLAN_V0 as unknown,
+    planStatus = 200,
     solicitudes = [] as unknown[],
     rol = "GERENCIA",
     onVerSolicitudes,
@@ -69,6 +108,8 @@ describe("ProjectVersiones", () => {
     versiones?: unknown
     compare?: unknown
     versionesStatus?: number
+    plan?: unknown
+    planStatus?: number
     solicitudes?: unknown[]
     rol?: string
     onVerSolicitudes?: () => void
@@ -79,6 +120,13 @@ describe("ProjectVersiones", () => {
       if (url.endsWith("/members")) return Promise.resolve(jsonResponse({ miembros: [] }))
       if (url === "/api/v1/auth/me") return Promise.resolve(jsonResponse({ usuario: { id: "u1", nombre: "Yo", rol } }))
       if (url.includes("/versions/compare")) return Promise.resolve(jsonResponse(compare))
+      if (/\/versions\/\d+$/.test(url)) {
+        return Promise.resolve(
+          planStatus === 200
+            ? jsonResponse({ version: plan })
+            : jsonResponse({ error: "No tienes permisos sobre este proyecto.", code: "FORBIDDEN" }, planStatus),
+        )
+      }
       if (url.endsWith("/versions")) {
         return Promise.resolve(
           versionesStatus === 200
@@ -265,5 +313,89 @@ describe("ProjectVersiones", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No tienes permisos sobre este proyecto.")
     expect(screen.queryByTestId("version-tarjeta")).not.toBeInTheDocument()
+  })
+
+  it("offers «Ver el plan» on every version card, including «Versión original»", async () => {
+    setup()
+
+    const tarjetas = await screen.findAllByTestId("version-tarjeta")
+    expect(tarjetas).toHaveLength(2)
+    expect(within(tarjetas[0]).getByRole("button", { name: "Ver el plan" })).toBeInTheDocument()
+    expect(within(tarjetas[1]).getByRole("button", { name: "Ver el plan" })).toBeInTheDocument()
+  })
+
+  it("opens the read-only plan of «Versión original» with its snapshot and money formatted", async () => {
+    const user = userEvent.setup()
+    setup()
+
+    const tarjetas = await screen.findAllByTestId("version-tarjeta")
+    await user.click(within(tarjetas[1]).getByRole("button", { name: "Ver el plan" }))
+
+    const dialogo = await screen.findByRole("dialog", { name: "Versión original · plan" })
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/projects/p1/versions/0", expect.any(Object))
+    expect(await within(dialogo).findByText("Solo lectura. Aprobada por Gina Gerente el 08 oct 2026.")).toBeInTheDocument()
+
+    const cronograma = within(dialogo).getByRole("region", { name: "Cronograma" })
+    expect(cronograma).toHaveTextContent("05 oct 2026")
+    expect(cronograma).toHaveTextContent("29 ene 2027")
+
+    const actividades = within(dialogo).getByRole("region", { name: "Actividades" })
+    expect(actividades).toHaveTextContent("1.1 · Taller de arranque")
+    expect(actividades).toHaveTextContent("Semanas 1 – 4")
+    expect(actividades).toHaveTextContent("Actas firmadas")
+    expect(actividades).toHaveTextContent("1 acta")
+
+    const presupuesto = within(dialogo).getByRole("region", { name: "Presupuesto" })
+    expect(presupuesto).toHaveTextContent("R12 · Transporte")
+    expect(presupuesto).toHaveTextContent("$ 24.000.000")
+    expect(presupuesto).toHaveTextContent("Total")
+    expect(presupuesto).toHaveTextContent("$ 177.360.000")
+
+    const indicadores = within(dialogo).getByRole("region", { name: "Indicadores" })
+    expect(indicadores).toHaveTextContent("IND-01 · Participantes formados")
+    expect(indicadores).toHaveTextContent("120 personas")
+  })
+
+  it("shows the schema-2 groups of a template version when present", async () => {
+    const user = userEvent.setup()
+    setup({ plan: { ...PLAN_V0, snapshot: SNAPSHOT_V2 } })
+
+    const tarjetas = await screen.findAllByTestId("version-tarjeta")
+    await user.click(within(tarjetas[0]).getByRole("button", { name: "Ver el plan" }))
+
+    const dialogo = await screen.findByRole("dialog", { name: "Versión 1 · plan" })
+    const objetivos = await within(dialogo).findByRole("region", { name: "Objetivos" })
+    expect(objetivos).toHaveTextContent("OE3")
+    expect(objetivos).toHaveTextContent("Fortalecer capacidades locales")
+    const lineas = within(dialogo).getByRole("region", { name: "Líneas estratégicas" })
+    expect(lineas).toHaveTextContent("LE-02")
+    expect(lineas).toHaveTextContent("Principal")
+    const municipios = within(dialogo).getByRole("region", { name: "Municipios" })
+    expect(municipios).toHaveTextContent("Cereté (Córdoba)")
+  })
+
+  it("does not show the schema-2 groups for a schema-1 version", async () => {
+    const user = userEvent.setup()
+    setup()
+
+    const tarjetas = await screen.findAllByTestId("version-tarjeta")
+    await user.click(within(tarjetas[1]).getByRole("button", { name: "Ver el plan" }))
+
+    const dialogo = await screen.findByRole("dialog", { name: "Versión original · plan" })
+    await within(dialogo).findByText("Solo lectura. Aprobada por Gina Gerente el 08 oct 2026.")
+    expect(within(dialogo).queryByRole("region", { name: "Objetivos" })).not.toBeInTheDocument()
+    expect(within(dialogo).queryByRole("region", { name: "Líneas estratégicas" })).not.toBeInTheDocument()
+    expect(within(dialogo).queryByRole("region", { name: "Municipios" })).not.toBeInTheDocument()
+  })
+
+  it("shows the error inline when the plan of a version cannot be loaded", async () => {
+    const user = userEvent.setup()
+    setup({ planStatus: 403 })
+
+    const tarjetas = await screen.findAllByTestId("version-tarjeta")
+    await user.click(within(tarjetas[1]).getByRole("button", { name: "Ver el plan" }))
+
+    const dialogo = await screen.findByRole("dialog", { name: "Versión original · plan" })
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent("No tienes permisos sobre este proyecto.")
   })
 })
