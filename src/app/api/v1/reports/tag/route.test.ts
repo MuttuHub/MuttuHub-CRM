@@ -186,7 +186,8 @@ describe("GET /api/v1/reports/tag", () => {
     // Bitácora: the tagged clients' entries in the period, plus the ones tagged themselves (S18).
     const bitWhere = vi.mocked(db.bitacoraEntrada.findMany).mock.calls[0][0]?.where
     expect(bitWhere?.OR?.[0]).toEqual({ cliente_id: { in: ["c1", "c2", "c3"] } })
-    expect(bitWhere?.created_at).toMatchObject({ gte: new Date("2026-10-01") })
+    // Whole Bogotá days: an entry written at 8 p. m. on October 31st still belongs to the period.
+    expect(bitWhere?.created_at).toEqual({ gte: new Date("2026-10-01T05:00:00.000Z"), lt: new Date("2026-11-01T05:00:00.000Z") })
     expect(body.bitacora[0]).toMatchObject({ fecha: "2026-10-20", proximo_paso: "Enviar propuesta", cliente: { nombre: "Acme" } })
 
     // Tasks: the tagged ones due in the period (or open without a due date), overdue first.

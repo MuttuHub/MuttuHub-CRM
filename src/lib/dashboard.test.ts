@@ -4,6 +4,7 @@ import {
   parseDashboardFilters,
   rangoDeFechas,
   rangoDeFechasNullable,
+  rangoDeInstantes,
   tareaScopeWhere,
 } from "./dashboard"
 
@@ -100,6 +101,24 @@ describe("parseDashboardFilters", () => {
   it("accepts any non-empty responsable_id without validation (current behavior)", () => {
     const res = parseDashboardFilters(url("responsable_id=no-es-un-uuid"))
     expect(res.ok).toBe(true)
+  })
+})
+
+describe("rangoDeInstantes", () => {
+  it("covers whole Bogotá days, from 00:00 of desde to the start of the day after hasta", () => {
+    expect(rangoDeInstantes({ desde: "2026-12-28", hasta: "2026-12-28" })).toEqual({
+      gte: new Date("2026-12-28T05:00:00.000Z"),
+      lt: new Date("2026-12-29T05:00:00.000Z"),
+    })
+  })
+
+  it("closes the last day of the year on January 1st in Bogotá", () => {
+    expect(rangoDeInstantes({ hasta: "2026-12-31" })).toEqual({ lt: new Date("2027-01-01T05:00:00.000Z") })
+  })
+
+  it("uses only the bound that comes, and nothing without dates", () => {
+    expect(rangoDeInstantes({ desde: "2026-06-01" })).toEqual({ gte: new Date("2026-06-01T05:00:00.000Z") })
+    expect(rangoDeInstantes({})).toBeUndefined()
   })
 })
 

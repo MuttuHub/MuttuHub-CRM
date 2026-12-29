@@ -28,7 +28,7 @@ import { ENUM_VALUES } from "@/lib/catalogs";
 import {
   clienteScopeWhere,
   parseDashboardFilters,
-  rangoDeFechas,
+  rangoDeInstantes,
 } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +66,7 @@ export const GET = withApiErrorHandling(
     const scope = "all" as const;
 
     const clienteWhere = clienteScopeWhere(scope, auth.usuario, filters);
-    const rango = rangoDeFechas(filters);
+    const rango = rangoDeInstantes(filters);
     const corte = new Date(Date.now() - dias * MS_DIA);
 
     const [clientes, gestiones, tareas] = await Promise.all([

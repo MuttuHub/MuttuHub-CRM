@@ -113,6 +113,17 @@ describe("GET /api/v1/dashboard/clients-activity", () => {
     expect(where.responsable_id).toBeUndefined();
   });
 
+  it("applies desde/hasta as whole Bogotá days over the created_at of gestiones and tareas", async () => {
+    mockAuth(colaborador);
+    mockCollections([]);
+
+    await GET(get("?desde=2026-01-01&hasta=2026-01-31"));
+
+    const rango = { gte: new Date("2026-01-01T05:00:00.000Z"), lt: new Date("2026-02-01T05:00:00.000Z") };
+    expect(vi.mocked(db.bitacoraEntrada.findMany).mock.calls[0]![0]!.where).toMatchObject({ created_at: rango });
+    expect(vi.mocked(db.tarea.findMany).mock.calls[0]![0]!.where).toMatchObject({ created_at: rango });
+  });
+
   it("flags never-gestioned and stale clients as sin_gestion, excludes recently managed ones", async () => {
     mockAuth(coordinador);
     const now = Date.now();
