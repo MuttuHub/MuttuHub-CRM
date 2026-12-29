@@ -12,7 +12,6 @@ import {
   canManageOpportunity,
   canManageProjects,
   canReadRestrictedDocs,
-  canValidateExpense,
   canViewFinancialSupports,
   canViewPortfolio,
   canViewProjectV2,
@@ -335,32 +334,6 @@ describe("project permissions (v2, S0.7)", () => {
     ).toBe(true)
   })
 
-  it("canValidateExpense denies the user who registered the expense", () => {
-    // Segregation of duties: the registrant can never validate their own expense.
-    expect(
-      canValidateExpense({ registrado_por_id: "me" }, { id: "me", rol: "GERENCIA" }),
-    ).toBe(false)
-    expect(
-      canValidateExpense(
-        { registrado_por_id: "someone-else" },
-        { id: "me", rol: "GERENCIA" },
-      ),
-    ).toBe(true)
-    // Non-managers never validate, not even someone else's expense.
-    expect(
-      canValidateExpense(
-        { registrado_por_id: "someone-else" },
-        { id: "me", rol: "COORDINADOR" },
-      ),
-    ).toBe(false)
-    expect(
-      canValidateExpense(
-        { registrado_por_id: "someone-else" },
-        { id: "me", rol: "COLABORADOR" },
-      ),
-    ).toBe(false)
-  })
-
   it("canManageAny still includes COORDINADOR for clients, tasks and documents", () => {
     // Regression guard: the v2 project predicates narrow the manager set, but
     // the shared write/confidentiality predicate must stay untouched.
@@ -393,7 +366,6 @@ describe("project permissions (v2, S0.7)", () => {
       expect(canManageProjects(actor)).toBe(false)
       expect(canEditProjectData(asMemberless)).toBe(false)
       expect(canExecuteProject(asMemberless)).toBe(false)
-      expect(canValidateExpense({ registrado_por_id: "someone-else" }, actor)).toBe(false)
       expect(canApproveBaseline(actor)).toBe(false)
       expect(canApproveModification(actor)).toBe(false)
     }

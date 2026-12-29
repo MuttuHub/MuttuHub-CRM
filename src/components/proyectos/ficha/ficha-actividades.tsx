@@ -11,6 +11,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActividadesTablero } from "@/components/proyectos/ficha/actividades-tablero";
 import { EstructuraGantt } from "@/components/proyectos/estructura-gantt";
@@ -18,12 +19,17 @@ import { Disclosure, ProjectEjecucion, ProjectIndicadores } from "@/components/p
 import { ProjectEstructura } from "@/components/proyectos/project-estructura";
 import type { ProjectListRow } from "@/hooks/projects";
 
-type Vista = "lista" | "gantt" | "tablero";
+type Vista = "lista" | "cronograma" | "tablero";
+
+/** `?vista=` (3.5): an unknown value falls back to the Lista without rewriting the URL. */
+function vistaDeUrl(valor: string | null): Vista {
+  return valor === "cronograma" || valor === "tablero" ? valor : "lista";
+}
 
 const VISTAS: { value: Vista; label: string }[] = [
   { value: "lista", label: "Lista" },
-  // «Cronograma» is the read-only week chart (the value stays "gantt": only the visible name changed).
-  { value: "gantt", label: "Cronograma" },
+  // «Cronograma» is the read-only week chart.
+  { value: "cronograma", label: "Cronograma" },
   { value: "tablero", label: "Tablero" },
 ];
 
@@ -36,26 +42,43 @@ export function FichaActividades({
   onSolicitarModificacion?: () => void;
 }) {
   const borrador = proyecto.estado === "BORRADOR";
-  const [vista, setVista] = useState<Vista>("lista");
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const [vista, setVista] = useState<Vista>(() => vistaDeUrl(search?.get("vista") ?? null));
   // Activity the Tablero asked to reveal: the Lista scrolls to it and focuses its row.
   const [enfocarId, setEnfocarId] = useState<string | null>(null);
 
   const disponibles = borrador ? VISTAS.filter((item) => item.value !== "tablero") : VISTAS;
   const activa = disponibles.some((item) => item.value === vista) ? vista : "lista";
 
+  // La memoria vive en la URL (`?vista=` y `?filtro=`): recargar, volver atrás o abrir un enlace restaura la vista
+  // y el filtro de la Lista, sin reescribir la URL al montar. El Tablero no aplica el filtro de la Lista (muestra
+  // todas las actividades): al abrir una tarjeta se vuelve a la Lista con el filtro recordado y, si ese filtro
+  // oculta la actividad pedida, `ProjectEjecucion` fuerza «Todas» (y lo guarda en `?filtro=`).
+  function escribirVista(next: Vista) {
+    const params = new URLSearchParams(search?.toString() ?? "");
+    params.set("vista", next);
+    router.replace(`${pathname ?? ""}?${params.toString()}`, { scroll: false });
+  }
+
+  function cambiarVista(next: Vista) {
+    setEnfocarId(null);
+    setVista(next);
+    escribirVista(next);
+  }
+
   function abrirDesdeTablero(actividadId: string) {
     setEnfocarId(actividadId);
     setVista("lista");
+    escribirVista("lista");
   }
 
   return (
     <section data-testid="actividades" className="flex min-w-0 flex-col gap-3">
       <Tabs
         value={activa}
-        onValueChange={(value) => {
-          setEnfocarId(null);
-          setVista(value as Vista);
-        }}
+        onValueChange={(value) => cambiarVista(value as Vista)}
         className="gap-3"
       >
         <TabsList variant="pill" aria-label="Vista de actividades" className="group-data-horizontal/tabs:h-10">
@@ -67,7 +90,7 @@ export function FichaActividades({
         </TabsList>
 
         <TabsContent value={activa} className="mt-0 flex min-w-0 flex-col gap-4">
-          {activa === "gantt" ? (
+          {activa === "cronograma" ? (
             <EstructuraGantt proyecto={proyecto} sinTitulo />
           ) : activa === "tablero" ? (
             <ActividadesTablero proyecto={proyecto} onAbrirActividad={abrirDesdeTablero} />

@@ -51,6 +51,8 @@ const soporte = (id: string, origen: ProjectSupport["origen"], nombre: string, o
   origen_id: `${origen}-1`,
   vinculo: null,
   url_externa: null,
+  gasto_estado: null,
+  gasto_supera: false,
   subido_por: "Ana",
   subido_por_id: "u-ana",
   created_at: "2026-10-16T12:00:00.000Z",
@@ -59,7 +61,10 @@ const soporte = (id: string, origen: ProjectSupport["origen"], nombre: string, o
 
 const SOPORTES: ProjectSupport[] = [
   soporte("s1", "avance", "acta-visita.pdf", { vinculo: "E1 · Acta de visita" }),
-  soporte("s2", "gasto", "factura-100.pdf", { vinculo: "Gasto FV-4007 · Material de oficina" }),
+  soporte("s2", "gasto", "factura-100.pdf", {
+    vinculo: "Gasto FV-4007 · Material de oficina",
+    gasto_estado: "REGISTRADO",
+  }),
   soporte("s3", "indicador", "medicion-octubre.xlsx", { tipo_mime: "application/vnd.ms-excel" }),
   soporte("s4", "proyecto", "convenio-2026.pdf", {
     tipo: "enlace",
@@ -114,6 +119,22 @@ describe("FichaDocumentos", () => {
     expect(fila).not.toHaveTextContent("PDF")
   })
 
+  it("leaves the mobile separator out when the upload date is missing (R3-uploader-separator-without-date)", async () => {
+    setup({ soportes: [soporte("s1", "avance", "acta.pdf", { subido_por: "Ana", created_at: "" })] })
+
+    const lista = await screen.findByTestId("documentos-lista")
+    const fila = within(lista).getAllByTestId("documento-fila")[0]
+    expect(within(fila).getByTestId("documento-subio")).toHaveTextContent(/^Ana$/)
+  })
+
+  it("gives the documents help hint the default touch area instead of a custom overlay (R3-documentos-hint-overlay)", async () => {
+    setup()
+
+    const ayuda = await screen.findByRole("button", { name: "Ayuda: Qué documentos aparecen aquí" })
+    expect(ayuda.className).not.toMatch(/after:-inset-3/)
+    expect(ayuda.className).toMatch(/after:-inset-2/)
+  })
+
   it("titles the tab «Documentos del proyecto» and explains it behind an ⓘ", async () => {
     const user = userEvent.setup()
     setup()
@@ -164,6 +185,62 @@ describe("FichaDocumentos", () => {
     const origen = within(grupo).getByTestId("documento-origen")
     expect(within(origen).getByText("Gasto FV-4007")).toBeInTheDocument()
     expect(within(origen).getByText("Material de oficina")).toBeInTheDocument()
+  })
+
+  // D7: the prototype's «Estado» column, for expense supports only.
+  it("adds the «Estado» column to the list header", async () => {
+    setup()
+
+    await screen.findByTestId("documentos-lista")
+    const cabecera = screen.getAllByText("Documento")[0].parentElement!
+    expect(within(cabecera).getByText("Estado")).toBeInTheDocument()
+  })
+
+  it("shows «Gasto rechazado» for a rejected expense support, even when it also exceeds", async () => {
+    setup({
+      soportes: [
+        soporte("g1", "gasto", "factura-rechazada.pdf", {
+          vinculo: "Gasto FV-1 · Material",
+          gasto_estado: "RECHAZADO",
+          gasto_supera: true,
+        }),
+      ],
+    })
+
+    const fila = (await screen.findByText("factura-rechazada.pdf")).closest("li")!
+    expect(within(fila).getByText("Gasto rechazado")).toBeInTheDocument()
+    expect(within(fila).queryByText("Supera lo asignado")).not.toBeInTheDocument()
+  })
+
+  it("shows «Supera lo asignado» for an expense support that exceeds its assignment", async () => {
+    setup({
+      soportes: [
+        soporte("g2", "gasto", "factura-excedida.pdf", {
+          vinculo: "Gasto FV-2 · Material",
+          gasto_estado: "REGISTRADO",
+          gasto_supera: true,
+        }),
+      ],
+    })
+
+    const fila = (await screen.findByText("factura-excedida.pdf")).closest("li")!
+    expect(within(fila).getByText("Supera lo asignado")).toBeInTheDocument()
+    expect(within(fila).queryByText("Gasto rechazado")).not.toBeInTheDocument()
+  })
+
+  it("shows neither pill for a normal expense support nor for non-expense supports", async () => {
+    setup({
+      soportes: [
+        soporte("g3", "gasto", "factura-normal.pdf", { vinculo: "Gasto FV-3 · Material", gasto_estado: "REGISTRADO" }),
+        soporte("a2", "avance", "acta.pdf"),
+        soporte("i2", "indicador", "medicion.xlsx"),
+        soporte("p2", "proyecto", "convenio.pdf", { origen_id: null }),
+      ],
+    })
+
+    await screen.findByTestId("documentos-lista")
+    expect(screen.queryByText("Gasto rechazado")).not.toBeInTheDocument()
+    expect(screen.queryByText("Supera lo asignado")).not.toBeInTheDocument()
   })
 
   it("counts each origin on its filter, filters by origin and hides the groups left empty", async () => {

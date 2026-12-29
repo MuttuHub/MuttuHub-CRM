@@ -161,9 +161,10 @@ export const PATCH = withApiErrorHandling(
       if (invariantError) return invariantError;
     }
 
-    // V2 (S2): an explicit project link follows POST's rules. When only the opportunity changes, the
-    // project follows it: the new opportunity's live project, or none. Moving, linking and unlinking a
-    // task's opportunity worked before V2 and keep working; the composite FK stays satisfied.
+    // V2 (S2): an explicit project link follows POST's rules. When only the opportunity changes, a task without
+    // its own project follows the opportunity: the new opportunity's live project, or none. 3.10: a task with its
+    // own project keeps it — the new opportunity must be that project's opportunity, and removing the
+    // opportunity leaves the project alone.
     const effectiveOportunidadId =
       parsed.data.oportunidad_id !== undefined ? parsed.data.oportunidad_id : access.tarea.oportunidad_id;
     let proyectoSeguido: string | null | undefined;
@@ -175,14 +176,30 @@ export const PATCH = withApiErrorHandling(
       );
       if (proyectoError) return proyectoError;
     } else if (parsed.data.oportunidad_id !== undefined && parsed.data.proyecto_id === undefined) {
-      proyectoSeguido = parsed.data.oportunidad_id
-        ? ((
-            await db.proyecto.findFirst({
-              where: { oportunidad_id: parsed.data.oportunidad_id, deleted_at: null },
-              select: { id: true },
-            })
-          )?.id ?? null)
-        : null;
+      const proyectoPropio = access.tarea.proyecto_id;
+      if (proyectoPropio) {
+        if (parsed.data.oportunidad_id) {
+          const seguido =
+            (
+              await db.proyecto.findFirst({
+                where: { oportunidad_id: parsed.data.oportunidad_id, deleted_at: null },
+                select: { id: true },
+              })
+            )?.id ?? null;
+          if (seguido !== proyectoPropio) {
+            return apiError("El proyecto no corresponde a la oportunidad de la tarea.", 400, "VALIDATION_ERROR");
+          }
+        }
+      } else {
+        proyectoSeguido = parsed.data.oportunidad_id
+          ? ((
+              await db.proyecto.findFirst({
+                where: { oportunidad_id: parsed.data.oportunidad_id, deleted_at: null },
+                select: { id: true },
+              })
+            )?.id ?? null)
+          : null;
+      }
     }
 
     const data: Prisma.TareaUncheckedUpdateInput = {};

@@ -31,6 +31,7 @@ import {
   useUpdateActivity,
   type ProjectActivity,
   type ProjectListRow,
+  type ProjectObjective,
 } from "@/hooks/projects";
 import { fechaCalendario } from "@/lib/format/fechas";
 
@@ -41,6 +42,9 @@ const HINT_TRANSVERSAL = "Las actividades transversales van en «Gestión del pr
 /** El grupo de gestión solo aloja transversales: ahí no hay objetivo que elegir. */
 const HINT_GRUPO_GESTION =
   "Las actividades de «Gestión del proyecto» son transversales y no tienen objetivo.";
+const SIN_OBJETIVO = "Elige el objetivo al que se mueve la actividad.";
+const HINT_SIN_OBJETIVOS =
+  "Este proyecto todavía no tiene objetivos. Crea uno antes de mover la actividad a Normal.";
 
 function formatPeso(peso: number): string {
   return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(peso);
@@ -55,11 +59,14 @@ function formatSemanas(a: ProjectActivity): string {
 export function EstructuraActividades({
   proyecto,
   objetivoId,
+  objetivos = [],
   canEdit,
 }: {
   proyecto: ProjectListRow;
   /** `null` = grupo «Gestión del proyecto»: solo transversales, sin objetivo (T12, S6). */
   objetivoId: string | null;
+  /** Objetivos del proyecto: permiten devolver una transversal a Normal desde gestión. */
+  objetivos?: ProjectObjective[];
   canEdit: boolean;
 }) {
   const query = useProjectActivities(proyecto.id);
@@ -102,6 +109,7 @@ export function EstructuraActividades({
                 <ActivityForm
                   proyecto={proyecto}
                   objetivoId={objetivoId}
+                  objetivos={objetivos}
                   actividad={actividad}
                   onDone={() => setAbierto(null)}
                 />
@@ -140,7 +148,12 @@ export function EstructuraActividades({
         (sinFechas ? (
           <p className="mt-2 text-[12.5px] text-ink-500">{SIN_FECHAS_HINT}</p>
         ) : abierto === "new" ? (
-          <ActivityForm proyecto={proyecto} objetivoId={objetivoId} onDone={() => setAbierto(null)} />
+          <ActivityForm
+            proyecto={proyecto}
+            objetivoId={objetivoId}
+            objetivos={objetivos}
+            onDone={() => setAbierto(null)}
+          />
         ) : (
           abierto === null && <AddButton label="Agregar actividad" onClick={() => setAbierto("new")} />
         ))}
@@ -191,11 +204,13 @@ function ActivitySummary({
 function ActivityForm({
   proyecto,
   objetivoId,
+  objetivos = [],
   actividad,
   onDone,
 }: {
   proyecto: ProjectListRow;
   objetivoId: string | null;
+  objetivos?: ProjectObjective[];
   actividad?: ProjectActivity;
   onDone: () => void;
 }) {
@@ -214,12 +229,18 @@ function ActivityForm({
     actividad?.tipo ?? (objetivoId === null ? "TRANSVERSAL" : "NORMAL"),
   );
   const [local, setLocal] = useState<string | null>(null);
+  // Destino cuando una transversal de «Gestión del proyecto» vuelve a Normal.
+  const [objetivoDestino, setObjetivoDestino] = useState("");
 
   function submit() {
     const semana_inicio = parseNumber(inicio);
     const semana_fin = parseNumber(fin);
     if (semana_inicio === null || semana_fin === null) {
       setLocal(INVALID_NUMBER);
+      return;
+    }
+    if (objetivoId === null && tipo === "NORMAL" && objetivoDestino === "") {
+      setLocal(SIN_OBJETIVO);
       return;
     }
     setLocal(null);
@@ -236,9 +257,7 @@ function ActivityForm({
             ...base,
             responsable_id,
             ...(cambiaTipo
-              ? tipo === "TRANSVERSAL"
-                ? { tipo, objetivo_id: null }
-                : { tipo, objetivo_id: objetivoId }
+              ? { tipo, objetivo_id: tipo === "TRANSVERSAL" ? null : (objetivoId ?? objetivoDestino) }
               : {}),
           },
         },
@@ -271,7 +290,7 @@ function ActivityForm({
       <TextField label="Nombre" value={nombre} onChange={setNombre} />
       <TextField label="Semana inicial" value={inicio} onChange={setInicio} type="number" />
       <TextField label="Semana final" value={fin} onChange={setFin} type="number" />
-      {objetivoId === null ? (
+      {objetivoId === null && !actividad ? (
         <p className="text-[12px] text-ink-500 sm:col-span-2">{HINT_GRUPO_GESTION}</p>
       ) : (
         <>
@@ -291,7 +310,33 @@ function ActivityForm({
             </Select>
           </div>
           {tipo === "TRANSVERSAL" && (
-            <p className="text-[12px] text-ink-500 sm:col-span-2">{HINT_TRANSVERSAL}</p>
+            <p className="text-[12px] text-ink-500 sm:col-span-2">
+              {objetivoId === null ? HINT_GRUPO_GESTION : HINT_TRANSVERSAL}
+            </p>
+          )}
+          {tipo === "NORMAL" && objetivoId === null && (
+            objetivos.length === 0 ? (
+              <p className="text-[12px] text-ink-500 sm:col-span-2">{HINT_SIN_OBJETIVOS}</p>
+            ) : (
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-[12px] font-medium text-ink-600">Objetivo</span>
+                <Select
+                  value={objetivoDestino}
+                  onValueChange={(value) => setObjetivoDestino(value ?? "")}
+                >
+                  <SelectTrigger size="sm" aria-label="Objetivo" className="min-w-0 px-3">
+                    <SelectValue placeholder="Elige un objetivo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {objetivos.map((objetivo) => (
+                      <SelectItem key={objetivo.id} value={objetivo.id}>
+                        {objetivo.codigo} · {objetivo.descripcion}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )
           )}
         </>
       )}

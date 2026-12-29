@@ -176,7 +176,8 @@ describe("GET /api/v1/reports/tag", () => {
     expect(opWhere?.OR?.[0]).toEqual({ cliente_id: { in: ["c1", "c2", "c3"] } })
     expect(opWhere?.estado).toEqual({ in: ["DISENANDO_PROPUESTA", "PRESENTADA", "EN_REVISION", "EN_NEGOCIACION", "STANDBY"] })
     // Snapshot at the cut-off: nothing created after the end of `corte`.
-    expect(opWhere?.created_at).toEqual({ lte: new Date("2026-10-29T23:59:59.999Z") })
+    // The cut-off day ends at midnight in Bogotá (05:00 UTC), not in UTC.
+    expect(opWhere?.created_at).toEqual({ lt: new Date("2026-10-30T05:00:00.000Z") })
     expect(body.oportunidades).toEqual([
       { id: "o1", nombre: "Dotación", estado: "PRESENTADA", valor_estimado_cop: "2000000.50", cliente: { id: "c1", nombre: "Acme" } },
       { id: "o2", nombre: "Capacitación", estado: "STANDBY", valor_estimado_cop: null, cliente: { id: "c2", nombre: "Beta" } },
