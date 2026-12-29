@@ -17,12 +17,19 @@ vi.mock("@/lib/api/audit-cambios", async (importOriginal) => {
   return { ...actual, logChange: vi.fn(), logChanges: vi.fn() };
 });
 vi.mock("@/lib/settings", () => ({
-  getSemaforoParametrosV2: vi.fn(async () => ({ avance_requiere_medio: mocks.requiereMedio })),
+  getSemaforoParametrosV2: vi.fn(async () => ({
+    umbral1: { valor: 10, confirmado: false },
+    umbral2: { valor: 20, confirmado: false },
+    avance_requiere_medio: mocks.requiereMedio,
+    tope_en_curso: { valor: 90, confirmado: false },
+  })),
 }));
 vi.mock("@/lib/db", () => ({
   db: {
     proyecto: { findFirst: vi.fn() },
     entregable: { findFirst: vi.fn() },
+    actividad: { findMany: vi.fn() },
+    reporteActividad: { findMany: vi.fn() },
     avanceEntregable: { findMany: vi.fn() },
     soporteProyecto: { groupBy: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
@@ -43,7 +50,7 @@ const colaborador = { id: "col-1", rol: "COLABORADOR" } as Usuario;
 
 const proyecto = (estado = "EN_EJECUCION", miembro = false) =>
   ({ id: "pry-1", estado, fecha_inicio: null, fecha_fin: null, miembros: miembro ? [{ id: "m-1" }] : [] }) as never;
-const entregable = { id: "ent-1", cantidad_meta: new Prisma.Decimal(10) };
+const entregable = { id: "ent-1", cantidad_meta: new Prisma.Decimal(10), actividad_id: "act-1" };
 const fila = (over: object = {}) => ({
   id: "av-1",
   proyecto_id: "pry-1",
@@ -84,6 +91,9 @@ beforeEach(() => {
   authAs(gerencia);
   vi.mocked(db.proyecto.findFirst).mockResolvedValue(proyecto());
   vi.mocked(db.entregable.findFirst).mockResolvedValue(entregable as never);
+  vi.mocked(db.actividad.findMany).mockResolvedValue([] as never);
+  vi.mocked(db.avanceEntregable.findMany).mockResolvedValue([] as never);
+  vi.mocked(db.reporteActividad.findMany).mockResolvedValue([] as never);
   mocks.queryRaw.mockResolvedValue([{ id: "ent-1" }]);
   mocks.aggregate.mockResolvedValue({ _sum: { cantidad: new Prisma.Decimal(0) } });
   mocks.create.mockImplementation(async ({ data }: { data: object }) => fila(data));
@@ -130,6 +140,64 @@ describe("POST progress: access matrix", () => {
 });
 
 describe("POST progress: validation", () => {
+  // 3.2: la API acepta «Registrar cantidad» en una actividad terminada; ahora la rechaza igual que la UI.
+  const conActividad = (avance: { cantidad: number } | null) => {
+    mocks.requiereMedio = { valor: false, confirmado: false };
+    vi.mocked(db.proyecto.findFirst).mockResolvedValue({
+      id: "pry-1",
+      estado: "EN_EJECUCION",
+      fecha_inicio: new Date("2026-10-05T00:00:00.000Z"),
+      fecha_fin: null,
+      miembros: [],
+    } as never);
+    vi.mocked(db.actividad.findMany).mockResolvedValue([
+      {
+        id: "act-1",
+        codigo: "1.1",
+        nombre: "Actividad",
+        tipo: "NORMAL",
+        semana_inicio: 1,
+        semana_fin: 2,
+        objetivo: { codigo: "OBJ-1" },
+        entregables: [{ id: "ent-1", codigo: "E1", cantidad_meta: new Prisma.Decimal(10) }],
+      },
+    ] as never);
+    vi.mocked(db.avanceEntregable.findMany).mockResolvedValue(
+      avance === null
+        ? []
+        : ([
+            {
+              id: "av-1",
+              entregable_id: "ent-1",
+              fecha: new Date("2026-10-06T00:00:00.000Z"),
+              cantidad: new Prisma.Decimal(avance.cantidad),
+              created_at: new Date("2026-10-06T12:00:00.000Z"),
+            },
+          ] as never),
+    );
+  };
+
+  it("refuses with 409 an avance when the deliverable's activity is already finished", async () => {
+    conActividad({ cantidad: 10 });
+
+    const res = await POST(post(valido), ctx);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      code: "INVALID_STATE",
+      error: "La actividad ya está finalizada: no admite registrar cantidad.",
+    });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts the avance while the deliverable's activity is still in course", async () => {
+    conActividad({ cantidad: 2 });
+
+    const res = await POST(post(valido), ctx);
+
+    expect(res.status).toBe(201);
+  });
+
   it("rejects a future date (Bogota today) but accepts today", async () => {
     const res = await POST(post({ ...valido, fecha: "2026-10-09" }), ctx);
     expect(res.status).toBe(400);
