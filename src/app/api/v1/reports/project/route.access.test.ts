@@ -139,7 +139,7 @@ describe("GET /api/v1/reports/project — access and edge cases", () => {
     auth(u)
     vi.mocked(db.proyecto.findFirst).mockResolvedValue(proyecto({ miembros: miembro ? [{ id: "m" }] : [], oportunidad_id: "o1" }) as never)
     const res = await GET(get(QS))
-    const ficha = await FICHA(new Request("http://localhost/api/v1/projects/p1"), { params: Promise.resolve({ id: "p1" }) })
+    const ficha = await FICHA(new Request("http://localhost/api/v1/projects/p1"), { params: Promise.resolve({ id: "00000000-0000-4000-8000-000000000001" }) })
     const can = canReadProject(u, miembro)
     expect(res.status).toBe(can ? 200 : 403)
     if (!can) expect(ficha.status).toBe(403)
