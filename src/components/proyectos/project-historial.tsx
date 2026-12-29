@@ -391,12 +391,14 @@ function PasoRegistro({
     .find(Boolean);
   const gastoId = paso.filas.map((f) => f.frase?.gastoId).find(Boolean);
   const gasto = gastoId ? (ctx.gastos.get(gastoId) ?? "") : null;
-  const documentoId = paso.filas.map((f) => f.frase?.documentoId).find(Boolean);
-  const sub = paso.filas.map((f) => f.frase?.sub).find(Boolean);
+  // A deleted document is no longer in Documentos: only an upload has something to open.
+  const hayDocumento = paso.filas.some((f) => f.frase?.documentoId && f.frase.tipo !== "anulaciones");
+  // Approving a request writes the request and the new version in one batch: that step opens both segments.
+  const subs = new Set(paso.filas.map((f) => f.frase?.sub));
+  const verVersiones = subs.has("versiones") ? onVerVersiones : undefined;
+  const verSolicitudes = subs.has("solicitudes") ? onVerSolicitudes : undefined;
   const hayEnlaces =
-    Boolean(onIrA && (actividad || gasto !== null || documentoId)) ||
-    Boolean(sub === "versiones" && onVerVersiones) ||
-    Boolean(sub === "solicitudes" && onVerSolicitudes);
+    Boolean(onIrA && (actividad || gasto !== null || hayDocumento)) || Boolean(verVersiones) || Boolean(verSolicitudes);
 
   return (
     <li
@@ -460,7 +462,7 @@ function PasoRegistro({
                 Ver gasto
               </Button>
             )}
-            {onIrA && documentoId && (
+            {onIrA && hayDocumento && (
               <Button
                 type="button"
                 variant="link"
@@ -471,13 +473,13 @@ function PasoRegistro({
                 Ver documento
               </Button>
             )}
-            {sub === "versiones" && onVerVersiones && (
-              <Button type="button" variant="link" size="xs" className="px-0 underline" onClick={onVerVersiones}>
+            {verVersiones && (
+              <Button type="button" variant="link" size="xs" className="px-0 underline" onClick={verVersiones}>
                 Ver versiones
               </Button>
             )}
-            {sub === "solicitudes" && onVerSolicitudes && (
-              <Button type="button" variant="link" size="xs" className="px-0 underline" onClick={onVerSolicitudes}>
+            {verSolicitudes && (
+              <Button type="button" variant="link" size="xs" className="px-0 underline" onClick={verSolicitudes}>
                 Ver solicitudes
               </Button>
             )}

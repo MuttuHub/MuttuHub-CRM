@@ -392,22 +392,20 @@ describe("ProjectHistorial (Registro de cambios)", () => {
     expect(screen.queryByRole("button", { name: /^Ver actividad/ })).not.toBeInTheDocument()
   })
 
-  it("shows «Ver documento» for document upload and delete entries and switches to Documentos (H7)", async () => {
+  it("shows «Ver documento» for an uploaded document, not for a deleted one (H7)", async () => {
     const user = userEvent.setup()
     const onIrA = vi.fn()
     setup([DOC_SUBIDO, DOC_BORRADO], { onIrA })
 
-    const enlaces = await screen.findAllByRole("button", { name: "Ver documento" })
-    expect(enlaces).toHaveLength(2)
-    const pasos = screen.getAllByTestId("historial-paso")
+    const pasos = await screen.findAllByTestId("historial-paso")
     expect(pasos[1]).toHaveTextContent("subió el documento «Convenio».")
     expect(pasos[0]).toHaveTextContent("eliminó el documento «Acta» de la lista.")
     // Deleting a document is not anulled progress: no «Ya no cuenta para el avance.» note.
     expect(pasos[0]).not.toHaveTextContent("Ya no cuenta para el avance.")
-    await user.click(enlaces[0])
-    expect(onIrA).toHaveBeenCalledWith("documentos")
-    await user.click(enlaces[1])
-    expect(onIrA).toHaveBeenCalledTimes(2)
+    // The deleted document is no longer in Documentos, so there is nothing to open.
+    expect(within(pasos[0]).queryByRole("button", { name: "Ver documento" })).not.toBeInTheDocument()
+    await user.click(within(pasos[1]).getByRole("button", { name: "Ver documento" }))
+    expect(onIrA).toHaveBeenCalledExactlyOnceWith("documentos")
   })
 
   it("omits «Ver documento» without a way to switch tabs (H7)", async () => {
@@ -441,6 +439,20 @@ describe("ProjectHistorial (Registro de cambios)", () => {
     await user.click(enlaces[0])
     expect(onVerSolicitudes).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole("button", { name: "Ver versiones" })).not.toBeInTheDocument()
+  })
+
+  it("shows both links when one approval writes the request and the version in the same batch (H7)", async () => {
+    const user = userEvent.setup()
+    const onVerVersiones = vi.fn()
+    const onVerSolicitudes = vi.fn()
+    const lote = { lote_id: "lote-aprobacion", created_at: "2026-11-04T15:20:00.000Z" }
+    setup([{ ...SOLICITUD_APROBADA, ...lote }, { ...VERSION, ...lote }], { onVerVersiones, onVerSolicitudes })
+
+    expect(await screen.findAllByTestId("historial-paso")).toHaveLength(1)
+    await user.click(screen.getByRole("button", { name: "Ver versiones" }))
+    await user.click(screen.getByRole("button", { name: "Ver solicitudes" }))
+    expect(onVerVersiones).toHaveBeenCalledTimes(1)
+    expect(onVerSolicitudes).toHaveBeenCalledTimes(1)
   })
 
   it("omits the segment links without callbacks (H7)", async () => {
