@@ -231,7 +231,7 @@ describe("construirAtencion", () => {
     }
   })
 
-  it("labels the observed-expense item as pending review (M6) without renaming its key", () => {
-    expect(ATENCION_TITULO.gasto_observado).toBe("Gasto pendiente por revisión")
+  it("labels the observed-expense item as an observed expense (M6) without renaming its key", () => {
+    expect(ATENCION_TITULO.gasto_observado).toBe("Gasto observado")
   })
 })

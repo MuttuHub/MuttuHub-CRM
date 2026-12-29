@@ -178,19 +178,6 @@ export function canViewFinancialSupports(actor: ProjectMembershipActor): boolean
   return canAccessProject(actor)
 }
 
-/**
- * Segregation of duties: validating an expense is a control over the spender,
- * so whoever registered it can never validate it, even a manager. Composing
- * with `canManageProjects` keeps the rule tied to the project manager set
- * rather than to the wider record-write authority.
- */
-export function canValidateExpense(
-  gasto: { registrado_por_id: string },
-  actor: PermissionActor,
-): boolean {
-  return canManageProjects(actor) && gasto.registrado_por_id !== actor.id
-}
-
 /** Baseline approval is a management decision, not an execution one. */
 export function canApproveBaseline(actor: PermissionActor): boolean {
   return canManageProjects(actor)
