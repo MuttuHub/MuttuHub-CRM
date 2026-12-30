@@ -348,7 +348,7 @@ describe("GET /api/v1/notifications: V8 rule rows", () => {
         where: {
           usuario_id: "colab-1",
           tipo: "SIN_CONTACTO",
-          cliente: { is: { deleted_at: null, estado: { notIn: ["INACTIVO", "CERRADO"] } } },
+          cliente: { is: { deleted_at: null, estado: { notIn: ["INACTIVO", "CERRADO"] }, responsable_id: "colab-1" } },
         },
       }),
     );
@@ -369,6 +369,25 @@ describe("GET /api/v1/notifications: V8 rule rows", () => {
 
     const unread = await (await GET(get("?leida=false"))).json();
     expect(unread.sin_contacto.map((i: { notificacion_id: string }) => i.notificacion_id)).toEqual(["s1", "s3"]);
+  });
+
+  it("follows rule 2 as it is set today: nothing when it is off, only clients over a raised threshold (4.2)", async () => {
+    mockAuth(colaborador);
+    vi.mocked(db.tarea.findMany).mockResolvedValue([]);
+    const alerta = new Date(Date.now() - DAY_MS);
+    const fila = (id: string, dias: number) => ({
+      id: `s-${id}`, leida: false, created_at: alerta, cliente_id: id,
+      cliente: { nombre: id, created_at: new Date(Date.now() - dias * DAY_MS) },
+    });
+    mockFilas([], [fila("c40", 40), fila("c70", 70)]);
+    vi.mocked(db.bitacoraEntrada.groupBy).mockResolvedValue([] as never);
+    const ids = async () =>
+      (await (await GET(get())).json()).sin_contacto.map((i: { cliente_id: string }) => i.cliente_id);
+
+    mockSetting({ alertar_sin_contacto: { activo: true, dias: 60 } });
+    expect(await ids()).toEqual(["c70"]);
+    mockSetting({ alertar_sin_contacto: { activo: false, dias: 30 } });
+    expect(await ids()).toEqual([]);
   });
 
   it("shows a rule-1 reminder even when dias_por_vencer is smaller than the reminder's N", async () => {

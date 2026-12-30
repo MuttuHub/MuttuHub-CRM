@@ -62,7 +62,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | # | Qué | Origen |
 |---|---|---|
 | 4.1 | C1b: reskin de Aliados (lista y detalle) | `odd/tasks/v7-alignment.md:21` |
-| 4.2 | V8: avisos del verificador (a)–(f). La regla 2 («30 días sin contacto») queda **encendida** en producción (decidido) | `odd/tasks/producto-pendientes-2026-11.md:98-104` |
+| 4.2 | V8: avisos del verificador (a)–(f) de `odd/tasks/producto-pendientes-2026-11.md:98-104`. La regla 2 («30 días sin contacto») queda **encendida** en producción (decidido) | **Hecho** en parte: (a) la campana deja de mostrar los avisos si la regla se apaga o sube el número de días; (b) si el cliente cambia de responsable, el aviso sale de la campana del anterior y le llega al nuevo, sin reenviar los ya mandados; (c) una tarea recordada no se repite en «próximos» del mismo correo; (e) prueba de que ADMINISTRADOR e inactivos no reciben avisos. (d) ya no aplica: era la primera corrida en producción. **Queda abierto** (f): llave única por (usuario, tarea) en `notificaciones`; necesita migración y base local |
 | 4.3 | V5: los renombres del catálogo de municipios no se propagan a los clientes; avisos A1–A4 | `odd/tasks/producto-pendientes-2026-11.md:143-150` |
 | 4.4 | `aria-disabled` en la tarjeta del kanban (bloquea el e2e `permisos-colaborador`) | `src/components/kanban/task-card.tsx:271` |
 | 4.5 | Backlog de UX de la reunión 2026-10-28 | `docs/archive/pendientes/mejoras-ux-reunion-2026-10-28.md` |

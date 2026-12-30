@@ -3,7 +3,8 @@
 //
 //   - «Sin contacto»: the actor's own SIN_CONTACTO rows (written by the daily cron, see reglas.ts)
 //     whose stretch is still open: the client exists, is still active («Solo activos») and has had
-//     no contact since the row was raised. The message counts the days like the rule does (since
+//     no contact since the row was raised, the actor is still its responsable, and the rule is on
+//     with a threshold the client still reaches. The message counts the days like the rule does (since
 //     the last contact, or since the client's creation without any).
 //   - Reminders: the actor's own open tasks due within `recordar_compromisos.dias` days that the
 //     bell's fixed «próximos 3 días» bucket does not already show. They reuse the bucket rows'
@@ -36,12 +37,16 @@ function mensajeSinContacto(nombre: string, dias: number): string {
 }
 
 /** The actor's open «sin contacto» notifications, newest first (bounded, like the project rows). */
-export async function listarSinContacto(usuario: { id: string }): Promise<NotificacionSinContactoItem[]> {
+export async function listarSinContacto(
+  usuario: { id: string },
+  regla: ReglaAutomatizacion,
+): Promise<NotificacionSinContactoItem[]> {
+  if (!regla.activo) return [];
   const rows = await db.notificacion.findMany({
     where: {
       usuario_id: usuario.id,
       tipo: "SIN_CONTACTO",
-      cliente: { is: { deleted_at: null, estado: { notIn: ESTADOS_SIN_ALERTA } } },
+      cliente: { is: { deleted_at: null, estado: { notIn: ESTADOS_SIN_ALERTA }, responsable_id: usuario.id } },
     },
     select: {
       id: true,
@@ -63,6 +68,8 @@ export async function listarSinContacto(usuario: { id: string }): Promise<Notifi
     // A contact logged after the alert closes its stretch: the row stays as history, unlisted.
     if (ultimo !== null && ultimo.getTime() > row.created_at.getTime()) continue;
     const dias = diasSinGestion(ultimo ?? row.cliente!.created_at, hoy)!;
+    // Raised under a lower threshold than today's.
+    if (dias < regla.dias) continue;
     items.push({
       notificacion_id: row.id,
       tipo: "SIN_CONTACTO",

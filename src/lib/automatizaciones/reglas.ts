@@ -16,7 +16,8 @@
 //     `reconcileAlertas`, the bell's own one-row-per-(usuario, tarea) reconciliation.
 //   - rule 2: outbox key `sin-contacto/<clienteId>/<last contact date | creation date>`, so a client
 //     alerts once per stretch without contact, not every day; a new (or first) contact starts a new
-//     stretch.
+//     stretch. When the client changed hands during the stretch, the new responsable gets their own
+//     alert under the same key plus `/<responsableId>`.
 //     The SIN_CONTACTO row (one per usuario + cliente) is written or re-armed as unread in the same
 //     transaction, only when the e-mail was newly queued.
 // Inactive and ADMINISTRADOR responsables get no e-mail or notification (the digest already
@@ -163,14 +164,28 @@ async function notificarSinContacto(item: SinContactoCandidato, dias: number): P
   const correo = buildSinContactoEmail(item, dias);
   const tramo = todayInBogota(item.desde);
   return db.$transaction(async (tx) => {
-    const { enqueued } = await enqueueEmail(tx, {
-      to: item.responsable.email,
-      subject: correo.subject,
-      html: correo.html,
-      tipo: TIPO_CORREO_SIN_CONTACTO,
-      idempotencyKey: `sin-contacto/${item.id}/${tramo}`,
-      usuarioId: item.responsable_id,
-    });
+    const clave = `sin-contacto/${item.id}/${tramo}`;
+    const encolar = (idempotencyKey: string) =>
+      enqueueEmail(tx, {
+        to: item.responsable.email,
+        subject: correo.subject,
+        html: correo.html,
+        tipo: TIPO_CORREO_SIN_CONTACTO,
+        idempotencyKey,
+        usuarioId: item.responsable_id,
+      });
+    let { enqueued } = await encolar(clave);
+    if (!enqueued) {
+      // The stretch was already alerted: only a responsable other than the one it went to is still
+      // unaware. The key itself stays as it was, so no alert already sent goes out again.
+      const previo = await tx.emailOutbox.findUnique({
+        where: { clave_idempotencia: clave },
+        select: { usuario_id: true },
+      });
+      if (previo?.usuario_id && previo.usuario_id !== item.responsable_id) {
+        ({ enqueued } = await encolar(`${clave}/${item.responsable_id}`));
+      }
+    }
     if (enqueued) {
       await tx.notificacion.upsert({
         where: {
