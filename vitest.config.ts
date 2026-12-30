@@ -21,6 +21,11 @@ export default defineConfig({
     // command on one code path. Note: `minWorkers` does not exist in vitest 4.1.10.
     pool: "threads",
     maxWorkers: 4,
+    // The defaults (5 s per test, 10 s per hook) are shorter than a cold jsdom render or an
+    // exceljs fixture on a busy machine: 42 false failures on 2026-12-28 and 7 files on
+    // 2026-12-29, all green alone. A longer limit only delays the report of a real hang.
+    testTimeout: 20_000,
+    hookTimeout: 60_000,
     // e2e/ holds Playwright specs (@playwright/test's own runner, video
     // recording against the live dev server) — vitest's default glob would
     // otherwise pick them up and fail them (wrong test/expect implementation).

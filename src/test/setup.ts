@@ -1,5 +1,9 @@
 import "@testing-library/jest-dom/vitest"
+import { configure } from "@testing-library/react"
 import { vi } from "vitest"
+
+// `findBy*` and `waitFor` give up after 1 s by default, too soon on a busy machine (see vitest.config.ts).
+configure({ asyncUtilTimeout: 5000 })
 
 // Cleanup: @testing-library/react auto-registers afterEach(() => cleanup())
 // when a global `afterEach` exists (vitest `globals: true` provides it),

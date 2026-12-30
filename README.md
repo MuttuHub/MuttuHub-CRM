@@ -107,6 +107,7 @@ Todos los scripts `*:local` cargan `.env.local` y se niegan a correr contra una 
 | `npm run dev` / `build` / `start` | Next.js en desarrollo, build de producción y servidor de producción |
 | `npm run lint` | ESLint |
 | `npm test` / `test:watch` / `test:coverage` | vitest |
+| `npm run test:db` | Invariantes de `prisma/` contra la base local, de a un archivo |
 | `db:migrate:local`, `db:migrate:status:local`, `db:migrate:reset:local` | Migraciones contra `.env.local` |
 | `db:seed:local`, `db:demo:seed-projects:local`, `db:demo:seed-flujo:local`, `db:demo:reset:local` | Datos demo locales |
 | `docs:backfill` | Rellena el texto extraído de documentos existentes |

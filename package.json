@@ -23,7 +23,8 @@
     "db:demo:seed-projects:local": "tsx scripts/seed-projects-demo.ts",
     "db:demo:seed-flujo:local": "tsx scripts/seed-demo-flujo.ts",
     "docs:backfill": "tsx scripts/backfill-document-text.ts",
-    "test": "vitest run",
+    "test": "vitest run src scripts",
+    "test:db": "vitest run prisma --no-file-parallelism",
     "test:watch": "vitest",
     "test:coverage": "vitest run src scripts --coverage",
     "db:municipios:import": "tsx scripts/import-municipios.ts"
