@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Usuario } from "@prisma/client";
-import { startOfLocalDay } from "@/lib/alerts";
+import { entregaDeHoy } from "@/lib/entrega";
 
 vi.mock("@/lib/supabase/server", () => ({
   requireApiUser: vi.fn(),
@@ -86,7 +86,7 @@ describe("GET /api/v1/dashboard/my-summary", () => {
 
   it("buckets tareas into activas/vencidas/hoy and compromisos_pendientes", async () => {
     mockAuth(administrador);
-    const inicioHoy = startOfLocalDay();
+    const inicioHoy = entregaDeHoy();
 
     vi.mocked(db.tarea.findMany).mockResolvedValue([
       {

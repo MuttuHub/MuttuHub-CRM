@@ -52,7 +52,8 @@ import {
   ROL_CONTACTO_LABELS,
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
-import { esVencida, formatCOP, iniciales, useAddLogEntry, useBitacora, useClientDetail, useContacts, useDeleteClient, useDeleteContacto, useDeleteOportunidad, useDeleteTarea, useOpportunities, useTasksByClient, useUpdateClient, useUpdateTareaStatus, useUsers, type ClientDetail, type ClientInput, type Contacto, type Oportunidad, type TaskItem } from "@/hooks/crm";
+import { formatCOP, iniciales, useAddLogEntry, useBitacora, useClientDetail, useContacts, useDeleteClient, useDeleteContacto, useDeleteOportunidad, useDeleteTarea, useOpportunities, useTasksByClient, useUpdateClient, useUpdateTareaStatus, useUsers, type ClientDetail, type ClientInput, type Contacto, type Oportunidad, type TaskItem } from "@/hooks/crm";
+import { esVencida } from "@/lib/entrega";
 import { fechaCalendario, fechaHora, fechaInstante } from "@/lib/format/fechas";
 import {
   FieldValue,
@@ -430,7 +431,7 @@ function SheetHeaderContent({
             <CalendarClock className="size-3.5" strokeWidth={1.9} />
             Próximo compromiso:{" "}
             {cliente.next_compromiso.fecha_entrega
-              ? fechaInstante(cliente.next_compromiso.fecha_entrega)
+              ? fechaCalendario(cliente.next_compromiso.fecha_entrega)
               : `${cliente.next_compromiso.titulo} · sin fecha`}
             {vencido && " · Vencido"}
           </span>
@@ -1254,7 +1255,7 @@ function CompromisosTab({
                     )}
                   >
                     {t.fecha_entrega
-                      ? `${fechaInstante(t.fecha_entrega)}${vencida && abierta ? " · Vencido" : ""}`
+                      ? `${fechaCalendario(t.fecha_entrega)}${vencida && abierta ? " · Vencido" : ""}`
                       : "Sin fecha límite"}
                   </p>
                 </div>

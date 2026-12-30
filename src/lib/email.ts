@@ -8,7 +8,7 @@ import type { Usuario } from "@prisma/client";
 import type { AlertBuckets, AlertItem } from "@/lib/alerts";
 import type { SinContactoItem } from "@/lib/automatizaciones/reglas";
 import { resolveEmailTransport, type SendResult } from "@/lib/email/sender";
-import { fechaCalendario } from "@/lib/format/fechas";
+import { fechaCalendario, fechaInstante } from "@/lib/format/fechas";
 
 export { RESEND_ENDPOINT } from "@/lib/email/resend";
 export const DAILY_SUBJECT = "Muttu Hub · Resumen diario";
@@ -97,7 +97,7 @@ function diasTexto(dias: number): string {
 
 function ultimoContactoTexto(item: SinContactoItem): string {
   if (item.ultimo_contacto === null || item.dias_sin_gestion === null) return "Sin contacto registrado";
-  return `Último contacto: ${fechaCalendario(item.ultimo_contacto)} (hace ${diasTexto(item.dias_sin_gestion)})`;
+  return `Último contacto: ${fechaInstante(item.ultimo_contacto)} (hace ${diasTexto(item.dias_sin_gestion)})`;
 }
 
 function renderSinContacto(dias: number, items: SinContactoItem[]): string {

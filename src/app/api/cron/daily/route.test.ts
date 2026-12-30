@@ -35,6 +35,11 @@ vi.mock("@/lib/alerts", async (importOriginal) => {
   };
 });
 
+vi.mock("@/lib/entrega", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/entrega")>()),
+  entregaDeHoy: vi.fn(() => new Date("2026-01-01T00:00:00.000Z")),
+}));
+
 vi.mock("@/lib/email", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email")>()),
   sendDailySummary: vi.fn(),
@@ -508,7 +513,7 @@ describe("POST /api/cron/daily", () => {
 
       const json = await (await POST()).json();
 
-      // Window: [today + 2, today + 3) on the engine's local day (startOfLocalDay is 2026-01-01).
+      // Window: [today + 2, today + 3) from today's delivery day (entregaDeHoy is 2026-01-01).
       expect(db.tarea.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({

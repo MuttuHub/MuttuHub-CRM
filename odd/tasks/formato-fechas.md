@@ -8,7 +8,7 @@ Branch: `feat/formato-fechas` (from main 765c7b39) · Delivery: one PR per modul
 - **S1** — PO decision (docs/informe-pendientes-2026-11-27.md §7, row 4), verbatim: «05 oct 2026» en toda la interfaz; «5 de octubre de 2026» en impresos y PDF; en Excel, fecha real.
 - **S2** — User (2026-12-03), September abbreviation: «recomendada» → «sep». The twelve short months are three letters: ene feb mar abr may jun jul ago sep oct nov dic.
 - **S3** — The output never depends on the runtime's ICU data: the formatter builds the text from its own month names (`toLocaleDateString("es-CO")` gives «05 oct.», «05 de oct. de» or «sept» depending on the version).
-- **S4** — Calendar dates (`YYYY-MM-DD`, `@db.Date`) never shift a day: read in UTC. Real instants (`created_at`, `updated_at`, `fecha_entrega` that holds an instant) are shown in Bogotá time (America/Bogota).
+- **S4** — Calendar dates (`YYYY-MM-DD`, `@db.Date`) never shift a day: read in UTC. Real instants (`created_at`, `updated_at`) are shown in Bogotá time (America/Bogota). Correction 2026-12-30: `fecha_entrega` is a calendar day (the dialogs send `YYYY-MM-DD`, stored at UTC midnight), not an instant; T2–T4 had it as an instant and it showed the previous day. Its rule lives in `src/lib/entrega.ts`.
 - **S5** — Plan L3 acceptance: no `Intl.*Format` / `toLocale*String` for dates outside `src/lib/format`; an ESLint `no-restricted-syntax` rule prevents it.
 - **S6** — Excel keeps writing real dates (no change: exceljs cells already hold `Date`).
 - Assumption (A1): date + time reads «05 oct 2026, 2:30 p. m.» (12-hour, the Colombian convention the app shows today through es-CO); not decided by the PO.

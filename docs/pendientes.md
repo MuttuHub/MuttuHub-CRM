@@ -1,6 +1,6 @@
 # Pendientes — MuttuHub CRM
 
-**Corte:** 2026-12-28 · `main` en `93a78261`
+**Corte:** 2026-12-30 · `main` en `9f9347cf`
 **Única lista viva.** Reemplaza a `docs/archive/plan-trabajo-restante.md` y a la versión anterior de este archivo (corte 2026-11-18).
 Se arma a partir de `docs/informe-pendientes-2026-11-27.md`, las respuestas de la PO del 2026-11-30 y los documentos de `odd/tasks/` que siguen abiertos.
 Cada línea dice de dónde sale. Al cerrar un punto, se borra de aquí y se deja la evidencia (PR o commit) en el documento de origen.
@@ -25,7 +25,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 2.2 | Prueba rápida en producción de posición propia y etiquetas. El e2e de #244 la cubre en local y en CI, no en producción | `docs/plan-trabajo-2026-11-28.md:9` |
 | 2.4 | Probar una invitación real en producción (T0) | `odd/tasks/po-2026-11-10-proyectos.md:297` |
 | 2.5 | EV-08: la Gestora vuelve a registrar el gasto de $938.000 | informe §3.1 |
-| 2.6 | Revisar en producción los dos cambios visibles de 1.4: el saludo del header («Jueves 06 ago») y las fechas del panel de notificaciones, que ahora leen el día de Bogotá (una entrega guardada a las 00:00Z muestra el día anterior) | #262 |
+| 2.6 | Revisar en producción el saludo del header («Jueves 06 ago»). Las fechas de entrega del panel de notificaciones, que mostraban el día anterior, se corrigieron en 4.6 | #262 |
 | 2.7 | Cambiar en producción el responsable de los dos proyectos que pidió la PO el 2026-12-28. Lo hace un ADMINISTRADOR o GERENCIA en Resumen › Datos del proyecto › Editar. En el que está en Borrador hay que agregar además a la persona en «Equipo» | mensaje de la PO del 2026-12-28; habilitado por #281 |
 | 2.8 | Prueba manual en producción de #281: cambiar el responsable de un proyecto en ejecución, ver que entra al equipo y que el historial nombra al anterior y al nuevo. Solo se probó con tests y CI | #281 |
 | 2.9 | Prueba manual en producción de lo que entró con #282 (Historial con «Cargar más», columna Estado en Documentos, «Ver el plan», actividad transversal a Normal, filtros en la URL) y avisar a la PO los dos rechazos nuevos: una tarea con una oportunidad que no es de su proyecto (#273) y registrar cantidad en una actividad terminada (#278) | #282 |
@@ -66,6 +66,8 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 4.3 | V5: los renombres del catálogo de municipios no se propagan a los clientes; avisos A1–A4 | `odd/tasks/producto-pendientes-2026-11.md:143-150` |
 | 4.4 | `aria-disabled` en la tarjeta del kanban (bloquea el e2e `permisos-colaborador`) | `src/components/kanban/task-card.tsx:271` |
 | 4.5 | Backlog de UX de la reunión 2026-10-28 | `docs/archive/pendientes/mejoras-ux-reunion-2026-10-28.md` |
+| 4.6 | Fecha de entrega de las tareas: se mostraba el día anterior (Clientes, kanban, tableros, impresos y notificaciones) y «vencida» tenía tres reglas distintas | **Hecho**: `fecha_entrega` es un día calendario guardado a medianoche UTC y ahora se muestra así. Una sola regla en `src/lib/entrega.ts`: la tarea vence al terminar su día de entrega en Bogotá. La usan kanban, Clientes, el filtro «vencidas», la campana, los avisos, el reporte y el tablero de tareas. El cumplimiento por persona ya cuenta como cumplida la tarea cerrada el mismo día de su entrega |
+| 4.7 | «Nunca gestionado» en Actividad de clientes solo miraba la bitácora. Felipe, 2026-12-29: «que la pestaña también cuente las tareas completadas y los movimientos de oportunidades» | **Hecho** (#286, `9f9347cf`, en producción el 2026-12-30) |
 
 ## 5. Correo y notificaciones
 

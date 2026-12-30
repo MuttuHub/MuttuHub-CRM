@@ -19,6 +19,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiError, parseJsonBody } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
+import { entregaDeHoy } from "@/lib/entrega";
 import { requireApiUser } from "@/lib/supabase/server";
 import { ENUM_VALUES } from "@/lib/catalogs";
 import { logAudit } from "@/lib/api/audit";
@@ -158,10 +159,10 @@ export function buildTaskWhere(filters: TaskFilters, _usuario: Usuario): Prisma.
   if (filters.prioridad) where.prioridad = filters.prioridad;
   if (filters.etiqueta) where.etiquetas = { has: filters.etiqueta };
 
-  // PR 6: single owner of `fecha_entrega`. vencidas → `{ lt: now }`,
+  // PR 6: single owner of `fecha_entrega`. vencidas → `{ lt: hoy en Bogotá }`,
   // desde/hasta → `{ gte, lte: endOfDay }`, both → merge into one object.
   const rango: Prisma.DateTimeNullableFilter = {};
-  if (filters.vencidas) rango.lt = new Date();
+  if (filters.vencidas) rango.lt = entregaDeHoy();
   if (filters.fecha_entrega_desde) {
     const d = parseDate(filters.fecha_entrega_desde);
     if (d) rango.gte = d;

@@ -2,7 +2,7 @@
 // are separate, labelled groups, never one mixed list.
 
 import { render, screen, within } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { DashboardMySummary } from "@/hooks/dashboard"
 
 const { useDashboardMySummaryMock } = vi.hoisted(() => ({ useDashboardMySummaryMock: vi.fn() }))
@@ -70,5 +70,28 @@ describe("CaraMiResumen panel separation", () => {
 
     expect(screen.getByText("No tienes proyectos en ejecución.")).toBeInTheDocument()
     expect(screen.getByText("No tienes oportunidades en prospección.")).toBeInTheDocument()
+  })
+})
+
+describe("CaraMiResumen: «Vencen hoy»", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ["10 a. m.", "2026-12-30T15:00:00.000Z"],
+    ["8 p. m., already tomorrow in UTC", "2026-12-31T01:00:00.000Z"],
+  ])("lists the tasks due today in Bogotá, not tomorrow's (%s)", (_hora, now) => {
+    vi.useFakeTimers({ now: new Date(now), toFake: ["Date"] })
+    const tarea = (dia: string) => ({ id: dia, titulo: `Tarea del ${dia}`, estado: "POR_HACER", fecha_entrega: `2026-12-${dia}T00:00:00.000Z` })
+    renderCara({
+      ...BASE,
+      activas: { count: 2, items: [tarea("30"), tarea("31")] },
+      hoy: { count: 1 },
+    } as DashboardMySummary)
+
+    const caja = within(screen.getByText("Vencen hoy", { selector: "p" }).parentElement!)
+    expect(caja.getByText("Tarea del 30")).toBeInTheDocument()
+    expect(caja.queryByText("Tarea del 31")).not.toBeInTheDocument()
   })
 })

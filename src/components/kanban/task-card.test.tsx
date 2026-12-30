@@ -8,7 +8,7 @@
 // source right now?", and the attribute is the cheapest stable signal.
 
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { SortableTaskCard, TaskCard, type CardTask } from "./task-card"
 
 const BASE_TASK: CardTask = {
@@ -103,5 +103,26 @@ describe("TaskCard — opportunity phase chip (RNF-C01)", () => {
     )
     expect(screen.queryByText("Prospección")).not.toBeInTheDocument()
     expect(screen.queryByText("Ejecución")).not.toBeInTheDocument()
+  })
+})
+
+describe("TaskCard: delivery date", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const conEntrega = (now: string) => {
+    vi.useFakeTimers({ now: new Date(now), toFake: ["Date"] })
+    render(<TaskCard task={{ ...BASE_TASK, fecha_entrega: "2026-12-30T00:00:00.000Z" }} onClick={() => undefined} />)
+  }
+
+  it("shows the day it was given, not the day before, and it is not overdue on that day", () => {
+    conEntrega("2026-12-30T15:00:00.000Z")
+    expect(screen.getByText(/30 dic 2026/)).not.toHaveTextContent("vencida")
+  })
+
+  it("is overdue from the next Bogotá day", () => {
+    conEntrega("2026-12-31T05:01:00.000Z")
+    expect(screen.getByText(/30 dic 2026/)).toHaveTextContent("vencida")
   })
 })

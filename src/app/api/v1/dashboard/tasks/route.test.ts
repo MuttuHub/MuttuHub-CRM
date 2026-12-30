@@ -120,6 +120,28 @@ describe("GET /api/v1/dashboard/tasks", () => {
     );
   });
 
+  it("counts a task closed during its delivery day as cumplida, up to the end of the Bogotá day", async () => {
+    mockAuth(coordinador);
+    const completada = (id: string, cierre: string) => ({
+      id,
+      estado: "COMPLETADA",
+      fecha_entrega: new Date("2026-01-10T00:00:00.000Z"),
+      updated_at: new Date(cierre),
+      completed_at: new Date(cierre),
+      responsable_id: "u1",
+      responsable: { nombre: "Ana" },
+    });
+    mockTareas([
+      completada("t1", "2026-01-10T15:00:00.000Z"), // 10 a. m. of the delivery day
+      completada("t2", "2026-01-11T03:00:00.000Z"), // 10 p. m. of the delivery day
+      completada("t3", "2026-01-11T14:00:00.000Z"), // the next morning
+    ]);
+
+    const json = await (await GET(get())).json();
+
+    expect(json.cumplimiento_por_persona[0]).toMatchObject({ completadas: 3, cumplidas: 2 });
+  });
+
   it("computes cumplimiento_por_persona: cumplida requires COMPLETADA closed on/before fecha_entrega", async () => {
     mockAuth(coordinador);
     const fechaEntrega = new Date("2026-01-10T00:00:00.000Z");

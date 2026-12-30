@@ -20,7 +20,8 @@ import type {
   ProyectoEnEjecucion,
 } from "@/hooks/dashboard";
 import { useDashboardMySummary } from "@/hooks/dashboard";
-import { fechaInstante } from "@/lib/format/fechas";
+import { esDeHoy } from "@/lib/entrega";
+import { fechaCalendario } from "@/lib/format/fechas";
 import { ESTADO_CLIENTE_LABELS, ESTADO_TAREA_LABELS } from "@/lib/catalogs";
 import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { cn } from "@/lib/utils";
@@ -33,17 +34,6 @@ import {
 import { DemoFallback } from "@/components/dashboard/demo-fallback";
 
 const MAX_LISTA = 8;
-
-/** True cuando `fecha_entrega` cae en el día local actual (bucket "hoy"). */
-function esDeHoy(fecha: string | null): boolean {
-  if (!fecha) return false;
-  const t = new Date(fecha).getTime();
-  if (Number.isNaN(t)) return false;
-  const ahora = new Date();
-  const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();
-  const manana = inicio + 24 * 60 * 60 * 1000;
-  return t >= inicio && t < manana;
-}
 
 export function CaraMiResumen({ filters }: { filters: DashboardFilters }) {
   const query = useDashboardMySummary(filters);
@@ -356,7 +346,7 @@ function TareaLista({
               </span>
               <span className={estadoClase}>{estado?.label ?? t.estado}</span>
               <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink-600">
-                {fechaInstante(t.fecha_entrega)}
+                {fechaCalendario(t.fecha_entrega)}
               </span>
             </li>
           );

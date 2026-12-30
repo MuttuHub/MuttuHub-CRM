@@ -12,12 +12,14 @@
 //
 // Timezone: los límites de día se calculan con el reloj local del servidor
 // (deploy Vercel = UTC). El cron de PRD §4.4.1 corre '0 13 * * *' (UTC) que
-// es 8:00am hora Colombia (UTC-5); si el host cambia de TZ, ajustar los
-// límites en startOfLocalDay.
+// es 8:00am hora Colombia (UTC-5); si el host cambia de TZ, ajustar
+// startOfLocalDay. Los buckets no dependen de la TZ: comparan días de entrega
+// contra hoy en Bogotá (src/lib/entrega.ts).
 
 import type { OrigenTarea, Prisma, TipoNotificacion, Usuario } from "@prisma/client";
 import { db } from "@/lib/db";
 import { OPEN_TASK_STATES } from "@/lib/api/crm";
+import { entregaDeHoy } from "@/lib/entrega";
 
 /** Inicio del día local del servidor (00:00:00.000). */
 export function startOfLocalDay(now = new Date()): Date {
@@ -126,7 +128,7 @@ export async function getAlertBuckets(
   usuario: AlertUsuario,
   diasPorVencer = 3,
 ): Promise<AlertBuckets> {
-  const start = startOfLocalDay();
+  const start = entregaDeHoy();
   const todayEnd = addLocalDays(start, 1);
   const endProximos = proximosEnd(start, diasPorVencer);
 

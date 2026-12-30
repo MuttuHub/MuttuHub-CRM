@@ -71,8 +71,9 @@ import {
   PRIORIDAD_TAREA_LABELS,
   TASK_TAGS,
 } from "@/lib/catalogs";
-import { esVencida, iniciales, useUsers, type TaskItem, type TaskListResponse } from "@/hooks/crm";
-import { fechaInstante } from "@/lib/format/fechas";
+import { iniciales, useUsers, type TaskItem, type TaskListResponse } from "@/hooks/crm";
+import { esVencida } from "@/lib/entrega";
+import { fechaCalendario } from "@/lib/format/fechas";
 import { PrioridadChip, ToneBadge } from "@/components/crm/shared";
 import {
   buildTaskQueryString,
@@ -848,7 +849,7 @@ function FechaCell({ fecha }: { fecha: string | null }) {
         esVencida(fecha) ? "font-bold text-destructivo" : "text-ink-700",
       )}
     >
-      {fechaInstante(fecha)}
+      {fechaCalendario(fecha)}
     </span>
   );
 }

@@ -250,7 +250,7 @@ const TaskFilterQueryFields = {
   vencidas: z
     .enum(["true", "false"])
     .optional()
-    .openapi({ description: "Si es 'true', filtra tareas vencidas (fecha_entrega < ahora) en estado abierto. Se combina con fecha_entrega_* si están presentes." }),
+    .openapi({ description: "Si es 'true', filtra tareas vencidas (fecha_entrega anterior a hoy en Bogotá) en estado abierto. Se combina con fecha_entrega_* si están presentes." }),
 };
 
 const TaskListQuerySchema = z.object({

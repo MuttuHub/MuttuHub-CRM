@@ -24,11 +24,12 @@
 
 import type { EstadoCliente, OrigenTarea, RolUsuario } from "@prisma/client";
 import { db } from "@/lib/db";
-import { addLocalDays, reconcileAlertas, startOfLocalDay, type AlertItem } from "@/lib/alerts";
+import { addLocalDays, reconcileAlertas, type AlertItem } from "@/lib/alerts";
 import { OPEN_TASK_STATES } from "@/lib/api/crm";
 import { diasSinGestion, ultimoContactoPorCliente } from "@/lib/api/sin-gestion";
 import { buildRecordatorioEmail, buildSinContactoEmail, fechaCorta } from "@/lib/email";
 import { enqueueEmail } from "@/lib/email/outbox";
+import { entregaDeHoy } from "@/lib/entrega";
 import { todayInBogota } from "@/lib/proyectos/weeks";
 import type { Automatizaciones } from "@/lib/settings";
 
@@ -102,7 +103,7 @@ export async function findTareasAbiertasEntre(
 
 /** Rule 1: open, non-deleted tasks due on the local day `dias` days from today. */
 async function findRecordatorios(dias: number): Promise<RecordatorioItem[]> {
-  const start = startOfLocalDay();
+  const start = entregaDeHoy();
   return findTareasAbiertasEntre(addLocalDays(start, dias), addLocalDays(start, dias + 1));
 }
 
