@@ -66,7 +66,7 @@ export function CaraClientesActividad({
       {/* Sin gestión reciente */}
       <CardSection
         title="Clientes sin gestión reciente"
-        subtitle={`Sin entrada de bitácora en los últimos ${dias} días (o sin ninguna)`}
+        subtitle={`Sin bitácora, tareas completadas ni movimientos de oportunidades en los últimos ${dias} días`}
         action={
           <ChipSelector
             options={DIAS_OPTIONS.map((d) => ({ value: String(d), label: `${d} días` }))}
@@ -84,7 +84,7 @@ export function CaraClientesActividad({
               Todo al día
             </h3>
             <p className="mt-1 max-w-[38ch] text-[13px] leading-relaxed text-ink-600">
-              Ningún cliente lleva más de {dias} días sin gestión de bitácora.
+              Ningún cliente lleva más de {dias} días sin gestión.
             </p>
           </div>
         ) : (

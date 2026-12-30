@@ -194,14 +194,15 @@ registry.registerPath({
     `${DASHBOARD_SCOPE_NOTE} \`desde\`/\`hasta\` filtran las gestiones (BitacoraEntrada.created_at) y las tareas ` +
     "contadas en `actividad_por_responsable` (Tarea.created_at); no alteran la distribución estructural. " +
     "`dias_sin_gestion` (query, entero 1-90, default 14; fuera de rango → 400 VALIDATION_ERROR) define el corte: " +
-    "un cliente sin ninguna BitacoraEntrada también califica como 'sin gestión'. La lista `sin_gestion` devuelve " +
+    "cuentan como gestión una BitacoraEntrada, una tarea completada y la creación o edición de una oportunidad; " +
+    "un cliente sin ninguna también califica como 'sin gestión'. La lista `sin_gestion` devuelve " +
     "máximo 25 filas ordenadas de la gestión más antigua a la más reciente (sin gestión = más urgente, va primero). " +
     "`distribucion` se calcula sobre TODO el alcance, no solo sobre `sin_gestion`.",
   security: [{ sessionCookie: [] }],
   request: {
     query: DashboardQuerySchema.extend({
       dias_sin_gestion: z.coerce.number().int().min(1).max(90).optional().openapi({
-        description: "Días sin BitacoraEntrada para considerar un cliente 'sin gestión'. Default 14, rango 1-90.",
+        description: "Días sin gestión para considerar un cliente 'sin gestión'. Default 14, rango 1-90.",
       }),
     }),
   },
@@ -225,7 +226,7 @@ registry.registerPath({
                     prioridad: PrioridadClienteSchema,
                     responsable_nombre: z.string(),
                     ultima_gestion: z.string().datetime().nullable().openapi({
-                      description: "Fecha de la última BitacoraEntrada, o null si nunca fue gestionado.",
+                      description: "Lo más reciente entre bitácora, tarea completada y cambio de oportunidad, o null si nunca fue gestionado.",
                     }),
                   }),
                 ),

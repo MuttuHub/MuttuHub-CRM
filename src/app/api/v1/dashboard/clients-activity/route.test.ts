@@ -48,7 +48,9 @@ function get(qs = ""): Request {
 }
 
 function mockCollections(clientes: unknown[], gestiones: unknown[] = [], tareas: unknown[] = []) {
-  vi.mocked(db.cliente.findMany).mockResolvedValue(clientes as never);
+  // A client without completed tasks or opportunities unless the case says otherwise.
+  const filas = clientes.map((c) => ({ tareas: [], oportunidades: [], ...(c as object) }));
+  vi.mocked(db.cliente.findMany).mockResolvedValue(filas as never);
   vi.mocked(db.bitacoraEntrada.findMany).mockResolvedValue(gestiones as never);
   vi.mocked(db.tarea.findMany).mockResolvedValue(tareas as never);
 }
@@ -156,6 +158,66 @@ describe("GET /api/v1/dashboard/clients-activity", () => {
     expect(ids).toContain("c1");
     expect(ids).toContain("c2");
     expect(ids).not.toContain("c3");
+  });
+
+  describe("última gestión counts completed tasks and opportunity movements, not only the bitácora", () => {
+    const now = Date.now();
+    const hace = (dias: number) => new Date(now - dias * MS_DIA);
+    const cliente = (extra: object) => ({
+      id: "c1",
+      nombre: "Cliente",
+      tipo_cliente: "OTRO",
+      estado: "PROSPECTO",
+      prioridad: "ALTA",
+      responsable_id: "r1",
+      responsable: { nombre: "Ana" },
+      bitacora: [],
+      ...extra,
+    });
+    const listados = async (extra: object): Promise<{ ultima_gestion: string | null }[]> => {
+      mockAuth(coordinador);
+      mockCollections([cliente(extra)]);
+      return (await (await GET(get("?dias_sin_gestion=14"))).json()).sin_gestion.clientes;
+    };
+
+    it("takes a recently completed task out of the list", async () => {
+      expect(await listados({ tareas: [{ completed_at: hace(2), updated_at: hace(1) }] })).toEqual([]);
+    });
+
+    it("takes a recently moved opportunity out of the list", async () => {
+      expect(await listados({ oportunidades: [{ updated_at: hace(2) }] })).toEqual([]);
+    });
+
+    it("dates an old movement instead of saying the client was never managed", async () => {
+      const [fila] = await listados({ oportunidades: [{ updated_at: hace(40) }] });
+      expect(fila.ultima_gestion).toBe(hace(40).toISOString());
+    });
+
+    it("keeps the latest of the three sources", async () => {
+      const [fila] = await listados({
+        bitacora: [{ created_at: hace(60) }],
+        tareas: [{ completed_at: hace(20), updated_at: hace(5) }],
+        oportunidades: [{ updated_at: hace(30) }],
+      });
+      expect(fila.ultima_gestion).toBe(hace(20).toISOString());
+    });
+
+    it("falls back to updated_at for a task created already completed (no completed_at)", async () => {
+      const [fila] = await listados({ tareas: [{ completed_at: null, updated_at: hace(25) }] });
+      expect(fila.ultima_gestion).toBe(hace(25).toISOString());
+    });
+
+    it("still reports null when the client has nothing in any source", async () => {
+      const [fila] = await listados({});
+      expect(fila.ultima_gestion).toBeNull();
+    });
+
+    it("reads only completed, non-deleted tasks and non-deleted opportunities", async () => {
+      await listados({});
+      const select = vi.mocked(db.cliente.findMany).mock.calls[0]![0]!.select as Record<string, { where?: unknown }>;
+      expect(select.tareas?.where).toEqual({ deleted_at: null, estado: "COMPLETADA" });
+      expect(select.oportunidades?.where).toEqual({ deleted_at: null });
+    });
   });
 
   it("computes distribucion over the full scoped set, not just sin_gestion", async () => {
