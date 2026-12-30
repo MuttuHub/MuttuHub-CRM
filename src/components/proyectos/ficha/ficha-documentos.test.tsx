@@ -60,12 +60,21 @@ const soporte = (id: string, origen: ProjectSupport["origen"], nombre: string, o
 })
 
 const SOPORTES: ProjectSupport[] = [
-  soporte("s1", "avance", "acta-visita.pdf", { vinculo: "E1 · Acta de visita" }),
+  soporte("s1", "avance", "acta-visita.pdf", {
+    vinculo: "1.3-E1 · Acta de visita",
+    actividad: { id: "a1", codigo: "1.3", nombre: "Acompañamiento" },
+    entregable: { codigo: "1.3-E1", descripcion: "Acta de visita" },
+  }),
   soporte("s2", "gasto", "factura-100.pdf", {
     vinculo: "Gasto FV-4007 · Material de oficina",
     gasto_estado: "REGISTRADO",
+    gasto: { numero_documento: "FV-4007", descripcion: "Material de oficina", monto: "450000.00" },
   }),
-  soporte("s3", "indicador", "medicion-octubre.xlsx", { tipo_mime: "application/vnd.ms-excel" }),
+  soporte("s3", "indicador", "medicion-octubre.xlsx", {
+    tipo_mime: "application/vnd.ms-excel",
+    vinculo: "I1 · Satisfacción",
+    indicador: { codigo: "I1", nombre: "Satisfacción" },
+  }),
   soporte("s4", "proyecto", "convenio-2026.pdf", {
     tipo: "enlace",
     origen_id: null,
@@ -76,7 +85,21 @@ const SOPORTES: ProjectSupport[] = [
 describe("FichaDocumentos", () => {
   const fetchMock = vi.fn()
 
-  function setup({ soportes = SOPORTES, status = 200, pendiente = false }: { soportes?: ProjectSupport[] | null; status?: number; pendiente?: boolean } = {}) {
+  function setup({
+    soportes = SOPORTES,
+    status = 200,
+    pendiente = false,
+    onVerActividades,
+    onVerFinanzas,
+    onVerIndicadores,
+  }: {
+    soportes?: ProjectSupport[] | null
+    status?: number
+    pendiente?: boolean
+    onVerActividades?: () => void
+    onVerFinanzas?: () => void
+    onVerIndicadores?: () => void
+  } = {}) {
     fetchMock.mockImplementation((input: unknown) => {
       const url = String(input)
       if (url.endsWith("/supports")) {
@@ -90,7 +113,15 @@ describe("FichaDocumentos", () => {
       }
       return Promise.resolve(jsonResponse({}))
     })
-    return render(<FichaDocumentos proyecto={PROYECTO} />, { wrapper: createWrapper() })
+    return render(
+      <FichaDocumentos
+        proyecto={PROYECTO}
+        onVerActividades={onVerActividades}
+        onVerFinanzas={onVerFinanzas}
+        onVerIndicadores={onVerIndicadores}
+      />,
+      { wrapper: createWrapper() },
+    )
   }
 
   beforeEach(() => {
@@ -114,7 +145,9 @@ describe("FichaDocumentos", () => {
     expect(within(subio).getByText("16 oct 2026").className).toMatch(/(^|\s)md:block(\s|$)/)
     // T11 D4: a file icon before the name.
     expect(within(fila).getByTestId("documento-icono")).toHaveAttribute("aria-hidden", "true")
-    expect(within(fila).getByTestId("documento-origen")).toHaveTextContent("Entregable E1 · Acta de visita")
+    const origen = within(fila).getByTestId("documento-origen")
+    expect(within(origen).getByText("1.3 · Acompañamiento")).toBeInTheDocument()
+    expect(within(origen).getByText("Entregable E1 · Acta de visita")).toBeInTheDocument()
     // The format label («PDF», «Enlace») is gone from the row.
     expect(fila).not.toHaveTextContent("PDF")
   })
@@ -178,13 +211,95 @@ describe("FichaDocumentos", () => {
     expect(enlace).toHaveTextContent("Del proyectoEnlace subido con «Subir documento»")
   })
 
-  it("splits a gasto origin into its number and its description", async () => {
+  it("splits a gasto origin into its number and amount, and its description (D6)", async () => {
     setup()
 
     const grupo = await screen.findByTestId("documentos-grupo-gasto")
     const origen = within(grupo).getByTestId("documento-origen")
-    expect(within(origen).getByText("Gasto FV-4007")).toBeInTheDocument()
+    expect(within(origen).getByText("Gasto FV-4007 · $ 450.000")).toBeInTheDocument()
     expect(within(origen).getByText("Material de oficina")).toBeInTheDocument()
+  })
+
+  it("renders each origin as a link to its tab with a second line (D6)", async () => {
+    const user = userEvent.setup()
+    const onVerActividades = vi.fn()
+    const onVerFinanzas = vi.fn()
+    const onVerIndicadores = vi.fn()
+    setup({ onVerActividades, onVerFinanzas, onVerIndicadores })
+
+    const entregables = await screen.findByTestId("documentos-grupo-avance")
+    const origenAvance = within(entregables).getByTestId("documento-origen")
+    const enlaceActividad = within(origenAvance).getByRole("button", { name: "1.3 · Acompañamiento" })
+    expect(enlaceActividad.className).toMatch(/(^|\s)underline(\s|$)/)
+    expect(within(origenAvance).getByText("Entregable E1 · Acta de visita")).toBeInTheDocument()
+    await user.click(enlaceActividad)
+    expect(onVerActividades).toHaveBeenCalledTimes(1)
+
+    const gastos = screen.getByTestId("documentos-grupo-gasto")
+    const origenGasto = within(gastos).getByTestId("documento-origen")
+    const enlaceGasto = within(origenGasto).getByRole("button", { name: "Gasto FV-4007 · $ 450.000" })
+    expect(within(origenGasto).getByText("Material de oficina")).toBeInTheDocument()
+    await user.click(enlaceGasto)
+    expect(onVerFinanzas).toHaveBeenCalledTimes(1)
+
+    const indicadores = screen.getByTestId("documentos-grupo-indicador")
+    const origenIndicador = within(indicadores).getByTestId("documento-origen")
+    const enlaceIndicador = within(origenIndicador).getByRole("button", { name: "Indicador I1" })
+    expect(within(origenIndicador).getByText("Satisfacción")).toBeInTheDocument()
+    await user.click(enlaceIndicador)
+    expect(onVerIndicadores).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the origin first lines as plain text when the ficha cannot switch tabs (D6)", async () => {
+    setup()
+
+    const lista = await screen.findByTestId("documentos-lista")
+    const orígenes = within(lista).getAllByTestId("documento-origen")
+    for (const origen of orígenes) expect(within(origen).queryByRole("button")).not.toBeInTheDocument()
+    expect(within(orígenes[0]).getByText("1.3 · Acompañamiento")).toBeInTheDocument()
+    expect(within(orígenes[0]).getByText("Entregable E1 · Acta de visita")).toBeInTheDocument()
+    expect(orígenes[3]).toHaveTextContent("Del proyectoEnlace subido con «Subir documento»")
+  })
+
+  it("shows «La actividad ya no existe.» with the deliverable ref when the activity is gone (D6)", async () => {
+    setup({
+      soportes: [
+        soporte("a1", "avance", "acta.pdf", {
+          vinculo: "1.3-E1 · Acta de visita",
+          actividad: null,
+          entregable: { codigo: "1.3-E1", descripcion: "Acta de visita" },
+        }),
+      ],
+      onVerActividades: vi.fn(),
+    })
+
+    const origen = await screen.findByTestId("documento-origen")
+    expect(within(origen).getByText("Entregable 1.3-E1")).toBeInTheDocument()
+    expect(within(origen).getByText("La actividad ya no existe.")).toBeInTheDocument()
+    expect(within(origen).queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("shows «El gasto ya no existe.» when the expense is gone (D6)", async () => {
+    setup({
+      soportes: [soporte("g1", "gasto", "factura.pdf", { vinculo: "Gasto FV-4007 · Material", gasto: null })],
+      onVerFinanzas: vi.fn(),
+    })
+
+    const origen = await screen.findByTestId("documento-origen")
+    expect(within(origen).getByText("Gasto FV-4007")).toBeInTheDocument()
+    expect(within(origen).getByText("El gasto ya no existe.")).toBeInTheDocument()
+    expect(within(origen).queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("falls back to «Medición del indicador» when the indicator has no name (D6)", async () => {
+    setup({
+      soportes: [soporte("i1", "indicador", "medicion.xlsx", { indicador: { codigo: "I1", nombre: "" } })],
+      onVerIndicadores: vi.fn(),
+    })
+
+    const origen = await screen.findByTestId("documento-origen")
+    expect(within(origen).getByRole("button", { name: "Indicador I1" })).toBeInTheDocument()
+    expect(within(origen).getByText("Medición del indicador")).toBeInTheDocument()
   })
 
   // D7: the prototype's «Estado» column, for expense supports only.

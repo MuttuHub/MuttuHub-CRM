@@ -82,7 +82,13 @@ describe("GET /projects/:id/supports", () => {
         storage_path: "proyectos/pry-1/soportes/x.pdf",
         tipo_mime: "application/pdf",
         tamano_bytes: 2048,
-        avance: { entregable: { codigo: "E1", descripcion: "Taller" } },
+        avance: {
+          entregable: {
+            codigo: "1.3-E1",
+            descripcion: "Taller",
+            actividad: { id: "act-3", codigo: "1.3", nombre: "Acompañamiento", deleted_at: null },
+          },
+        },
       },
       { ...base, id: "s-2", nombre: "Drive", medicion_id: "med-1", url_externa: "https://drive.google.com/x", medicion: { indicador: { codigo: "I1", nombre: "Satisfacción" } } },
     ] as never);
@@ -91,10 +97,83 @@ describe("GET /projects/:id/supports", () => {
     expect(res.status).toBe(200);
     const { soportes } = await res.json();
     expect(soportes).toHaveLength(2);
-    expect(soportes[0]).toMatchObject({ origen: "avance", origen_id: "av-1", tipo: "archivo", vinculo: "E1 · Taller", subido_por: "Ana Gerente" });
-    expect(soportes[1]).toMatchObject({ origen: "indicador", tipo: "enlace", url_externa: "https://drive.google.com/x" });
+    expect(soportes[0]).toMatchObject({
+      origen: "avance",
+      origen_id: "av-1",
+      tipo: "archivo",
+      vinculo: "1.3-E1 · Taller",
+      actividad: { id: "act-3", codigo: "1.3", nombre: "Acompañamiento" },
+      entregable: { codigo: "1.3-E1", descripcion: "Taller" },
+      gasto: null,
+      indicador: null,
+      subido_por: "Ana Gerente",
+    });
+    expect(soportes[1]).toMatchObject({
+      origen: "indicador",
+      tipo: "enlace",
+      url_externa: "https://drive.google.com/x",
+      indicador: { codigo: "I1", nombre: "Satisfacción" },
+      actividad: null,
+      entregable: null,
+      gasto: null,
+    });
     expect(JSON.stringify(soportes)).not.toContain("storage_path");
     expect(JSON.stringify(soportes)).not.toContain("proyectos/pry-1/soportes");
+  });
+
+  it("reads the activity and deliverable of an avance support (D6)", async () => {
+    vi.mocked(db.soporteProyecto.findMany).mockResolvedValue([
+      {
+        ...base,
+        id: "s-1",
+        nombre: "Acta",
+        avance_id: "av-1",
+        avance: {
+          entregable: {
+            codigo: "1.3-E1",
+            descripcion: "Acta de visita",
+            actividad: { id: "act-3", codigo: "1.3", nombre: "Acompañamiento", deleted_at: null },
+          },
+        },
+      },
+    ] as never);
+
+    const { soportes } = await (await GET(get(), ctx)).json();
+
+    expect(soportes[0]).toMatchObject({
+      actividad: { id: "act-3", codigo: "1.3", nombre: "Acompañamiento" },
+      entregable: { codigo: "1.3-E1", descripcion: "Acta de visita" },
+    });
+    expect(vi.mocked(db.soporteProyecto.findMany).mock.lastCall?.[0]?.include?.avance).toMatchObject({
+      select: {
+        entregable: {
+          select: expect.objectContaining({
+            actividad: { select: expect.objectContaining({ id: true, codigo: true, nombre: true }) },
+          }),
+        },
+      },
+    });
+  });
+
+  it("reports a deleted activity as gone (actividad null) (D6)", async () => {
+    vi.mocked(db.soporteProyecto.findMany).mockResolvedValue([
+      {
+        ...base,
+        id: "s-1",
+        nombre: "Acta",
+        avance_id: "av-1",
+        avance: {
+          entregable: {
+            codigo: "1.3-E1",
+            descripcion: "Acta de visita",
+            actividad: { id: "act-3", codigo: "1.3", nombre: "Acompañamiento", deleted_at: new Date("2026-10-01T00:00:00.000Z") },
+          },
+        },
+      },
+    ] as never);
+
+    const { soportes } = await (await GET(get(), ctx)).json();
+    expect(soportes[0]).toMatchObject({ actividad: null, entregable: { codigo: "1.3-E1", descripcion: "Acta de visita" } });
   });
 
   it("hides expense supports from a viewer who only has the gerencial flag", async () => {
@@ -126,7 +205,7 @@ describe("GET /projects/:id/supports", () => {
         nombre: "Factura",
         gasto_id: "g-1",
         url_externa: "https://x.test/f",
-        gasto: { numero_documento: "F-9", descripcion: "Software", estado: "RECHAZADO", alerta_sobregasto: true },
+        gasto: { numero_documento: "F-9", descripcion: "Software", estado: "RECHAZADO", alerta_sobregasto: true, monto_cop: new Prisma.Decimal("450000.00") },
       },
     ] as never);
     const { soportes } = await (await GET(get(), ctx)).json();
@@ -137,9 +216,10 @@ describe("GET /projects/:id/supports", () => {
       url_externa: null,
       gasto_estado: "RECHAZADO",
       gasto_supera: true,
+      gasto: { numero_documento: "F-9", descripcion: "Software", monto: "450000.00" },
     });
     expect(vi.mocked(db.soporteProyecto.findMany).mock.lastCall?.[0]?.include?.gasto).toMatchObject({
-      select: expect.objectContaining({ estado: true, alerta_sobregasto: true }),
+      select: expect.objectContaining({ estado: true, alerta_sobregasto: true, monto_cop: true }),
     });
   });
 
@@ -150,21 +230,21 @@ describe("GET /projects/:id/supports", () => {
         id: "s-5",
         nombre: "Factura normal",
         gasto_id: "g-2",
-        gasto: { numero_documento: "F-10", descripcion: "Software", estado: "REGISTRADO", alerta_sobregasto: true },
+        gasto: { numero_documento: "F-10", descripcion: "Software", estado: "REGISTRADO", alerta_sobregasto: true, monto_cop: new Prisma.Decimal("100000.00") },
       },
       {
         ...base,
         id: "s-6",
         nombre: "Acta",
         avance_id: "av-2",
-        avance: { entregable: { codigo: "E2", descripcion: "Taller" } },
+        avance: { entregable: { codigo: "E2", descripcion: "Taller", actividad: { id: "act-2", codigo: "2.1", nombre: "Formación", deleted_at: null } } },
       },
     ] as never);
 
     const { soportes } = await (await GET(get(), ctx)).json();
 
     expect(soportes[0]).toMatchObject({ origen: "gasto", gasto_estado: "REGISTRADO", gasto_supera: true });
-    expect(soportes[1]).toMatchObject({ origen: "avance", gasto_estado: null, gasto_supera: false });
+    expect(soportes[1]).toMatchObject({ origen: "avance", gasto_estado: null, gasto_supera: false, actividad: { id: "act-2", codigo: "2.1", nombre: "Formación" } });
   });
 });
 
@@ -179,6 +259,10 @@ describe("GET /projects/:id/supports: project-origin documents", () => {
       origen_id: null,
       vinculo: null,
       url_externa: "https://x.test/convenio",
+      actividad: null,
+      entregable: null,
+      gasto: null,
+      indicador: null,
       subido_por_id: "ger-1",
       subido_por: "Ana Gerente",
     });

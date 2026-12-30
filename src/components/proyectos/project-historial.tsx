@@ -40,7 +40,7 @@ import { FiltroChip } from "@/components/proyectos/ficha/filtro-chip";
 import { cn } from "@/lib/utils";
 
 /** Tabs of the ficha the change log can open. */
-export type DestinoFicha = "actividades" | "finanzas";
+export type DestinoFicha = "actividades" | "finanzas" | "documentos";
 
 type Filtro = "todo" | Exclude<TipoMovimiento, "otros">;
 
@@ -64,10 +64,16 @@ const lista = <T,>(valor: unknown): T[] => (Array.isArray(valor) ? (valor as T[]
 export function ProjectHistorial({
   proyecto,
   onIrA,
+  onVerVersiones,
+  onVerSolicitudes,
 }: {
   proyecto: ProjectListRow;
-  /** Switches the ficha's tab («Ver actividad», «Ver gasto»). Without it those links are not shown. */
+  /** Switches the ficha's tab («Ver actividad», «Ver gasto», «Ver documento»). Without it those links are not shown. */
   onIrA?: (destino: DestinoFicha) => void;
+  /** Opens the «Versiones» segment of Historial («Ver versiones»). Without it that link is not shown. */
+  onVerVersiones?: () => void;
+  /** Opens the «Solicitudes» segment of Historial («Ver solicitudes»). Without it that link is not shown. */
+  onVerSolicitudes?: () => void;
 }) {
   const query = useProjectAudit(proyecto.id);
   // Names the sentences need; the same queries (and cache) as the Actividades and Finanzas tabs.
@@ -185,7 +191,15 @@ export function ProjectHistorial({
           ) : (
             <div className="mt-4 flex flex-col gap-5">
               {dias.map((dia) => (
-                <Dia key={dia.clave} clave={dia.clave} pasos={dia.pasos} ctx={ctx} onIrA={onIrA} />
+                <Dia
+                  key={dia.clave}
+                  clave={dia.clave}
+                  pasos={dia.pasos}
+                  ctx={ctx}
+                  onIrA={onIrA}
+                  onVerVersiones={onVerVersiones}
+                  onVerSolicitudes={onVerSolicitudes}
+                />
               ))}
             </div>
           )}
@@ -292,11 +306,15 @@ function Dia({
   pasos,
   ctx,
   onIrA,
+  onVerVersiones,
+  onVerSolicitudes,
 }: {
   clave: string;
   pasos: Paso[];
   ctx: ContextoFrases;
   onIrA?: (destino: DestinoFicha) => void;
+  onVerVersiones?: () => void;
+  onVerSolicitudes?: () => void;
 }) {
   const id = useId();
   const [abierto, setAbierto] = useState(false);
@@ -325,6 +343,8 @@ function Dia({
               paso={paso}
               ctx={ctx}
               onIrA={onIrA}
+              onVerVersiones={onVerVersiones}
+              onVerSolicitudes={onVerSolicitudes}
               refEntrada={indice === POR_DIA ? primeraNueva : undefined}
             />
           ))}
@@ -354,11 +374,15 @@ function PasoRegistro({
   paso,
   ctx,
   onIrA,
+  onVerVersiones,
+  onVerSolicitudes,
   refEntrada,
 }: {
   paso: Paso;
   ctx: ContextoFrases;
   onIrA?: (destino: DestinoFicha) => void;
+  onVerVersiones?: () => void;
+  onVerSolicitudes?: () => void;
   refEntrada?: Ref<HTMLLIElement>;
 }) {
   const [primera, ...resto] = paso.filas;
@@ -367,6 +391,14 @@ function PasoRegistro({
     .find(Boolean);
   const gastoId = paso.filas.map((f) => f.frase?.gastoId).find(Boolean);
   const gasto = gastoId ? (ctx.gastos.get(gastoId) ?? "") : null;
+  // A deleted document is no longer in Documentos: only an upload has something to open.
+  const hayDocumento = paso.filas.some((f) => f.frase?.documentoId && f.frase.tipo !== "anulaciones");
+  // Approving a request writes the request and the new version in one batch: that step opens both segments.
+  const subs = new Set(paso.filas.map((f) => f.frase?.sub));
+  const verVersiones = subs.has("versiones") ? onVerVersiones : undefined;
+  const verSolicitudes = subs.has("solicitudes") ? onVerSolicitudes : undefined;
+  const hayEnlaces =
+    Boolean(onIrA && (actividad || gasto !== null || hayDocumento)) || Boolean(verVersiones) || Boolean(verSolicitudes);
 
   return (
     <li
@@ -410,14 +442,14 @@ function PasoRegistro({
             <LecturaPorCampo key={fila.entry.id} fila={fila} />
           ),
         )}
-        {onIrA && (actividad || gasto !== null) && (
+        {hayEnlaces && (
           <div className="mt-1 flex flex-wrap gap-x-4">
-            {actividad && (
+            {onIrA && actividad && (
               <Button type="button" variant="link" size="xs" className="px-0 underline" onClick={() => onIrA("actividades")}>
                 Ver actividad {actividad}
               </Button>
             )}
-            {gasto !== null && (
+            {onIrA && gasto !== null && (
               // «Ver gasto», as in the prototype; the invoice number stays in its accessible name.
               <Button
                 type="button"
@@ -428,6 +460,27 @@ function PasoRegistro({
                 onClick={() => onIrA("finanzas")}
               >
                 Ver gasto
+              </Button>
+            )}
+            {onIrA && hayDocumento && (
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className="px-0 underline"
+                onClick={() => onIrA("documentos")}
+              >
+                Ver documento
+              </Button>
+            )}
+            {verVersiones && (
+              <Button type="button" variant="link" size="xs" className="px-0 underline" onClick={verVersiones}>
+                Ver versiones
+              </Button>
+            )}
+            {verSolicitudes && (
+              <Button type="button" variant="link" size="xs" className="px-0 underline" onClick={verSolicitudes}>
+                Ver solicitudes
               </Button>
             )}
           </div>
@@ -451,7 +504,7 @@ function Detalle({ frase }: { frase: Frase }) {
   return (
     <>
       {frase.cita && <p className="mt-0.5 text-[12.5px] text-ink-600">«{frase.cita}»</p>}
-      {frase.tipo === "anulaciones" && (
+      {frase.tipo === "anulaciones" && !frase.documentoId && (
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[12.5px] text-ink-600">
           <span>
             {frase.motivoAnulacion && `Motivo: «${frase.motivoAnulacion}» `}

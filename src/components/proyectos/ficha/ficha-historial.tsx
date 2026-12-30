@@ -49,7 +49,7 @@ export function FichaHistorial({
   segmentoInicial = "registro",
 }: {
   proyecto: ProjectListRow;
-  /** Switches the ficha's tab: «Ver actividad» and «Ver gasto» of the change log. Without it those links hide. */
+  /** Switches the ficha's tab: «Ver actividad», «Ver gasto» and «Ver documento» of the change log. Without it those links hide. */
   onIrA?: (destino: DestinoFicha) => void;
   /** Segment to open on mount (the tab mounts lazily): «Solicitar modificación» from the Resumen lands on Solicitudes. */
   segmentoInicial?: SegmentoHistorial;
@@ -85,7 +85,12 @@ export function FichaHistorial({
       </div>
 
       <TabsContent value="registro" className={PANEL_CLASS}>
-        <ProjectHistorial proyecto={proyecto} onIrA={onIrA} />
+        <ProjectHistorial
+          proyecto={proyecto}
+          onIrA={onIrA}
+          onVerVersiones={() => setSegmento("versiones")}
+          onVerSolicitudes={() => setSegmento("solicitudes")}
+        />
       </TabsContent>
 
       <TabsContent value="solicitudes" className={PANEL_CLASS}>

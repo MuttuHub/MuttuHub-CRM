@@ -33,6 +33,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyBlock, InlineError } from "@/components/proyectos/ui";
 import { SubirDocumentoDialog } from "@/components/proyectos/ficha/subir-documento-dialog";
 import { SIN_DATO, fechaInstante } from "@/lib/format/fechas";
+import { formatCOP, toCents } from "@/lib/proyectos/money";
 import { useCurrentUser } from "@/hooks/kanban";
 import { PROJECT_MEMBER_ROLES, canManageProjects } from "@/lib/permissions";
 import {
@@ -101,23 +102,95 @@ function puedeAbrir(soporte: ProjectSupport): boolean {
 }
 
 /**
- * «De dónde viene» in two lines. The API sends one string per origin (`E1 · Taller`, `I2 · Hogares`,
- * `Gasto FV-4007 · descripción`): the entregable and the indicador get their kind in front, the gasto is split into
- * its number and its description.
+ * «De dónde viene» in two lines (D6, prototype `origenHtml`): the first line is a link to where the support was born
+ * (the activity, the expense, the indicators) when the ficha can switch tabs, and the second line names what it backs.
+ * `destino` is the tab the first line opens; without a callback it stays plain text. Rows without the structured
+ * origin (older payloads) fall back to the string in `vinculo`.
  */
-function origenDe(soporte: ProjectSupport): { principal: string; detalle: string | null } | null {
+type OrigenVista = {
+  principal: string;
+  detalle: string | null;
+  destino?: "actividades" | "finanzas" | "indicadores";
+};
+
+function dividirVinculo(vinculo: string): [string, string | null] {
+  const [primero, ...resto] = vinculo.split(" · ");
+  return [primero, resto.join(" · ") || null];
+}
+
+function montoDeGasto(valor: string): string {
+  try {
+    return formatCOP(toCents(valor));
+  } catch {
+    return valor;
+  }
+}
+
+function origenDe(soporte: ProjectSupport): OrigenVista | null {
   if (soporte.origen === "proyecto" && !soporte.vinculo) {
     const forma = soporte.tipo === "archivo" ? "Archivo" : "Enlace";
     return { principal: "Del proyecto", detalle: `${forma} subido con «Subir documento»` };
   }
-  if (!soporte.vinculo) return null;
-  if (soporte.origen === "gasto") {
-    const [numero, ...resto] = soporte.vinculo.split(" · ");
-    return { principal: numero, detalle: resto.join(" · ") || null };
+  if (soporte.origen === "avance") {
+    if (soporte.actividad === null) {
+      const ref = soporte.entregable?.codigo ?? (soporte.vinculo ? dividirVinculo(soporte.vinculo)[0] : "");
+      return {
+        principal: ref ? `Entregable ${ref}` : "Entregable",
+        detalle: "La actividad ya no existe.",
+      };
+    }
+    if (soporte.actividad) {
+      const codigoVinculo = soporte.vinculo ? dividirVinculo(soporte.vinculo)[0] : "";
+      const descripcionVinculo = soporte.vinculo ? dividirVinculo(soporte.vinculo)[1] : null;
+      const codigo = soporte.entregable?.codigo ?? codigoVinculo;
+      const corto = codigo.split("-").pop() ?? codigo;
+      const nombre = soporte.entregable?.descripcion ?? descripcionVinculo;
+      return {
+        principal: `${soporte.actividad.codigo} · ${soporte.actividad.nombre}`,
+        detalle: nombre ? `Entregable ${corto} · ${nombre}` : `Entregable ${corto}`,
+        destino: "actividades",
+      };
+    }
+    if (!soporte.vinculo) return null;
+    return { principal: `Entregable ${soporte.vinculo}`, detalle: null };
   }
-  if (soporte.origen === "avance") return { principal: `Entregable ${soporte.vinculo}`, detalle: null };
-  if (soporte.origen === "indicador") return { principal: `Indicador ${soporte.vinculo}`, detalle: null };
-  return { principal: soporte.vinculo, detalle: null };
+  if (soporte.origen === "gasto") {
+    if (soporte.gasto === null) {
+      const ref = soporte.vinculo ? dividirVinculo(soporte.vinculo)[0].replace(/^Gasto\s+/, "") : "";
+      return { principal: ref ? `Gasto ${ref}` : "Gasto", detalle: "El gasto ya no existe." };
+    }
+    if (soporte.gasto) {
+      return {
+        principal: `Gasto ${soporte.gasto.numero_documento} · ${montoDeGasto(soporte.gasto.monto)}`,
+        detalle: soporte.gasto.descripcion || null,
+        destino: "finanzas",
+      };
+    }
+    if (!soporte.vinculo) return null;
+    const [numero, detalle] = dividirVinculo(soporte.vinculo);
+    return { principal: numero, detalle };
+  }
+  if (soporte.origen === "indicador") {
+    if (soporte.indicador === null) {
+      if (!soporte.vinculo) return null;
+      const [codigo] = dividirVinculo(soporte.vinculo);
+      return {
+        principal: `Indicador ${codigo.replace(/^Indicador\s+/, "")}`,
+        detalle: "Medición del indicador",
+        destino: "indicadores",
+      };
+    }
+    if (soporte.indicador) {
+      return {
+        principal: `Indicador ${soporte.indicador.codigo}`,
+        detalle: soporte.indicador.nombre || "Medición del indicador",
+        destino: "indicadores",
+      };
+    }
+    if (!soporte.vinculo) return null;
+    return { principal: `Indicador ${soporte.vinculo}`, detalle: null };
+  }
+  return soporte.vinculo ? { principal: soporte.vinculo, detalle: null } : null;
 }
 
 /** D7: expense supports show either «Gasto rechazado» or «Supera lo asignado»; the rest show nothing. */
@@ -187,10 +260,16 @@ type Filtro = "TODOS" | Origen;
 export function FichaDocumentos({
   proyecto,
   onVerIndicadores,
+  onVerActividades,
+  onVerFinanzas,
 }: {
   proyecto: ProjectListRow;
-  /** «Actividades › Indicadores» in the empty-group explanation: switches the ficha to Actividades. */
+  /** «Actividades › Indicadores» in the explanation and indicator origins (D6): switches the ficha to Actividades. */
   onVerIndicadores?: () => void;
+  /** D6: origin of an avance support links to Actividades. */
+  onVerActividades?: () => void;
+  /** D6: origin of a gasto support links to Finanzas. */
+  onVerFinanzas?: () => void;
 }) {
   const query = useProjectSupports(proyecto.id);
   const usuario = useCurrentUser().data;
@@ -381,6 +460,9 @@ export function FichaDocumentos({
                     puedeEliminar={puedeEliminar}
                     onAbrir={(soporte) => void abrir(soporte)}
                     onEliminar={setEliminando}
+                    onVerActividades={onVerActividades}
+                    onVerFinanzas={onVerFinanzas}
+                    onVerIndicadores={onVerIndicadores}
                   />
                 ))
               )}
@@ -444,6 +526,9 @@ function GrupoDocumentos({
   puedeEliminar,
   onAbrir,
   onEliminar,
+  onVerActividades,
+  onVerFinanzas,
+  onVerIndicadores,
 }: {
   origen: Origen;
   titulo: string;
@@ -452,6 +537,9 @@ function GrupoDocumentos({
   puedeEliminar: (soporte: ProjectSupport) => boolean;
   onAbrir: (soporte: ProjectSupport) => void;
   onEliminar: (soporte: ProjectSupport) => void;
+  onVerActividades?: () => void;
+  onVerFinanzas?: () => void;
+  onVerIndicadores?: () => void;
 }) {
   const COLUMNAS =
     "md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-4";
@@ -473,6 +561,14 @@ function GrupoDocumentos({
         <ul className="flex flex-col gap-2 md:gap-0 md:divide-y md:divide-border">
           {soportes.map((soporte) => {
             const origenTexto = origenDe(soporte);
+            const accionOrigen =
+              origenTexto?.destino === "actividades"
+                ? onVerActividades
+                : origenTexto?.destino === "finanzas"
+                  ? onVerFinanzas
+                  : origenTexto?.destino === "indicadores"
+                    ? onVerIndicadores
+                    : undefined;
             const estado = estadoDe(soporte);
             const abrible = puedeAbrir(soporte);
             const fecha = fechaInstante(soporte.created_at);
@@ -495,7 +591,17 @@ function GrupoDocumentos({
                 <span data-testid="documento-origen" className="min-w-0 text-[12.5px] break-words text-ink-700">
                   {origenTexto && (
                     <>
-                      <span className="block font-medium text-ink-800">{origenTexto.principal}</span>
+                      {accionOrigen ? (
+                        <button
+                          type="button"
+                          className="block rounded-sm text-left font-medium text-primary underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          onClick={accionOrigen}
+                        >
+                          {origenTexto.principal}
+                        </button>
+                      ) : (
+                        <span className="block font-medium text-ink-800">{origenTexto.principal}</span>
+                      )}
                       {origenTexto.detalle && <span className="block text-ink-500">{origenTexto.detalle}</span>}
                     </>
                   )}

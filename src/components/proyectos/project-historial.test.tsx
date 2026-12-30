@@ -103,6 +103,47 @@ const EDICION = fila({
   valor_anterior: "Fortalecimiento",
   valor_nuevo: "Fortalecimiento textil",
 })
+const DOC_SUBIDO = fila({
+  created_at: "2026-11-04T15:00:00.000Z",
+  entidad: "proyecto",
+  entidad_id: "p1",
+  campo: "documento",
+  valor_nuevo: { documento_id: "doc-1", nombre: "Convenio", tipo: "archivo" },
+})
+const DOC_BORRADO = fila({
+  created_at: "2026-11-04T15:05:00.000Z",
+  accion: "ANULAR",
+  entidad: "proyecto",
+  entidad_id: "p1",
+  campo: "documento",
+  valor_anterior: { documento_id: "doc-2", nombre: "Acta", tipo: "enlace" },
+})
+const VERSION = fila({
+  created_at: "2026-11-04T15:10:00.000Z",
+  accion: "APROBAR",
+  entidad: "version",
+  entidad_id: "v-2",
+  valor_nuevo: { numero: 2, tipo: "MODIFICACION" },
+})
+const SOLICITUD = fila({
+  created_at: "2026-11-04T15:15:00.000Z",
+  accion: "SOLICITAR",
+  entidad: "solicitud",
+  entidad_id: "sol-1",
+  valor_nuevo: { tipo: "TRASLADO", motivo: "Ajuste" },
+})
+const SOLICITUD_APROBADA = fila({
+  created_at: "2026-11-04T15:20:00.000Z",
+  accion: "APROBAR",
+  entidad: "solicitud",
+  entidad_id: "sol-1",
+})
+const SOLICITUD_RECHAZADA = fila({
+  created_at: "2026-11-04T15:25:00.000Z",
+  accion: "RECHAZAR",
+  entidad: "solicitud",
+  entidad_id: "sol-2",
+})
 
 describe("ProjectHistorial (Registro de cambios)", () => {
   const fetchMock = vi.fn()
@@ -114,11 +155,15 @@ describe("ProjectHistorial (Registro de cambios)", () => {
       onIrA,
       nextCursor = null,
       nextPage,
+      onVerVersiones,
+      onVerSolicitudes,
     }: {
       status?: number
-      onIrA?: (destino: "actividades" | "finanzas") => void
+      onIrA?: (destino: "actividades" | "finanzas" | "documentos") => void
       nextCursor?: string | null
       nextPage?: { historial: ProjectAuditEntry[]; nextCursor: string | null } | "pending"
+      onVerVersiones?: () => void
+      onVerSolicitudes?: () => void
     } = {},
   ) {
     fetchMock.mockImplementation((input: unknown) => {
@@ -143,7 +188,15 @@ describe("ProjectHistorial (Registro de cambios)", () => {
       }
       return Promise.resolve(jsonResponse({}))
     })
-    return render(<ProjectHistorial proyecto={PROYECTO} onIrA={onIrA} />, { wrapper: createWrapper() })
+    return render(
+      <ProjectHistorial
+        proyecto={PROYECTO}
+        onIrA={onIrA}
+        onVerVersiones={onVerVersiones}
+        onVerSolicitudes={onVerSolicitudes}
+      />,
+      { wrapper: createWrapper() },
+    )
   }
 
   beforeEach(() => {
@@ -337,6 +390,77 @@ describe("ProjectHistorial (Registro de cambios)", () => {
     setup([huerfano], { onIrA: vi.fn() })
     expect(await screen.findByTestId("historial-paso")).toHaveTextContent("registró 10 %, con fecha 05 nov.")
     expect(screen.queryByRole("button", { name: /^Ver actividad/ })).not.toBeInTheDocument()
+  })
+
+  it("shows «Ver documento» for an uploaded document, not for a deleted one (H7)", async () => {
+    const user = userEvent.setup()
+    const onIrA = vi.fn()
+    setup([DOC_SUBIDO, DOC_BORRADO], { onIrA })
+
+    const pasos = await screen.findAllByTestId("historial-paso")
+    expect(pasos[1]).toHaveTextContent("subió el documento «Convenio».")
+    expect(pasos[0]).toHaveTextContent("eliminó el documento «Acta» de la lista.")
+    // Deleting a document is not anulled progress: no «Ya no cuenta para el avance.» note.
+    expect(pasos[0]).not.toHaveTextContent("Ya no cuenta para el avance.")
+    // The deleted document is no longer in Documentos, so there is nothing to open.
+    expect(within(pasos[0]).queryByRole("button", { name: "Ver documento" })).not.toBeInTheDocument()
+    await user.click(within(pasos[1]).getByRole("button", { name: "Ver documento" }))
+    expect(onIrA).toHaveBeenCalledExactlyOnceWith("documentos")
+  })
+
+  it("omits «Ver documento» without a way to switch tabs (H7)", async () => {
+    setup([DOC_SUBIDO, DOC_BORRADO])
+
+    await screen.findAllByTestId("historial-paso")
+    expect(screen.queryByRole("button", { name: "Ver documento" })).not.toBeInTheDocument()
+  })
+
+  it("shows «Ver versiones» for a version approval and switches Historial to Versiones (H7)", async () => {
+    const user = userEvent.setup()
+    const onVerVersiones = vi.fn()
+    const onVerSolicitudes = vi.fn()
+    setup([VERSION], { onVerVersiones, onVerSolicitudes })
+
+    const verVersiones = await screen.findByRole("button", { name: "Ver versiones" })
+    expect(verVersiones.className).toMatch(/(^|\s)underline(\s|$)/)
+    expect(screen.queryByRole("button", { name: "Ver solicitudes" })).not.toBeInTheDocument()
+    await user.click(verVersiones)
+    expect(onVerVersiones).toHaveBeenCalledTimes(1)
+    expect(onVerSolicitudes).not.toHaveBeenCalled()
+  })
+
+  it("shows «Ver solicitudes» for request, approval and rejection entries (H7)", async () => {
+    const user = userEvent.setup()
+    const onVerSolicitudes = vi.fn()
+    setup([SOLICITUD, SOLICITUD_APROBADA, SOLICITUD_RECHAZADA], { onVerSolicitudes })
+
+    const enlaces = await screen.findAllByRole("button", { name: "Ver solicitudes" })
+    expect(enlaces).toHaveLength(3)
+    await user.click(enlaces[0])
+    expect(onVerSolicitudes).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole("button", { name: "Ver versiones" })).not.toBeInTheDocument()
+  })
+
+  it("shows both links when one approval writes the request and the version in the same batch (H7)", async () => {
+    const user = userEvent.setup()
+    const onVerVersiones = vi.fn()
+    const onVerSolicitudes = vi.fn()
+    const lote = { lote_id: "lote-aprobacion", created_at: "2026-11-04T15:20:00.000Z" }
+    setup([{ ...SOLICITUD_APROBADA, ...lote }, { ...VERSION, ...lote }], { onVerVersiones, onVerSolicitudes })
+
+    expect(await screen.findAllByTestId("historial-paso")).toHaveLength(1)
+    await user.click(screen.getByRole("button", { name: "Ver versiones" }))
+    await user.click(screen.getByRole("button", { name: "Ver solicitudes" }))
+    expect(onVerVersiones).toHaveBeenCalledTimes(1)
+    expect(onVerSolicitudes).toHaveBeenCalledTimes(1)
+  })
+
+  it("omits the segment links without callbacks (H7)", async () => {
+    setup([VERSION, SOLICITUD, SOLICITUD_APROBADA, SOLICITUD_RECHAZADA])
+
+    await screen.findAllByTestId("historial-paso")
+    expect(screen.queryByRole("button", { name: "Ver versiones" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Ver solicitudes" })).not.toBeInTheDocument()
   })
 
   it("shows three skeleton blocks while loading, the error inline and the empty state", async () => {

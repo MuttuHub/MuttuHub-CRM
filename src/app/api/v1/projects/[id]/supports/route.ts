@@ -21,6 +21,7 @@ import { requireApiUser } from "@/lib/supabase/server";
 import { logChange } from "@/lib/api/audit-cambios";
 import { conflict, isUniqueViolation } from "@/lib/api/estructura";
 import { gateGastoRead } from "@/lib/api/gastos";
+import { fromCents, toCents } from "@/lib/proyectos/money";
 import {
   DOCUMENTO_DUPLICADO_MESSAGE,
   STORAGE_PATH_INDEX,
@@ -35,6 +36,11 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export type SoporteOrigen = "avance" | "indicador" | "gasto" | "proyecto";
 
+export type SoporteActividad = { id: string; codigo: string; nombre: string };
+export type SoporteEntregable = { codigo: string; descripcion: string };
+export type SoporteGasto = { numero_documento: string; descripcion: string; monto: string };
+export type SoporteIndicador = { codigo: string; nombre: string };
+
 export type SoporteListView = {
   id: string;
   nombre: string;
@@ -46,6 +52,14 @@ export type SoporteListView = {
   origen_id: string | null;
   /** Human label of what the soporte backs (activity/deliverable, indicator, expense document). */
   vinculo: string | null;
+  /** D6: activity of an avance support («código · nombre» link); null if gone or another origin. */
+  actividad: SoporteActividad | null;
+  /** D6: deliverable of an avance support (second line «Entregable corto · descripción»). */
+  entregable: SoporteEntregable | null;
+  /** D6: owning expense of a gasto support, including its amount (`monto_cop`). */
+  gasto: SoporteGasto | null;
+  /** D6: indicator of an indicator support. */
+  indicador: SoporteIndicador | null;
   /** Estado of the owning expense (D7); null for any other origin. */
   gasto_estado: EstadoGasto | null;
   /** Whether the owning expense exceeds its assignment (D7); false for any other origin. */
@@ -78,9 +92,27 @@ export const GET = withApiErrorHandling(
       },
       orderBy: [{ created_at: "desc" }, { id: "asc" }],
       include: {
-        avance: { select: { entregable: { select: { codigo: true, descripcion: true } } } },
+        avance: {
+          select: {
+            entregable: {
+              select: {
+                codigo: true,
+                descripcion: true,
+                actividad: { select: { id: true, codigo: true, nombre: true, deleted_at: true } },
+              },
+            },
+          },
+        },
         medicion: { select: { indicador: { select: { codigo: true, nombre: true } } } },
-        gasto: { select: { numero_documento: true, descripcion: true, estado: true, alerta_sobregasto: true } },
+        gasto: {
+          select: {
+            numero_documento: true,
+            descripcion: true,
+            estado: true,
+            alerta_sobregasto: true,
+            monto_cop: true,
+          },
+        },
       },
     });
 
@@ -105,6 +137,24 @@ export const GET = withApiErrorHandling(
           : row.gasto
             ? `Gasto ${row.gasto.numero_documento} · ${row.gasto.descripcion}`
             : null;
+      const actividadRow = row.avance?.entregable.actividad;
+      const actividad: SoporteListView["actividad"] =
+        actividadRow && !actividadRow.deleted_at
+          ? { id: actividadRow.id, codigo: actividadRow.codigo, nombre: actividadRow.nombre }
+          : null;
+      const entregable: SoporteListView["entregable"] = row.avance
+        ? { codigo: row.avance.entregable.codigo, descripcion: row.avance.entregable.descripcion }
+        : null;
+      const gasto: SoporteListView["gasto"] = row.gasto
+        ? {
+            numero_documento: row.gasto.numero_documento,
+            descripcion: row.gasto.descripcion,
+            monto: fromCents(toCents(row.gasto.monto_cop)),
+          }
+        : null;
+      const indicador: SoporteListView["indicador"] = row.medicion
+        ? { codigo: row.medicion.indicador.codigo, nombre: row.medicion.indicador.nombre }
+        : null;
       return {
         id: row.id,
         nombre: row.nombre,
@@ -114,6 +164,10 @@ export const GET = withApiErrorHandling(
         origen,
         origen_id: row.avance_id ?? row.gasto_id ?? null,
         vinculo,
+        actividad,
+        entregable,
+        gasto,
+        indicador,
         gasto_estado: origen === "gasto" ? (row.gasto?.estado ?? null) : null,
         gasto_supera: origen === "gasto" ? Boolean(row.gasto?.alerta_sobregasto) : false,
         url_externa: origen === "gasto" ? null : row.url_externa,

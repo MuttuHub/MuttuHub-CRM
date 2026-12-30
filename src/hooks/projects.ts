@@ -2289,6 +2289,14 @@ export type ProjectSupport = {
   origen: "avance" | "indicador" | "gasto" | "proyecto";
   origen_id: string | null;
   vinculo: string | null;
+  /** D6: activity of an avance support (link «código · nombre»); null when gone; absent in older payloads. */
+  actividad?: { id: string; codigo: string; nombre: string } | null;
+  /** D6: deliverable of an avance support (second line «Entregable corto · descripción»). */
+  entregable?: { codigo: string; descripcion: string } | null;
+  /** D6: owning expense of a gasto support, with its amount (decimal string). */
+  gasto?: { numero_documento: string; descripcion: string; monto: string } | null;
+  /** D6: indicator of an indicator support. */
+  indicador?: { codigo: string; nombre: string } | null;
   /** Estado of the owning expense (D7); null for any other origin. */
   gasto_estado: EstadoGasto | null;
   /** Whether the owning expense exceeds its assignment (D7); false for any other origin. */

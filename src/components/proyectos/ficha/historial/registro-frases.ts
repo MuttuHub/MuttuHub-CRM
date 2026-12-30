@@ -37,6 +37,10 @@ export type Frase = {
   actividadId?: string;
   /** Gasto the movement belongs to, for «Ver gasto». */
   gastoId?: string;
+  /** Project document the movement refers to, for «Ver documento». */
+  documentoId?: string;
+  /** Historial segment the movement opens («Versiones» / «Solicitudes»). */
+  sub?: "versiones" | "solicitudes";
 };
 
 /** Names and codes by id, from the queries the ficha already has, plus what the other ledger rows say. */
@@ -274,10 +278,17 @@ function fraseSolicitud(entrada: EntradaRegistro, ctx: ContextoFrases): Frase | 
       etiqueta: "Solicitud",
       tono: "alerta",
       cita: texto(nuevo.motivo) || undefined,
+      sub: "solicitudes",
     };
   }
   if (entrada.accion === "APROBAR") {
-    return { tipo: "plan", predicado: "aprobó la solicitud de modificación.", etiqueta: "Cambio del plan", tono: "exito" };
+    return {
+      tipo: "plan",
+      predicado: "aprobó la solicitud de modificación.",
+      etiqueta: "Cambio del plan",
+      tono: "exito",
+      sub: "solicitudes",
+    };
   }
   if (entrada.accion === "RECHAZAR") {
     return {
@@ -285,6 +296,7 @@ function fraseSolicitud(entrada: EntradaRegistro, ctx: ContextoFrases): Frase | 
       predicado: "rechazó la solicitud de modificación. El plan no cambia.",
       etiqueta: "Solicitud rechazada",
       tono: "destructivo",
+      sub: "solicitudes",
     };
   }
   return null;
@@ -299,6 +311,7 @@ function fraseVersion(entrada: EntradaRegistro): Frase | null {
       predicado: "aprobó la línea base: nació la versión original del plan.",
       etiqueta: "Cambio del plan",
       tono: "exito",
+      sub: "versiones",
     };
   }
   const n = typeof nuevo.numero === "number" ? nuevo.numero : null;
@@ -307,7 +320,40 @@ function fraseVersion(entrada: EntradaRegistro): Frase | null {
     predicado: n === null ? "creó una versión nueva del plan." : `creó la versión ${n} del plan.`,
     etiqueta: "Cambio del plan",
     tono: "exito",
+    sub: "versiones",
   };
+}
+
+/** Uploads and deletions of project documents (DOC1): the row carries the document id for «Ver documento». */
+function fraseDocumento(entrada: EntradaRegistro): Frase | null {
+  if (entrada.entidad !== "proyecto" || entrada.campo !== "documento") return null;
+  if (entrada.accion === "CREAR") {
+    const nuevo = objeto(entrada.valor_nuevo);
+    const documentoId = texto(nuevo.documento_id);
+    if (!documentoId) return null;
+    const nombre = texto(nuevo.nombre);
+    return {
+      tipo: "otros",
+      predicado: nombre ? `subió el documento «${nombre}».` : "subió un documento.",
+      etiqueta: "Documento",
+      tono: "neutro",
+      documentoId,
+    };
+  }
+  if (entrada.accion === "ANULAR") {
+    const anterior = objeto(entrada.valor_anterior);
+    const documentoId = texto(anterior.documento_id);
+    if (!documentoId) return null;
+    const nombre = texto(anterior.nombre);
+    return {
+      tipo: "anulaciones",
+      predicado: nombre ? `eliminó el documento «${nombre}» de la lista.` : "eliminó un documento de la lista.",
+      etiqueta: "Documento",
+      tono: "neutro",
+      documentoId,
+    };
+  }
+  return null;
 }
 
 /**
@@ -346,6 +392,8 @@ export function describirEntrada(entrada: EntradaRegistro, ctx: ContextoFrases):
       return fraseVersion(entrada);
     case "programacion":
       return fraseProgramacion(entrada);
+    case "proyecto":
+      return fraseDocumento(entrada);
     default:
       return null;
   }

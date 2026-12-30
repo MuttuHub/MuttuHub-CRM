@@ -439,6 +439,57 @@ describe("ProjectFicha (page)", () => {
     )
   })
 
+  it("switches to Actividades and Finanzas from the origin links in Documentos (D6)", async () => {
+    const user = userEvent.setup()
+    const soporte = (over: Record<string, unknown>) => ({
+      tipo: "archivo",
+      tipo_mime: null,
+      tamano_bytes: 100,
+      gasto_estado: null,
+      gasto_supera: false,
+      url_externa: null,
+      subido_por: "Ana Pérez",
+      subido_por_id: "u1",
+      created_at: "2026-10-08T12:00:00.000Z",
+      ...over,
+    })
+    mockFichaAndAudit(
+      { historial: [] },
+      200,
+      PROYECTO,
+      KPIS_PANEL,
+      {},
+      [
+        soporte({
+          id: "s1",
+          nombre: "acta.pdf",
+          origen: "avance",
+          origen_id: "av-1",
+          vinculo: "1.3-E1 · Acta",
+          actividad: { id: "a1", codigo: "1.3", nombre: "Acompañamiento" },
+          entregable: { codigo: "1.3-E1", descripcion: "Acta" },
+        }),
+        soporte({
+          id: "s2",
+          nombre: "factura.pdf",
+          origen: "gasto",
+          origen_id: "g-1",
+          vinculo: "Gasto FV-1 · Material",
+          gasto: { numero_documento: "FV-1", descripcion: "Material", monto: "450000.00" },
+        }),
+      ],
+    )
+
+    renderFicha()
+    await openTab("Documentos")
+    await user.click(await screen.findByRole("button", { name: "1.3 · Acompañamiento" }))
+    expect(await screen.findByRole("tab", { name: "Actividades" })).toHaveAttribute("aria-selected", "true")
+
+    await openTab("Documentos")
+    await user.click(await screen.findByRole("button", { name: "Gasto FV-1 · $ 450.000" }))
+    expect(await screen.findByRole("tab", { name: "Finanzas" })).toHaveAttribute("aria-selected", "true")
+  })
+
   it("mounts the execution Lista in Actividades, with the S-curve behind 'Opciones avanzadas', lazily", async () => {
     mockFichaAndAudit({ historial: [] })
     const user = userEvent.setup()
@@ -1002,6 +1053,7 @@ describe("ProjectFicha (page)", () => {
       tecnicoActividades?: unknown[]
       atencion?: unknown[]
     } = {},
+    soportes: unknown[] = [],
   ) {
     fetchMock.mockImplementation((input: unknown) => {
       if (String(input).endsWith("/audit")) {
@@ -1055,7 +1107,7 @@ describe("ProjectFicha (page)", () => {
       }
       // Soportes (v7): vacíos; su comportamiento se prueba en los tests de la pestaña Documentos.
       if (String(input).endsWith("/supports")) {
-        return Promise.resolve(jsonResponse({ soportes: [] }))
+        return Promise.resolve(jsonResponse({ soportes }))
       }
       // Curva S (Ficha de seguimiento): vacía; el gráfico se prueba aparte.
       if (String(input).endsWith("/curve")) {
@@ -1081,6 +1133,71 @@ describe("ProjectFicha (page)", () => {
       return Promise.resolve(jsonResponse({ proyecto }))
     })
   }
+
+  it("links «Ver documento» to Documentos and «Ver versiones»/«Ver solicitudes» to their segments (H7)", async () => {
+    const user = userEvent.setup()
+    mockFichaAndAudit({
+      historial: [
+        {
+          id: "h-doc",
+          created_at: "2026-10-07T13:00:00.000Z",
+          usuario_id: "u1",
+          usuario_nombre: "Ana Pérez",
+          accion: "CREAR",
+          entidad: "proyecto",
+          entidad_id: "p1",
+          campo: "documento",
+          valor_anterior: null,
+          valor_nuevo: { documento_id: "d-1", nombre: "Convenio", tipo: "archivo" },
+          lote_id: null,
+        },
+        {
+          id: "h-ver",
+          created_at: "2026-10-07T12:00:00.000Z",
+          usuario_id: "u1",
+          usuario_nombre: "Ana Pérez",
+          accion: "APROBAR",
+          entidad: "version",
+          entidad_id: "v-2",
+          campo: null,
+          valor_anterior: null,
+          valor_nuevo: { numero: 2, tipo: "MODIFICACION" },
+          lote_id: null,
+        },
+        {
+          id: "h-sol",
+          created_at: "2026-10-07T11:00:00.000Z",
+          usuario_id: "u1",
+          usuario_nombre: "Ana Pérez",
+          accion: "SOLICITAR",
+          entidad: "solicitud",
+          entidad_id: "sol-1",
+          campo: null,
+          valor_anterior: null,
+          valor_nuevo: { tipo: "TRASLADO", motivo: "Ajuste" },
+          lote_id: null,
+        },
+      ],
+    })
+
+    renderFicha()
+    await openAuditoria()
+
+    await user.click(await screen.findByRole("button", { name: "Ver versiones" }))
+    expect(screen.getByRole("tab", { name: /^Versiones del plan/ })).toHaveAttribute("aria-selected", "true")
+
+    await user.click(screen.getByRole("tab", { name: "Registro de cambios" }))
+    await user.click(await screen.findByRole("button", { name: "Ver solicitudes" }))
+    expect(screen.getByRole("tab", { name: /^Solicitudes de modificación/ })).toHaveAttribute("aria-selected", "true")
+
+    await user.click(screen.getByRole("tab", { name: "Registro de cambios" }))
+    await user.click(await screen.findByRole("button", { name: "Ver documento" }))
+    expect(await screen.findByRole("tab", { name: /^Documentos( · \d+)?$/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+    expect(await screen.findByTestId("documentos")).toBeInTheDocument()
+  })
 
   it("reads the conversion and the creation as one audited step, without raw JSON", async () => {
     mockFichaAndAudit({ historial: AUDITORIA })

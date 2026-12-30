@@ -91,6 +91,53 @@ describe("registro de cambios: sentences", () => {
     )
   })
 
+  it("classifies project document uploads and deletions with their document id (H7)", () => {
+    const subida = fila({
+      entidad: "proyecto",
+      entidad_id: "p1",
+      campo: "documento",
+      valor_nuevo: { documento_id: "doc-1", nombre: "Acta", tipo: "archivo" },
+    })
+    expect(describirEntrada(subida, ctx)).toMatchObject({
+      tipo: "otros",
+      predicado: "subió el documento «Acta».",
+      etiqueta: "Documento",
+      documentoId: "doc-1",
+    })
+    const borrado = fila({
+      accion: "ANULAR",
+      entidad: "proyecto",
+      entidad_id: "p1",
+      campo: "documento",
+      valor_anterior: { documento_id: "doc-1", nombre: "Acta", tipo: "archivo" },
+    })
+    expect(describirEntrada(borrado, ctx)).toMatchObject({
+      tipo: "anulaciones",
+      predicado: "eliminó el documento «Acta» de la lista.",
+      etiqueta: "Documento",
+      documentoId: "doc-1",
+    })
+    // Without a document id there is nothing to link to: the generic reading stays.
+    expect(
+      describirEntrada(fila({ entidad: "proyecto", campo: "documento", valor_nuevo: { nombre: "Acta" } }), ctx),
+    ).toBeNull()
+    expect(describirEntrada(fila({ accion: "ANULAR", entidad: "proyecto", campo: "documento", valor_anterior: { nombre: "Acta" } }), ctx)).toBeNull()
+  })
+
+  it("marks requests and version approvals with the Historial segment they open (H7)", () => {
+    expect(
+      describirEntrada(fila({ accion: "SOLICITAR", entidad: "solicitud", valor_nuevo: { tipo: "TRASLADO" } }), ctx)?.sub,
+    ).toBe("solicitudes")
+    expect(describirEntrada(fila({ accion: "APROBAR", entidad: "solicitud" }), ctx)?.sub).toBe("solicitudes")
+    expect(describirEntrada(fila({ accion: "RECHAZAR", entidad: "solicitud" }), ctx)?.sub).toBe("solicitudes")
+    expect(
+      describirEntrada(fila({ accion: "APROBAR", entidad: "version", valor_nuevo: { numero: 2, tipo: "MODIFICACION" } }), ctx)?.sub,
+    ).toBe("versiones")
+    expect(
+      describirEntrada(fila({ accion: "APROBAR", entidad: "version", valor_nuevo: { numero: 0, tipo: "LINEA_BASE" } }), ctx)?.sub,
+    ).toBe("versiones")
+  })
+
   it("reads a move between months with its line, months and value (EV-04 audit)", () => {
     const mover = fila({
       accion: "EDITAR",

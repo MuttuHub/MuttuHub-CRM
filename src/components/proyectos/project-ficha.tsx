@@ -183,7 +183,12 @@ function FichaContent({ proyecto, backHref }: { proyecto: ProjectListRow; backHr
           </TabsContent>
 
           <TabsContent value="documentos" className={PANEL_CLASS}>
-            <FichaDocumentos proyecto={proyecto} onVerIndicadores={() => irA("actividades")} />
+            <FichaDocumentos
+              proyecto={proyecto}
+              onVerIndicadores={() => irA("actividades")}
+              onVerActividades={() => irA("actividades")}
+              onVerFinanzas={() => irA("finanzas")}
+            />
           </TabsContent>
 
           <TabsContent value="historial" className={PANEL_CLASS}>
