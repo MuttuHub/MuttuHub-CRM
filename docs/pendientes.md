@@ -82,11 +82,11 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 |---|---|---|
 | 6.1 | Specs e2e fuera de CI: `crm-demo`, `proyectos-demo`, `change-password`, `permisos-colaborador` | `odd/tasks/e2e-proyectos-v2.md:391-395` |
 | 6.2 | Invariantes con deadlock 40P01; la suite excede el timeout sobre la copia de producción | informe §4.4 |
-| 6.3 | Correr `vitest run` completo ejecuta los tests de `prisma/` en paralelo contra la misma base y fallan (47 falsos rojos el 2026-11-30). Hoy se corren aparte con `--no-file-parallelism` | sesión 2026-11-30 |
+| 6.3 | `npm test` corría los tests de `prisma/` en paralelo contra la misma base (47 falsos rojos el 2026-11-30) | **Hecho**: `npm test` corre `src` y `scripts`, y `npm run test:db` corre los de `prisma/` de a un archivo, como el CI. Un `npx vitest run` sin ruta todavía los mezcla |
 | 6.4 | Sin asserts de geometría de la curva S | `odd/tasks/v2-projects-v6-sections.md:135` |
 | 6.5 | Verificación manual de T1, T3–T8, AJ-07 (caso de 6,7 pp), AJ-09 y AJ-10 (parte la cubre el e2e) | versión anterior de esta lista, filas 51-52 |
 | 6.6 | Borrar los clientes «sdd-invariant» de la base local | `odd/tasks/v2-ui-v6-base.md:207` |
-| 6.7 | `src/test/guard-utils.test.ts` «componentSources…» se pasa del timeout de 5 s cuando se corre la suite completa sobre `/mnt/c` (12,9 s); en CI pasa | sesión 2026-12-01 |
+| 6.7 | Pruebas que se pasaban del tiempo en local (`guard-utils.test.ts` y otras) | **Hecho**: `vitest.config.ts` sube el límite a 20 s por prueba y 60 s por preparación, y las esperas de Testing Library a 5 s. Las 42 fallas falsas del 2026-12-28 y las de 7 archivos del 2026-12-29 eran esperas agotadas con la máquina cargada |
 | 6.8 | `e2e` no es un check requerido en `main` (la protección exige `unit` y `build`): un e2e rojo puede mergear, como pasó en #260. Decidir si se marca required | **Hecho** el 2026-12-10: `e2e` es check requerido junto a `unit` y `build`, con el mismo `app_id` (15368), `strict` sigue en `false` y los admins siguen incluidos. Verificado leyendo la protección después del cambio; #268 fue el primer PR que lo exigió |
 
 ## 7. Limpieza de código
