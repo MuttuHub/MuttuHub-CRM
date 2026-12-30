@@ -655,12 +655,78 @@ describe("PATCH /api/v1/projects/:id", () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled();
   });
 
-  it("does not touch the team when the responsable changes in BORRADOR", async () => {
-    const res = await PATCH(patchRequest({ responsable_id: "user-9" }), routeContext);
+  describe("team when the responsable changes in BORRADOR (3.22)", () => {
+    beforeEach(() => {
+      mocks.txMiembroFindFirst.mockResolvedValue(null);
+      mocks.txMiembroCreate.mockResolvedValue({ id: "miembro-9", usuario_id: "user-9" });
+    });
 
-    expect(res.status).toBe(200);
-    expect(mocks.txUpdate).toHaveBeenCalled();
-    expect(mocks.txMiembroCreate).not.toHaveBeenCalled();
+    it("adds the new responsable when a manager makes the change", async () => {
+      const res = await PATCH(patchRequest({ responsable_id: "user-9" }), routeContext);
+
+      expect(res.status).toBe(200);
+      expect(mocks.txMiembroCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { proyecto_id: "pry-1", usuario_id: "user-9", agregado_por_id: "ger-1" },
+        }),
+      );
+    });
+
+    it("does not let a team member add people through the responsable: only managers grow the team", async () => {
+      authAs(coordinador);
+      vi.mocked(db.proyecto.findFirst).mockResolvedValue({ ...existente, miembros: [{ id: "m-1" }] } as never);
+
+      const res = await PATCH(patchRequest({ responsable_id: "user-9" }), routeContext);
+
+      expect(res.status).toBe(200);
+      expect(mocks.txUpdate).toHaveBeenCalled();
+      expect(mocks.txMiembroCreate).not.toHaveBeenCalled();
+    });
+
+    it("leaves the team alone when the responsable is cleared", async () => {
+      const res = await PATCH(patchRequest({ responsable_id: null }), routeContext);
+
+      expect(res.status).toBe(200);
+      expect(mocks.txMiembroCreate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a concurrent edit committed before this one took the lock (3.22)", () => {
+    const cambioAjeno = (extra: object) => mocks.txFindUniqueOrThrow.mockResolvedValueOnce({ ...existente, ...extra } as never);
+
+    it("audits the previous value read under the lock, not the one read before it", async () => {
+      cambioAjeno({ nombre: "Nombre de la otra edición" });
+
+      const res = await PATCH(patchRequest({ nombre: "CedeTextil v2" }), routeContext);
+
+      expect(res.status).toBe(200);
+      const [, rows] = vi.mocked(logChanges).mock.calls[0]!;
+      expect(rows).toEqual([
+        expect.objectContaining({
+          campo: "nombre",
+          valor_anterior: "Nombre de la otra edición",
+          valor_nuevo: "CedeTextil v2",
+        }),
+      ]);
+    });
+
+    it("audits nothing when the other edit already left the same value", async () => {
+      cambioAjeno({ nombre: "CedeTextil v2" });
+
+      const res = await PATCH(patchRequest({ nombre: "CedeTextil v2" }), routeContext);
+
+      expect(res.status).toBe(200);
+      expect(vi.mocked(logChanges)).not.toHaveBeenCalled();
+    });
+
+    it("rejects a date that is out of range against the dates the other edit saved, and writes nothing", async () => {
+      cambioAjeno({ fecha_inicio: new Date("2027-03-01T00:00:00.000Z"), fecha_fin: new Date("2027-06-30T00:00:00.000Z") });
+
+      const res = await PATCH(patchRequest({ fecha_fin: "2027-02-15" }), routeContext);
+
+      expect(res.status).toBe(400);
+      expect(mocks.txUpdate).not.toHaveBeenCalled();
+    });
   });
 
   it("audits a responsable change against the stored column", async () => {
