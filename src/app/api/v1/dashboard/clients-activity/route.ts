@@ -8,12 +8,16 @@
 // estructural. `responsable_id` (scope "all" filtra; "own" se ignora) y
 // `tipo_cliente` filtran el conjunto de clientes (ver src/lib/dashboard.ts).
 //
-// - `sin_gestion`: clientes SIN entrada de bitácora dentro de los últimos
+// - `sin_gestion`: clientes SIN gestión dentro de los últimos
 //   `dias_sin_gestion` días (1-90, default 14; inválido → 400
-//   VALIDATION_ERROR). Un cliente sin NINGUNA entrada también califica.
-//   `ultima_gestion` = fecha de la última BitacoraEntrada (modelo inmutable,
-//   sin deleted_at) o null. Lista hasta 25, ordenada de la gestión más
-//   antigua a la más reciente (sin gestión = más urgente).
+//   VALIDATION_ERROR). Un cliente sin NINGUNA gestión también califica.
+//   `ultima_gestion` = lo más reciente entre la última BitacoraEntrada, el
+//   cierre de la última tarea completada y el último cambio de una
+//   oportunidad (crearla cuenta; no hay historial de estados), o null.
+//   Es más amplia que «último contacto» (src/lib/api/sin-gestion.ts), que
+//   mira solo la bitácora y alimenta la lista de Clientes y la alerta V8.
+//   Lista hasta 25, ordenada de la gestión más antigua a la más reciente
+//   (sin gestión = más urgente).
 // - `distribucion`: conteos sobre TODO el alcance (no solo sin_gestion).
 // - `actividad_por_responsable`: gestiones (bitácora en rango) y
 //   tareas_count (Tarea no borrada, en rango) por responsable de los clientes
@@ -41,6 +45,13 @@ const MAX_SIN_GESTION = 25;
 
 /** Milisegundos por día para el corte "sin gestión en los últimos X días". */
 const MS_DIA = 24 * 60 * 60 * 1000;
+
+function masReciente(...fechas: (Date | undefined)[]): Date | null {
+  return fechas.reduce<Date | null>(
+    (ultima, fecha) => (fecha && (ultima === null || fecha > ultima) ? fecha : ultima),
+    null,
+  );
+}
 
 export const GET = withApiErrorHandling(
   "dashboard/clients-activity",
@@ -85,6 +96,18 @@ export const GET = withApiErrorHandling(
             take: 1,
             select: { created_at: true },
           },
+          tareas: {
+            where: { deleted_at: null, estado: "COMPLETADA" },
+            orderBy: [{ completed_at: { sort: "desc", nulls: "last" } }, { updated_at: "desc" }],
+            take: 1,
+            select: { completed_at: true, updated_at: true },
+          },
+          oportunidades: {
+            where: { deleted_at: null },
+            orderBy: { updated_at: "desc" },
+            take: 1,
+            select: { updated_at: true },
+          },
         },
       }),
       db.bitacoraEntrada.findMany({
@@ -118,10 +141,15 @@ export const GET = withApiErrorHandling(
       estado: c.estado,
       prioridad: c.prioridad,
       responsable_nombre: c.responsable.nombre,
-      ultima_gestion: c.bitacora[0]?.created_at ?? null,
+      ultima_gestion: masReciente(
+        c.bitacora[0]?.created_at,
+        // A task created already completed has no completed_at.
+        c.tareas[0]?.completed_at ?? c.tareas[0]?.updated_at,
+        c.oportunidades[0]?.updated_at,
+      ),
     }));
 
-    // ── Sin gestión (sin bitácora en los últimos `dias` días, o ninguna) ──
+    // ── Sin gestión (sin gestión en los últimos `dias` días, o ninguna) ──
     const sinGestion = conUltima
       .filter(
         (c) => c.ultima_gestion === null || c.ultima_gestion.getTime() < corte.getTime(),
