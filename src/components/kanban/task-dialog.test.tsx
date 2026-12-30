@@ -170,13 +170,25 @@ describe("TaskDialog — PR 4 UI gate (puede_editar)", () => {
     expect(screen.queryByRole("button", { name: /Eliminar tarea/ })).not.toBeInTheDocument()
   })
 
-  it("with puede_editar=false: hides the write-only sub-entity sections", () => {
+  it("with puede_editar=false: shows subtasks, comments and attachments to read, without any write control", () => {
     taskQuery.data = makeTask({ puede_editar: false })
+    subtareasQuery.data = [{ id: "s1", titulo: "Pedir firma", completada: false, tarea_id: "t1" }]
+    comentariosQuery.data = [
+      { id: "c1", autor_id: "u1", autor_nombre: "Ana Pérez", texto: "Falta el anexo", created_at: "2026-08-02T15:00:00.000Z" },
+    ]
+    adjuntosQuery.data = [{ id: "a1", nombre: "contrato.pdf", tamano_bytes: 2048, created_at: "2026-08-02T15:00:00.000Z" }]
     renderDialog("t1")
 
-    expect(screen.queryByRole("heading", { name: /^Subtareas$/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: /^Comentarios$/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: /^Adjuntos$/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: /^Subtareas$/ })).toBeInTheDocument()
+    const casilla = screen.getByRole("checkbox", { name: "Pedir firma" })
+    expect(casilla.hasAttribute("data-disabled") || casilla.getAttribute("aria-disabled") === "true").toBe(true)
+    expect(screen.getByText("Falta el anexo")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Descargar contrato.pdf" })).toBeEnabled()
+
+    expect(screen.queryByPlaceholderText("Nueva subtarea…")).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText("Escribe un comentario…")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Agregar|Comentar|Subir archivo|Eliminar/ })).not.toBeInTheDocument()
+    expect(document.querySelector("input[type='file']")).toBeNull()
   })
 
   it("with puede_editar=false: still shows the task body so the user can READ it", async () => {

@@ -1,6 +1,6 @@
 // GET /api/v1/tasks/:id — task detail: TaskItem + immutable comment thread
-//   (ascending). Read scope mirrors the list; 404 for missing/deleted/out of
-//   scope.
+//   (ascending). Every role reads any task, like the list; 404 for
+//   missing/deleted.
 // PATCH /api/v1/tasks/:id — partial update of any editable field (same
 //   validation as POST; nullable fields accept null to clear them).
 // DELETE /api/v1/tasks/:id — soft delete (deleted_at = now), 204.
@@ -23,7 +23,7 @@ import {
 import {
   checkOportunidadClienteConsistency,
   getTaskForWrite,
-  loadTaskScoped,
+  loadTaskForRead,
   parseDate,
   TASK_SELECT,
   toTaskItem,
@@ -56,7 +56,7 @@ export const GET = withApiErrorHandling(
     if (!auth.ok) return auth.response;
     const { id } = await ctx.params;
 
-    const tarea = await loadTaskScoped(id, auth.usuario);
+    const tarea = await loadTaskForRead(id);
     if (!tarea) {
       return apiError("La tarea no existe.", 404, "NOT_FOUND");
     }

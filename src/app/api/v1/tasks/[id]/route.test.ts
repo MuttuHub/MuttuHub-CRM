@@ -107,9 +107,22 @@ afterEach(() => {
 });
 
 describe("GET /api/v1/tasks/:id", () => {
-  it("returns 404 for a COLABORADOR who is not the task's responsable (out of read scope)", async () => {
+  it("looks the task up without a responsable filter: a COLABORADOR reads any task, read-only", async () => {
     authAs(colaborador);
-    vi.mocked(db.tarea.findFirst).mockResolvedValue(null); // scoped query excludes it
+    vi.mocked(db.tarea.findFirst).mockResolvedValue({ id: "task-1", responsable_id: "other-user", cliente: null } as never);
+    vi.mocked(db.tarea.findUnique).mockResolvedValue(taskRow({ responsable_id: "other-user" }) as never);
+    vi.mocked(db.comentarioTarea.findMany).mockResolvedValue([]);
+
+    const res = await GET(new Request("http://localhost/api/v1/tasks/task-1"), routeContext);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(db.tarea.findFirst).mock.calls[0][0]!.where).toEqual({ id: "task-1", deleted_at: null });
+    expect((await res.json()).task).toMatchObject({ id: "task-1", puede_editar: false });
+  });
+
+  it("returns 404 for a missing or deleted task", async () => {
+    authAs(colaborador);
+    vi.mocked(db.tarea.findFirst).mockResolvedValue(null);
 
     const res = await GET(new Request("http://localhost/api/v1/tasks/task-1"), routeContext);
 

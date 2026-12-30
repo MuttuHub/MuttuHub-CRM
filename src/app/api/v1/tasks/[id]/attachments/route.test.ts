@@ -123,7 +123,39 @@ afterEach(() => {
 });
 
 describe("GET /api/v1/tasks/:id/attachments", () => {
-  it("returns 404 for a COLABORADOR who is not the task's responsable (out of read scope)", async () => {
+  it("looks the task up without a responsable filter: a COLABORADOR reads any task, read-only", async () => {
+    authAs(colaborador);
+    vi.mocked(db.tarea.findFirst).mockResolvedValue({ id: "task-1", responsable_id: "other-user", cliente: null } as never);
+    vi.mocked(db.adjuntoTarea.findMany).mockResolvedValue([]);
+
+    const res = await GET(new Request("http://localhost/api/v1/tasks/task-1/attachments"), routeContext);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(db.tarea.findFirst).mock.calls[0][0]!.where).toEqual({ id: "task-1", deleted_at: null });
+    // Someone else's task: files linked to a restricted document (Legal, …) are not even listed.
+    expect(vi.mocked(db.adjuntoTarea.findMany).mock.calls[0][0]!.where).toEqual({
+      tarea_id: "task-1",
+      OR: [{ documento_id: null }, { documento: { categoria: { notIn: expect.arrayContaining(["Legal"]) } } }],
+    });
+  });
+
+  it("lists every attachment to who may edit the task and to who may read restricted documents", async () => {
+    vi.mocked(db.adjuntoTarea.findMany).mockResolvedValue([]);
+    const casos = [
+      { usuario: colaborador, tarea: { id: "task-1", responsable_id: "colab-1", cliente: null } },
+      { usuario: colaborador, tarea: { id: "task-1", responsable_id: "other-user", cliente: { responsable_id: "colab-1" } } },
+      { usuario: gerencia, tarea: { id: "task-1", responsable_id: "other-user", cliente: null } },
+    ];
+    for (const { usuario, tarea } of casos) {
+      authAs(usuario);
+      vi.mocked(db.tarea.findFirst).mockResolvedValue(tarea as never);
+      const res = await GET(new Request("http://localhost/api/v1/tasks/task-1/attachments"), routeContext);
+      expect(res.status).toBe(200);
+      expect(vi.mocked(db.adjuntoTarea.findMany).mock.lastCall![0]!.where).toEqual({ tarea_id: "task-1" });
+    }
+  });
+
+  it("returns 404 for a missing or deleted task", async () => {
     authAs(colaborador);
     vi.mocked(db.tarea.findFirst).mockResolvedValue(null);
 
@@ -135,7 +167,7 @@ describe("GET /api/v1/tasks/:id/attachments", () => {
 
   it("returns the attachments for a COLABORADOR who is the responsable", async () => {
     authAs(colaborador);
-    vi.mocked(db.tarea.findFirst).mockResolvedValue({ id: "task-1" } as never);
+    vi.mocked(db.tarea.findFirst).mockResolvedValue({ id: "task-1", responsable_id: "colab-1", cliente: null } as never);
     vi.mocked(db.adjuntoTarea.findMany).mockResolvedValue([
       { id: "a-1", nombre: "informe.pdf", tamano_bytes: 3, created_at: new Date("2026-01-01") },
     ] as never);

@@ -71,10 +71,10 @@ test("COLABORADOR sees every kanban card but no write controls on a foreign task
       dialog.getByRole("heading", { name: /Editar tarea/ }),
     ).toBeVisible();
 
-    // Spec: every editable field MUST be `disabled` and the write-only
-    // sub-entity sections (Subtareas / Comentarios / Adjuntos) MUST NOT
-    // render. The destructive "Zona de peligro" + its Eliminar tarea
-    // button MUST NOT render either.
+    // Every editable field MUST be `disabled`. Subtareas, Comentarios and
+    // Adjuntos show to read, without their write controls. The destructive
+    // "Zona de peligro" + its Eliminar tarea button MUST NOT render.
+    await expect(dialog.getByLabel(/Título/)).toHaveValue(TITULO_FOREIGN);
     await expect(dialog.getByLabel(/Título/)).toBeDisabled();
     await expect(dialog.getByLabel(/Descripción/)).toBeDisabled();
     await expect(
@@ -89,15 +89,11 @@ test("COLABORADOR sees every kanban card but no write controls on a foreign task
     await expect(
       dialog.getByRole("button", { name: /Guardar cambios/ }),
     ).toHaveCount(0);
-    // The Subtask/Comment/Attachment sections are also write paths.
+    for (const seccion of [/^Subtareas$/, /^Comentarios$/, /^Adjuntos$/]) {
+      await expect(dialog.getByRole("heading", { name: seccion })).toBeVisible();
+    }
     await expect(
-      dialog.getByRole("heading", { name: /^Subtareas$/ }),
-    ).toHaveCount(0);
-    await expect(
-      dialog.getByRole("heading", { name: /^Comentarios$/ }),
-    ).toHaveCount(0);
-    await expect(
-      dialog.getByRole("heading", { name: /^Adjuntos$/ }),
+      dialog.getByRole("button", { name: /^(Agregar|Comentar|Subir archivo|Eliminar)/ }),
     ).toHaveCount(0);
 
     // Close the dialog so the rest of the spec can issue the request.

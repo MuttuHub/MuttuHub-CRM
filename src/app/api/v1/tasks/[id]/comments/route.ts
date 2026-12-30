@@ -1,6 +1,6 @@
 // GET /api/v1/tasks/:id/comments — the task's comment thread (ascending).
-//   Read scope mirrors the task detail GET (loadTaskScoped): 404 for
-//   missing/deleted/out-of-scope tasks, no separate write check.
+//   Same read access as the task detail GET (loadTaskForRead): every role
+//   reads any task; 404 for missing/deleted ones.
 // POST /api/v1/tasks/:id/comments — append a comment to the task thread.
 // The thread is IMMUTABLE by design: ComentarioTarea has no updated_at nor
 // deleted_at in the schema, and once posted a comment can never be edited or
@@ -17,7 +17,7 @@ import { db } from "@/lib/db";
 import { apiError, parseJsonBody } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
-import { getTaskForWrite, loadTaskScoped, zodError } from "@/lib/api/crm";
+import { getTaskForWrite, loadTaskForRead, zodError } from "@/lib/api/crm";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ export const GET = withApiErrorHandling(
     if (!auth.ok) return auth.response;
     const { id } = await ctx.params;
 
-    const tarea = await loadTaskScoped(id, auth.usuario);
+    const tarea = await loadTaskForRead(id);
     if (!tarea) {
       return apiError("La tarea no existe.", 404, "NOT_FOUND");
     }
