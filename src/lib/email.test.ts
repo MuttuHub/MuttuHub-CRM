@@ -97,6 +97,12 @@ describe("V8 digest sections and rule e-mails", () => {
     expect(buildDailyHtml("Ana", buckets)).not.toContain("Compromisos que vencen en");
   });
 
+  it("dates the last contact on its Bogotá day, also when it was logged in the evening", () => {
+    // 8 p. m. of November 20th in Bogotá: already the 21st in UTC.
+    const deNoche = { ...cliente, ultimo_contacto: new Date("2025-11-21T01:00:00.000Z") };
+    expect(buildDailyHtml("Ana", buckets, { sinContacto: { dias: 30, items: [deNoche] } })).toContain("Último contacto: 20 nov 2025");
+  });
+
   it("adds a reminders section and a clients-without-contact section, escaped", () => {
     const html = buildDailyHtml("Ana", buckets, {
       recordatorios: { dias: 2, items: [tarea] },

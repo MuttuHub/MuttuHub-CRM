@@ -135,7 +135,7 @@ registry.registerPath({
   summary: "Cara 'Gestión de Tareas' del dashboard",
   description:
     `${DASHBOARD_SCOPE_NOTE} \`desde\`/\`hasta\` filtran por \`Tarea.fecha_entrega\` (solo tareas sin borrar). ` +
-    "'Cumplida (a tiempo)' = COMPLETADA con updated_at <= fecha_entrega (una COMPLETADA sin fecha_entrega cuenta " +
+    "'Cumplida (a tiempo)' = COMPLETADA cerrada a más tardar el día de su entrega, en Bogotá (una COMPLETADA sin fecha_entrega cuenta " +
     "como completada pero no como cumplida). `vencidas` = tareas abiertas con fecha_entrega antes de hoy — " +
     "SIEMPRE calculado sobre 'ahora', independiente del rango desde/hasta (misma regla del motor de alertas); " +
     "la lista devuelve máximo 20, ordenada ascendente por fecha_entrega. `por_columna` excluye CANCELADA " +

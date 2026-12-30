@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cerradaATiempo, entregaDeHoy, esVencida } from "./entrega"
+import { cerradaATiempo, entregaDeHoy, esDeHoy, esVencida } from "./entrega"
 
 const ENTREGA = "2026-12-30T00:00:00.000Z"
 /** A Bogotá wall-clock time. */
@@ -30,6 +30,16 @@ describe("esVencida", () => {
     expect(esVencida(null)).toBe(false)
     expect(esVencida(undefined)).toBe(false)
     expect(esVencida("no es fecha")).toBe(false)
+  })
+})
+
+describe("esDeHoy", () => {
+  it("is true during the whole delivery day in Bogotá and on no other day", () => {
+    expect(esDeHoy(ENTREGA, bogota("2026-12-29T20:00"))).toBe(false)
+    expect(esDeHoy(ENTREGA, bogota("2026-12-30T00:01"))).toBe(true)
+    expect(esDeHoy(ENTREGA, bogota("2026-12-30T23:59"))).toBe(true)
+    expect(esDeHoy(ENTREGA, bogota("2026-12-31T00:01"))).toBe(false)
+    expect(esDeHoy(null)).toBe(false)
   })
 })
 
