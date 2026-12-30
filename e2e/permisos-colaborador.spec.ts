@@ -19,10 +19,8 @@ import { expect, test } from "@playwright/test";
 //   responsable, not the linked client's responsable) — canEditTask
 //   returns false, puede_editar is false on the row.
 //
-// CI only: this spec runs against the running dev server
-// (playwright.config.ts has no `webServer` block). Do not run it
-// locally without `pnpm dev` first; the brief explicitly defers E2E
-// to CI for this slice.
+// Runs in CI (playwright.ci.config.ts) against the production build and the
+// seeded local Supabase. It writes nothing: its only PATCH is rejected.
 
 const COLABORADOR_EMAIL = "colaborador@demo.muttuhub.local";
 const COLABORADOR_PASSWORD = "MuttuDemo2026!";
@@ -32,7 +30,6 @@ test.describe.configure({ mode: "serial" });
 
 test("COLABORADOR sees every kanban card but no write controls on a foreign task", async ({
   page,
-  request,
 }) => {
   await test.step("1. Login as COLABORADOR", async () => {
     await page.goto("/login?next=%2Ftablero");
@@ -56,7 +53,8 @@ test("COLABORADOR sees every kanban card but no write controls on a foreign task
     // verifies in jsdom; the e2e proves the same shape reaches the DOM
     // that a real user gets.
     await expect(card).toHaveAttribute("data-dnd-disabled", "true");
-    await expect(card).toHaveAttribute("aria-disabled", "true");
+    // The card can still be opened: nothing around its button says disabled.
+    await expect(card).not.toHaveAttribute("aria-disabled", "true");
   });
 
   await test.step("3. Opening the card shows a read-only dialog with no destructive controls", async () => {
@@ -103,7 +101,7 @@ test("COLABORADOR sees every kanban card but no write controls on a foreign task
     ).toHaveCount(0);
 
     // Close the dialog so the rest of the spec can issue the request.
-    await dialog.getByRole("button", { name: /Cerrar|Cancelar/ }).click();
+    await dialog.getByRole("button", { name: "Cerrar" }).first().click();
     await expect(dialog).toHaveCount(0);
   });
 
@@ -111,7 +109,7 @@ test("COLABORADOR sees every kanban card but no write controls on a foreign task
     // Find the foreign task id by listing tasks (the kanban fetched it
     // already; a fresh list call mirrors what the UI sees and gives us
     // the id without scraping the DOM).
-    const list = await request.get("/api/v1/tasks?limit=100");
+    const list = await page.request.get("/api/v1/tasks?limit=100");
     expect(list.ok()).toBeTruthy();
     const body = (await list.json()) as {
       items: Array<{ id: string; titulo: string; puede_editar: boolean }>;
@@ -126,7 +124,7 @@ test("COLABORADOR sees every kanban card but no write controls on a foreign task
 
     // Now the actual server-authority proof: PATCH the foreign task
     // anyway. The server is the authority — a UI gate is not enough.
-    const patch = await request.patch(`/api/v1/tasks/${target!.id}`, {
+    const patch = await page.request.patch(`/api/v1/tasks/${target!.id}`, {
       data: { titulo: "Spoof attempt from e2e" },
     });
     expect(patch.status()).toBe(403);
