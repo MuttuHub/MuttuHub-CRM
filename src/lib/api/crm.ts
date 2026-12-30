@@ -4,8 +4,9 @@
 //
 // v1 PRAGMATIC permission model (no team/area table exists yet):
 //   - ADMINISTRADOR / GERENCIA / COORDINADOR: full read + write everywhere.
-//   - COLABORADOR: reads only clients/tasks where they are the responsable
-//     (list, detail); writes only on records where they are the responsable.
+//   - COLABORADOR: reads any client and any task (list, detail); writes only
+//     on records where they are the responsable, plus the tasks of their own
+//     clients.
 
 import type { EstadoOportunidad, EstadoTarea, FaseOportunidad, Prisma, Tarea, Usuario } from "@prisma/client";
 import { z } from "zod";

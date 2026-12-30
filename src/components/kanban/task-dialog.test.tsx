@@ -2,11 +2,10 @@
 //
 // When the opened task carries `puede_editar: false`, the form must be
 // fully read-only: every input/textarea/select disabled, the "Guardar
-// cambios" submit button not rendered, and the write-only sub-entity
-// sections (Subtareas / Comentarios / Adjuntos) and the destructive
-// "Zona de peligro" all hidden. The task body itself must still render
-// (a COLABORADOR needs to be able to READ the foreign task — see
-// global-task-board spec scenarios).
+// cambios" submit button not rendered, and the destructive "Zona de
+// peligro" hidden. The task body, Subtareas, Comentarios and Adjuntos must
+// still render, without write controls (a COLABORADOR needs to be able to
+// READ the foreign task — see global-task-board spec scenarios).
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
