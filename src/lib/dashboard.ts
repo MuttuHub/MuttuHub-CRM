@@ -17,6 +17,10 @@ import type { Prisma, TipoCliente, Usuario } from "@prisma/client";
 import { apiError } from "@/lib/api/errors";
 import { endOfDay } from "@/lib/api/crm";
 import { ENUM_VALUES } from "@/lib/catalogs";
+import { inicioDiaBogota } from "@/lib/reportes/semana";
+
+/** Bogotá has no daylight saving: every day lasts 24 hours. */
+const MS_DIA = 24 * 60 * 60 * 1000;
 
 export type DashboardScope = "own" | "all";
 
@@ -69,13 +73,28 @@ export function parseDashboardFilters(
   };
 }
 
-/** Rango de fechas inclusivo para campos DateTime (desde a fin de `hasta`). */
+/**
+ * Rango inclusivo para días calendario guardados a medianoche UTC (`fecha_entrega`): el día se compara en UTC.
+ * Para instantes (`created_at`) va `rangoDeInstantes`.
+ */
 export function rangoDeFechas(
   filters: DashboardFilters,
 ): Prisma.DateTimeFilter | undefined {
   const gte = filters.desde ? new Date(filters.desde) : undefined;
   const lte = filters.hasta ? endOfDay(new Date(filters.hasta)) : undefined;
   return gte || lte ? { ...(gte && { gte }), ...(lte && { lte }) } : undefined;
+}
+
+/**
+ * Rango para instantes (`created_at`): los días `desde` y `hasta` son de Bogotá, completos. Algo creado a las
+ * 8 p. m. en Bogotá ya es el día siguiente en UTC, pero pertenece a su día de Bogotá.
+ */
+export function rangoDeInstantes(
+  filters: DashboardFilters,
+): Prisma.DateTimeFilter | undefined {
+  const gte = filters.desde ? inicioDiaBogota(filters.desde) : undefined;
+  const lt = filters.hasta ? new Date(inicioDiaBogota(filters.hasta).getTime() + MS_DIA) : undefined;
+  return gte || lt ? { ...(gte && { gte }), ...(lt && { lt }) } : undefined;
 }
 
 /** Rango de fechas inclusivo para campos DateTime anulables (ej. fecha_entrega). */

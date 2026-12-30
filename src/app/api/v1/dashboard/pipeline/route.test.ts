@@ -116,16 +116,18 @@ describe("GET /api/v1/dashboard/pipeline", () => {
     expect(where.created_at).toBeUndefined();
   });
 
-  it("applies desde/hasta as an inclusive created_at range", async () => {
+  it("applies desde/hasta as whole Bogotá days over created_at", async () => {
     mockAuth(coordinador);
     vi.mocked(db.oportunidad.findMany).mockResolvedValue([]);
 
     await GET(get("?desde=2026-01-01&hasta=2026-01-31"));
 
     const where = vi.mocked(db.oportunidad.findMany).mock.calls[0]![0]!.where as Record<string, unknown>;
-    const createdAt = where.created_at as { gte: Date; lte: Date };
-    expect(createdAt.gte).toBeInstanceOf(Date);
-    expect(createdAt.lte).toBeInstanceOf(Date);
+    // 8 p. m. of January 31st in Bogotá is already February 1st in UTC and still belongs to the range.
+    expect(where.created_at).toEqual({
+      gte: new Date("2026-01-01T05:00:00.000Z"),
+      lt: new Date("2026-02-01T05:00:00.000Z"),
+    });
   });
 
   it("computes embudo, top_clientes and comparativo from the active/won opportunities", async () => {

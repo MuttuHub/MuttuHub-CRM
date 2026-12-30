@@ -21,7 +21,7 @@ import { OPEN_OPPORTUNITY_STATES, OPEN_TASK_STATES, clienteFeedScope } from "@/l
 import { cargarPortafolio } from "@/lib/api/portafolio"
 import { projectListWhere } from "@/lib/api/projects"
 import { CONTACTO_DIAS_OPTIMO } from "@/lib/clientes/salud"
-import { clienteScopeWhere, parseDashboardFilters, rangoDeFechas, tareaScopeWhere } from "@/lib/dashboard"
+import { clienteScopeWhere, parseDashboardFilters, rangoDeFechas, rangoDeInstantes, tareaScopeWhere } from "@/lib/dashboard"
 import { hasCommercialAccess } from "@/lib/permissions"
 import { fromCents, sumCents, toCents } from "@/lib/proyectos/money"
 import { todayInBogota, toDayNumber } from "@/lib/proyectos/weeks"
@@ -44,7 +44,9 @@ export async function cargarReporteEtiqueta(usuario: Usuario, url: URL) {
   const parsed = parseDashboardFilters(url)
   if (!parsed.ok) return parsed
   const periodo = { desde: parsed.filters.desde ?? null, hasta: parsed.filters.hasta ?? null }
+  // Deliveries are calendar days stored at UTC midnight; bitácora entries are instants of a Bogotá day.
   const rango = rangoDeFechas({ desde: parsed.filters.desde, hasta: parsed.filters.hasta })
+  const rangoBitacora = rangoDeInstantes({ desde: parsed.filters.desde, hasta: parsed.filters.hasta })
   const hoy = todayInBogota()
   const corte = periodo.hasta !== null && periodo.hasta < hoy ? periodo.hasta : hoy
   const comercial = hasCommercialAccess(usuario)
@@ -97,7 +99,7 @@ export async function cargarReporteEtiqueta(usuario: Usuario, url: URL) {
         })
       : Promise.resolve(null),
     db.bitacoraEntrada.findMany({
-      where: { OR: deLaEtiqueta, ...(rango && { created_at: rango }) },
+      where: { OR: deLaEtiqueta, ...(rangoBitacora && { created_at: rangoBitacora }) },
       orderBy: { created_at: "desc" },
       take: BITACORA_MAX,
       select: {

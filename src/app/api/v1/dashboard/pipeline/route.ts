@@ -23,7 +23,7 @@ import { requireApiUser } from "@/lib/supabase/server";
 import {
   clienteScopeWhere,
   parseDashboardFilters,
-  rangoDeFechas,
+  rangoDeInstantes,
 } from "@/lib/dashboard";
 import { hasCommercialAccess } from "@/lib/permissions";
 
@@ -72,7 +72,7 @@ export const GET = withApiErrorHandling(
     }
 
     const clienteWhere = clienteScopeWhere(scope, auth.usuario, filters);
-    const rango = rangoDeFechas(filters);
+    const rango = rangoDeInstantes(filters);
 
     const oportunidades = await db.oportunidad.findMany({
       where: {
