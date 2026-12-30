@@ -64,7 +64,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 | 4.1 | C1b: reskin de Aliados (lista y detalle) | `odd/tasks/v7-alignment.md:21` |
 | 4.2 | V8: avisos del verificador (a)–(f). La regla 2 («30 días sin contacto») queda **encendida** en producción (decidido) | `odd/tasks/producto-pendientes-2026-11.md:98-104` |
 | 4.3 | V5: los renombres del catálogo de municipios no se propagan a los clientes; avisos A1–A4 | `odd/tasks/producto-pendientes-2026-11.md:143-150` |
-| 4.4 | `aria-disabled` en la tarjeta del kanban (bloquea el e2e `permisos-colaborador`) | `src/components/kanban/task-card.tsx:271` |
+| 4.4 | `aria-disabled` en la tarjeta del kanban | **Hecho**: quien no puede editar una tarea ya la puede abrir con teclado y lector de pantalla, y ver su detalle, subtareas, comentarios y adjuntos en solo lectura (decisión del 2026-12-30; los adjuntos de documentos restringidos no se listan en tareas ajenas); si la tarea no carga, avisa en vez de mostrar un formulario vacío; el contenedor que no se arrastra deja de anunciarse como botón deshabilitado, y el e2e `permisos-colaborador` entra al CI |
 | 4.5 | Backlog de UX de la reunión 2026-10-28 | `docs/archive/pendientes/mejoras-ux-reunion-2026-10-28.md` |
 | 4.6 | Fecha de entrega de las tareas: se mostraba el día anterior (Clientes, kanban, tableros, impresos y notificaciones) y «vencida» tenía tres reglas distintas | **Hecho** (#287, `9fbe1593`): `fecha_entrega` es un día calendario guardado a medianoche UTC y ahora se muestra así. Una sola regla en `src/lib/entrega.ts`: la tarea vence al terminar su día de entrega en Bogotá. La usan kanban, Clientes, el filtro «vencidas», la campana, los avisos, el reporte y el tablero de tareas. El cumplimiento por persona ya cuenta como cumplida la tarea cerrada el mismo día de su entrega |
 | 4.7 | «Nunca gestionado» en Actividad de clientes solo miraba la bitácora. Felipe, 2026-12-29: «que la pestaña también cuente las tareas completadas y los movimientos de oportunidades» | **Hecho** (#286, `9f9347cf`, en producción el 2026-12-30) |
@@ -80,7 +80,7 @@ Detalle de cada respuesta: `docs/informe-pendientes-2026-11-27.md` §7.
 
 | # | Qué | Origen |
 |---|---|---|
-| 6.1 | Specs e2e fuera de CI: `crm-demo`, `proyectos-demo`, `change-password`, `permisos-colaborador` | `odd/tasks/e2e-proyectos-v2.md:391-395` |
+| 6.1 | Specs e2e fuera de CI: `crm-demo`, `proyectos-demo`, `change-password` | `odd/tasks/e2e-proyectos-v2.md:391-395` |
 | 6.2 | Invariantes con deadlock 40P01; la suite excede el timeout sobre la copia de producción | informe §4.4 |
 | 6.3 | Correr `vitest run` completo ejecuta los tests de `prisma/` en paralelo contra la misma base y fallan (47 falsos rojos el 2026-11-30). Hoy se corren aparte con `--no-file-parallelism` | sesión 2026-11-30 |
 | 6.4 | Sin asserts de geometría de la curva S | `odd/tasks/v2-projects-v6-sections.md:135` |

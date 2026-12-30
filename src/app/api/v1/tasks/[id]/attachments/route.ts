@@ -17,7 +17,9 @@
 // AdjuntoTarea. La URL de descarga es un signedUrl de 60 s.
 // Sin Supabase configurado → 500: storage no puede funcionar sin credenciales.
 // Storage failure → 500 envelope, nunca crash.
-// Escope = mismo permiso que el PATCH de la tarea (getTaskForWrite).
+// Escope del POST = mismo permiso que el PATCH de la tarea (getTaskForWrite).
+// GET: cualquier rol lee los adjuntos de cualquier tarea (loadTaskForRead). A quien no puede editarla ni leer
+// documentos restringidos no se le listan los adjuntos vinculados a un documento de categoría restringida.
 
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
@@ -27,8 +29,9 @@ import { apiError, parseJsonBody } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { isSupabaseConfigured, requireApiUser } from "@/lib/supabase/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
-import { getTaskForWrite, loadTaskScoped } from "@/lib/api/crm";
+import { getTaskForWrite, loadTaskForRead } from "@/lib/api/crm";
 import { loadDocCategories } from "@/lib/api/documents";
+import { canEditTask, canReadRestrictedDocs } from "@/lib/permissions";
 import {
   MAX_FILE_BYTES,
   MAX_FILE_MB,
@@ -250,12 +253,27 @@ export const GET = withApiErrorHandling(
     if (!auth.ok) return auth.response;
     const { id } = await ctx.params;
 
-    const tarea = await loadTaskScoped(id, auth.usuario);
+    const tarea = await loadTaskForRead(id);
     if (!tarea) {
       return apiError("La tarea no existe.", 404, "NOT_FOUND");
     }
+    const puedeEditar = canEditTask(
+      { responsable_id: tarea.responsable_id, cliente_responsable_id: tarea.cliente?.responsable_id ?? null },
+      { id: auth.usuario.id, rol: auth.usuario.rol },
+    );
+    // Even the name of a restricted document stays private on someone else's task. The filter ignores the document's
+    // deleted_at on purpose: the download gate does not cover a deleted document, so its attachment id stays hidden.
+    const soloVisibles =
+      puedeEditar || canReadRestrictedDocs(auth.usuario.rol)
+        ? {}
+        : {
+            OR: [
+              { documento_id: null },
+              { documento: { categoria: { notIn: (await loadDocCategories()).restringidas } } },
+            ],
+          };
     const adjuntos = await db.adjuntoTarea.findMany({
-      where: { tarea_id: id },
+      where: { tarea_id: id, ...soloVisibles },
       orderBy: { created_at: "desc" },
       select: { id: true, nombre: true, tamano_bytes: true, created_at: true },
     });

@@ -90,8 +90,7 @@ Corren antes que la v2 (orden por ruta) y no tocan datos que la v2 use.
   Historial, que abre en «Registro de cambios»); los chips de semáforo del encabezado no salen en Resumen y sí en
   las demás pestañas; en el Tablero el código se busca en la fila de la tabla (también está en `<option>`s
   ocultos); el paso de capturas cerraba la única página antes del paso 6.
-- `permisos-colaborador` (fuera de CI, hallazgo de app): el contenedor arrastrable de la tarjeta
-  (`src/components/kanban/task-card.tsx`, `SortableTaskCard`) lleva `aria-disabled` cuando no se puede editar, y
-  eso marca como deshabilitado también el botón que abre la tarea en solo lectura; Playwright (y un lector de
-  pantalla) lo tratan como inactivo. Requiere decisión de producto/a11y antes de volver a CI.
+- `permisos-colaborador` (en CI desde 4.4, 2026-12-30): el contenedor de la tarjeta (`SortableTaskCard`) ya no lleva
+  `aria-disabled` ni rol de botón cuando no se puede editar, así que la tarea se abre en solo lectura con teclado y
+  lector de pantalla. El spec usa la sesión de la página (`page.request`) para comprobar el 403.
 - `crm-demo`, `proyectos-demo` (exige demo sin proyectos) y `change-password` (exige cuenta QA real) no se ejecutan en CI.

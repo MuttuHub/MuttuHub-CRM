@@ -2,7 +2,7 @@
 // NOT in the §8.2 contract (added per §5.2): the contract lists task CRUD,
 // status, comments, attachments and export, but not the subtask endpoints.
 // GET  → flat, unpaginated list [{id, titulo, completada, tarea_id}], read
-//        scoped like the task detail (loadTaskScoped).
+//        by every role, like the task detail (loadTaskForRead).
 // POST → create {titulo 1-200, completada? default false} → 201. Write
 //        permission = same as the task PATCH (getTaskForWrite).
 
@@ -12,7 +12,7 @@ import { db } from "@/lib/db";
 import { apiError, parseJsonBody } from "@/lib/api/errors";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
-import { getTaskForWrite, loadTaskScoped, zodError } from "@/lib/api/crm";
+import { getTaskForWrite, loadTaskForRead, zodError } from "@/lib/api/crm";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export const GET = withApiErrorHandling(
     if (!auth.ok) return auth.response;
     const { id } = await ctx.params;
 
-    const tarea = await loadTaskScoped(id, auth.usuario);
+    const tarea = await loadTaskForRead(id);
     if (!tarea) {
       return apiError("La tarea no existe.", 404, "NOT_FOUND");
     }

@@ -8,6 +8,7 @@
 // source right now?", and the attribute is the cheapest stable signal.
 
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SortableTaskCard, TaskCard, type CardTask } from "./task-card"
 
@@ -37,18 +38,13 @@ function renderCard(puede_editar: boolean) {
 }
 
 // The dnd-kit `useSortable` wrapper exposes itself with role="button" +
-// aria-roledescription="sortable". The card body inside is also a button
+// aria-roledescription="sortable" while it can be dragged. The card body inside is also a button
 // (clickable to open the dialog). We want the wrapper's data-dnd-disabled,
 // not the inner card.
 function wrapperOf(titulo: string): HTMLElement {
-  const titleEl = screen.getByText(titulo)
-  // The wrapper is the closest button ancestor with aria-roledescription.
-  let el: HTMLElement | null = titleEl as HTMLElement
-  while (el) {
-    if (el.getAttribute("aria-roledescription") === "sortable") return el
-    el = el.parentElement
-  }
-  throw new Error("Could not find the dnd-kit wrapper for the card")
+  const wrapper = screen.getByText(titulo).closest<HTMLElement>("[data-dnd-disabled]")
+  if (!wrapper) throw new Error("Could not find the dnd-kit wrapper for the card")
+  return wrapper
 }
 
 describe("SortableTaskCard — PR 4 UI gate", () => {
@@ -62,6 +58,25 @@ describe("SortableTaskCard — PR 4 UI gate", () => {
     renderCard(true)
     const wrapper = wrapperOf(BASE_TASK.titulo)
     expect(wrapper.getAttribute("data-dnd-disabled")).toBe("false")
+  })
+
+  it("keeps the card openable for who cannot edit: nothing around its button is disabled (4.4)", async () => {
+    const onClick = vi.fn()
+    render(<SortableTaskCard task={{ ...BASE_TASK, puede_editar: false }} onClick={onClick} />)
+
+    // aria-disabled on an ancestor disables every descendant for assistive tech.
+    const abrir = screen.getByRole("button", { name: new RegExp(BASE_TASK.titulo) })
+    expect(abrir.closest("[aria-disabled=true]")).toBeNull()
+    expect(wrapperOf(BASE_TASK.titulo)).not.toHaveAttribute("tabindex")
+    await userEvent.click(abrir)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the wrapper as the keyboard drag handle for who can edit", () => {
+    renderCard(true)
+    const wrapper = wrapperOf(BASE_TASK.titulo)
+    expect(wrapper).toHaveAttribute("aria-roledescription", "sortable")
+    expect(wrapper).toHaveAttribute("tabindex", "0")
   })
 
   it("still renders the card itself (read-only — the task IS visible to the COLABORADOR)", () => {

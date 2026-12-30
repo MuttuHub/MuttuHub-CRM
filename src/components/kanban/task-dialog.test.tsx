@@ -2,13 +2,12 @@
 //
 // When the opened task carries `puede_editar: false`, the form must be
 // fully read-only: every input/textarea/select disabled, the "Guardar
-// cambios" submit button not rendered, and the write-only sub-entity
-// sections (Subtareas / Comentarios / Adjuntos) and the destructive
-// "Zona de peligro" all hidden. The task body itself must still render
-// (a COLABORADOR needs to be able to READ the foreign task — see
-// global-task-board spec scenarios).
+// cambios" submit button not rendered, and the destructive "Zona de
+// peligro" hidden. The task body, Subtareas, Comentarios and Adjuntos must
+// still render, without write controls (a COLABORADOR needs to be able to
+// READ the foreign task — see global-task-board spec scenarios).
 
-import { render, screen, act, fireEvent, waitFor } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -124,6 +123,18 @@ describe("TaskDialog — PR 4 UI gate (puede_editar)", () => {
     deleteAttachmentMutation.mutateAsync.mockResolvedValue(undefined)
   })
 
+  it("says the task could not be opened instead of showing an empty form when its detail fails to load", () => {
+    taskQuery.error = new Error("La tarea no existe.")
+    renderDialog("t1")
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No pudimos abrir esta tarea. Puede que ya no exista o que no tengas acceso.",
+    )
+    expect(screen.queryByLabelText(/Título/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Guardar cambios/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0)
+  })
+
   it("with puede_editar=false: disables every editable form field", () => {
     taskQuery.data = makeTask({ puede_editar: false })
     renderDialog("t1")
@@ -158,45 +169,47 @@ describe("TaskDialog — PR 4 UI gate (puede_editar)", () => {
     expect(screen.queryByRole("button", { name: /Eliminar tarea/ })).not.toBeInTheDocument()
   })
 
-  it("with puede_editar=false: hides the write-only sub-entity sections", () => {
+  it("with puede_editar=false: shows subtasks, comments and attachments to read, without any write control", () => {
     taskQuery.data = makeTask({ puede_editar: false })
+    subtareasQuery.data = [{ id: "s1", titulo: "Pedir firma", completada: false, tarea_id: "t1" }]
+    comentariosQuery.data = [
+      { id: "c1", autor_id: "u1", autor_nombre: "Ana Pérez", texto: "Falta el anexo", created_at: "2026-08-02T15:00:00.000Z" },
+    ]
+    adjuntosQuery.data = [{ id: "a1", nombre: "contrato.pdf", tamano_bytes: 2048, created_at: "2026-08-02T15:00:00.000Z" }]
     renderDialog("t1")
 
-    expect(screen.queryByRole("heading", { name: /^Subtareas$/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: /^Comentarios$/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: /^Adjuntos$/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: /^Subtareas$/ })).toBeInTheDocument()
+    const casilla = screen.getByRole("checkbox", { name: "Pedir firma" })
+    expect(casilla.hasAttribute("data-disabled") || casilla.getAttribute("aria-disabled") === "true").toBe(true)
+    expect(screen.getByText("Falta el anexo")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Descargar contrato.pdf" })).toBeEnabled()
+
+    expect(screen.queryByPlaceholderText("Nueva subtarea…")).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText("Escribe un comentario…")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Agregar|Comentar|Subir archivo|Eliminar/ })).not.toBeInTheDocument()
+    expect(document.querySelector("input[type='file']")).toBeNull()
   })
 
   it("with puede_editar=false: still shows the task body so the user can READ it", async () => {
-    // Start in loading state, then resolve — mirrors the production
-    // path where useTask fetches the row asynchronously. This is the
-    // only way to exercise the dialog's "taskKey changed → setForm"
-    // sync, which is keyed on the initial formKey not matching the
-    // post-fetch formKey.
-    taskQuery.data = null
+    // Start in loading state, then resolve — mirrors the production path where useTask fetches the row
+    // asynchronously: the dialog's formKey goes from "t1:cargando" to "t1:<updated_at>", which syncs the form.
+    taskQuery.isLoading = true
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
+    const dialogo = () => (
       <QueryClientProvider client={qc}>
-        <TaskDialog
-          taskId="t1"
-          onClose={() => undefined}
-          users={USERS}
-          clients={CLIENTS}
-        />
-      </QueryClientProvider>,
+        <TaskDialog taskId="t1" onClose={() => undefined} users={USERS} clients={CLIENTS} />
+      </QueryClientProvider>
     )
-    // Resolve the query: the dialog's formKey transitions from
-    // "t1:cargando" to "t1:<updated_at>", which triggers the sync.
-    await act(async () => {
-      taskQuery.data = makeTask({ puede_editar: false })
-      // emit a microtask so React picks up the new data
-      await Promise.resolve()
-    })
+    const { rerender } = render(dialogo())
+    expect(screen.getByText("Cargando la tarea…")).toBeInTheDocument()
+
+    taskQuery.isLoading = false
+    taskQuery.data = makeTask({ puede_editar: false })
+    rerender(dialogo())
 
     expect(screen.getByRole("heading", { name: /Editar tarea/ })).toBeInTheDocument()
-    // The data flows into the inputs after the sync — the form is
-    // present and disabled (asserted in the first test).
-    expect(screen.getByLabelText(/Título/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Título/)).toHaveValue("Revisar contrato marco")
+    expect(screen.getByLabelText(/Título/)).toBeDisabled()
   })
 
   it("editing prefills the title from the loaded task", () => {

@@ -4,10 +4,11 @@
 //
 // v1 PRAGMATIC permission model (no team/area table exists yet):
 //   - ADMINISTRADOR / GERENCIA / COORDINADOR: full read + write everywhere.
-//   - COLABORADOR: reads only clients/tasks where they are the responsable
-//     (list, detail); writes only on records where they are the responsable.
+//   - COLABORADOR: reads any client and any task (list, detail); writes only
+//     on records where they are the responsable, plus the tasks of their own
+//     clients.
 
-import type { EstadoOportunidad, EstadoTarea, FaseOportunidad, Prisma, RolUsuario, Tarea, Usuario } from "@prisma/client";
+import type { EstadoOportunidad, EstadoTarea, FaseOportunidad, Prisma, Tarea, Usuario } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiError } from "@/lib/api/errors";
@@ -17,16 +18,6 @@ import {
   canManageOpportunity,
   hasCommercialAccess,
 } from "@/lib/permissions";
-
-const FULL_ACCESS_ROLES: readonly RolUsuario[] = [
-  "ADMINISTRADOR",
-  "GERENCIA",
-  "COORDINADOR",
-];
-
-function isFullAccess(rol: RolUsuario): boolean {
-  return FULL_ACCESS_ROLES.includes(rol);
-}
 
 /**
  * Single read-scope rule for clients. S8 (PO matrix 2026-10-19) opens the client
@@ -83,17 +74,14 @@ export async function getClientForWrite(id: string, usuario: Usuario) {
 }
 
 /**
- * Read scope for tasks (list/detail): COLABORADOR sees only tasks they are
- * the responsable of. Null means "404 NOT_FOUND" for the caller.
+ * Read access to a task (detail, comments, subtasks, attachments): every role
+ * reads any task, like the board (decision 2026-12-30). Writing is a separate
+ * check: `getTaskForWrite`. Null means "404 NOT_FOUND" for the caller.
  */
-export async function loadTaskScoped(id: string, usuario: Usuario) {
+export async function loadTaskForRead(id: string) {
   return db.tarea.findFirst({
-    where: {
-      id,
-      deleted_at: null,
-      ...(isFullAccess(usuario.rol) ? {} : { responsable_id: usuario.id }),
-    },
-    select: { id: true },
+    where: { id, deleted_at: null },
+    select: { id: true, responsable_id: true, cliente: { select: { responsable_id: true } } },
   });
 }
 

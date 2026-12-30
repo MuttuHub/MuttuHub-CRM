@@ -242,9 +242,9 @@ export function TaskDialog({ taskId, onClose, users, clients }: TaskDialogProps)
   const isLoading = isEdit && detailQuery.isLoading;
   // PR 4 (Slice B2): the server is the authority on writes — when the
   // server says "this user cannot edit this task", every form field is
-  // disabled and the write-only sub-entity sections + the destructive
-  // "Zona de peligro" are hidden. The task body itself is still
-  // rendered (the COLABORADOR must be able to READ the foreign task
+  // disabled, subtasks, comments and attachments show without their
+  // write controls, and the destructive "Zona de peligro" is hidden.
+  // The task body itself is still rendered (the COLABORADOR must be able to READ the foreign task
   // per global-task-board). Creation (taskId=null) bypasses the gate:
   // the POST write gate is server-side, and a "no-puede-editar" new
   // task dialog would be incoherent.
@@ -256,6 +256,14 @@ export function TaskDialog({ taskId, onClose, users, clients }: TaskDialogProps)
         {isLoading ? (
           <div className="grid min-h-[320px] place-items-center text-[13px] text-ink-500">
             Cargando la tarea…
+          </div>
+        ) : isEdit && !task ? (
+          // Without its detail there is nothing to edit: an empty «Editar tarea» form would look editable.
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 p-6 text-center">
+            <DialogTitle>Tarea</DialogTitle>
+            <p role="alert" className="max-w-[44ch] text-[13px] leading-relaxed text-ink-700">
+              No pudimos abrir esta tarea. Puede que ya no exista o que no tengas acceso.
+            </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-5 p-6">
@@ -474,12 +482,12 @@ export function TaskDialog({ taskId, onClose, users, clients }: TaskDialogProps)
               )}
             </div>
 
-            {isEdit && task && !readOnly && (
+            {isEdit && task && (
               <div className="flex flex-col gap-6 surface-inner p-4">
-                <SubtaskSection taskId={task.id} />
-                <CommentSection taskId={task.id} />
-                <AttachmentSection taskId={task.id} />
-                <DangerZone taskId={task.id} onDeleted={onClose} />
+                <SubtaskSection taskId={task.id} readOnly={readOnly} />
+                <CommentSection taskId={task.id} readOnly={readOnly} />
+                <AttachmentSection taskId={task.id} readOnly={readOnly} />
+                {!readOnly && <DangerZone taskId={task.id} onDeleted={onClose} />}
               </div>
             )}
 
@@ -513,7 +521,7 @@ export function TaskDialog({ taskId, onClose, users, clients }: TaskDialogProps)
 
 /* ── Subtareas ─────────────────────────────────────────────────────────── */
 
-function SubtaskSection({ taskId }: { taskId: string }) {
+function SubtaskSection({ taskId, readOnly }: { taskId: string; readOnly: boolean }) {
   const { data: subtareas = [], isLoading } = useSubtareas(taskId);
   const addSubtarea = useAddSubtarea(taskId);
   const [texto, setTexto] = useState("");
@@ -533,33 +541,35 @@ function SubtaskSection({ taskId }: { taskId: string }) {
       )}
       <div className="flex flex-col gap-2">
         {subtareas.map((s) => (
-          <SubtaskRow key={s.id} taskId={taskId} subtarea={s} />
+          <SubtaskRow key={s.id} taskId={taskId} subtarea={s} readOnly={readOnly} />
         ))}
       </div>
-      <div className="flex items-center gap-2">
-        <Input
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void agregar();
-            }
-          }}
-          placeholder="Nueva subtarea…"
-          className="h-10 bg-panel px-3 text-[13px]"
-        />
-        <Button
-          type="button"
-          size="sm"
-          disabled={!texto.trim() || addSubtarea.isPending}
-          onClick={() => void agregar()}
-          className="shrink-0 px-3 font-bold"
-        >
-          <Plus className="size-4" strokeWidth={2} />
-          Agregar
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="flex items-center gap-2">
+          <Input
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void agregar();
+              }
+            }}
+            placeholder="Nueva subtarea…"
+            className="h-10 bg-panel px-3 text-[13px]"
+          />
+          <Button
+            type="button"
+            size="sm"
+            disabled={!texto.trim() || addSubtarea.isPending}
+            onClick={() => void agregar()}
+            className="shrink-0 px-3 font-bold"
+          >
+            <Plus className="size-4" strokeWidth={2} />
+            Agregar
+          </Button>
+        </div>
+      )}
     </section>
   );
 
@@ -574,17 +584,26 @@ function SubtaskSection({ taskId }: { taskId: string }) {
   }
 }
 
-function SubtaskRow({ taskId, subtarea }: { taskId: string; subtarea: Subtarea }) {
+function SubtaskRow({
+  taskId,
+  subtarea,
+  readOnly,
+}: {
+  taskId: string;
+  subtarea: Subtarea;
+  readOnly: boolean;
+}) {
   const toggle = useUpdateSubtarea(taskId, subtarea.id);
   const remove = useDeleteSubtarea(taskId, subtarea.id);
   return (
     <div className="flex items-center gap-2.5 rounded-10 border border-ink-200 bg-panel px-3 py-2 text-[13px]">
       <Checkbox
         checked={subtarea.completada}
+        disabled={readOnly}
         onCheckedChange={(checked) => {
           void toggle.mutateAsync({ completada: checked }).catch(() => undefined);
         }}
-        aria-label={`Marcar ${subtarea.titulo}`}
+        aria-label={readOnly ? subtarea.titulo : `Marcar ${subtarea.titulo}`}
       />
       <span
         className={cn(
@@ -594,23 +613,25 @@ function SubtaskRow({ taskId, subtarea }: { taskId: string; subtarea: Subtarea }
       >
         {subtarea.titulo}
       </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Eliminar ${subtarea.titulo}`}
-        onClick={() => void remove.mutateAsync()}
-        className="text-ink-500 hover:text-destructivo"
-      >
-        <X className="size-3.5" strokeWidth={2.2} />
-      </Button>
+      {!readOnly && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Eliminar ${subtarea.titulo}`}
+          onClick={() => void remove.mutateAsync()}
+          className="text-ink-500 hover:text-destructivo"
+        >
+          <X className="size-3.5" strokeWidth={2.2} />
+        </Button>
+      )}
     </div>
   );
 }
 
 /* ── Comentarios (inmutables, más recientes primero) ───────────────────── */
 
-function CommentSection({ taskId }: { taskId: string }) {
+function CommentSection({ taskId, readOnly }: { taskId: string; readOnly: boolean }) {
   const { data: comentarios = [], isLoading } = useComments(taskId);
   const addComment = useAddComment(taskId);
   const [texto, setTexto] = useState("");
@@ -641,30 +662,32 @@ function CommentSection({ taskId }: { taskId: string }) {
           ))}
         </div>
       )}
-      <div className="flex items-center gap-2">
-        <Input
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void enviar();
-            }
-          }}
-          placeholder="Escribe un comentario…"
-          className="h-10 bg-panel px-3 text-[13px]"
-        />
-        <Button
-          type="button"
-          size="sm"
-          disabled={!texto.trim() || addComment.isPending}
-          onClick={() => void enviar()}
-          className="shrink-0 px-3 font-bold"
-        >
-          <MessageSquarePlus className="size-4" strokeWidth={1.9} />
-          Comentar
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="flex items-center gap-2">
+          <Input
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void enviar();
+              }
+            }}
+            placeholder="Escribe un comentario…"
+            className="h-10 bg-panel px-3 text-[13px]"
+          />
+          <Button
+            type="button"
+            size="sm"
+            disabled={!texto.trim() || addComment.isPending}
+            onClick={() => void enviar()}
+            className="shrink-0 px-3 font-bold"
+          >
+            <MessageSquarePlus className="size-4" strokeWidth={1.9} />
+            Comentar
+          </Button>
+        </div>
+      )}
     </section>
   );
 
@@ -681,7 +704,7 @@ function CommentSection({ taskId }: { taskId: string }) {
 
 /* ── Adjuntos (validación cliente: política única compartida — tipo + MAX_FILE_MB) ── */
 
-function AttachmentSection({ taskId }: { taskId: string }) {
+function AttachmentSection({ taskId, readOnly }: { taskId: string; readOnly: boolean }) {
   const { data: adjuntos = [], isLoading } = useAttachments(taskId);
   const upload = useUploadAttachment(taskId);
   const deleteAttachment = useDeleteAttachment(taskId);
@@ -705,54 +728,56 @@ function AttachmentSection({ taskId }: { taskId: string }) {
               key={a.id}
               taskId={taskId}
               adjunto={a}
-              onDelete={() => setDeleteTarget(a)}
+              onDelete={readOnly ? undefined : () => setDeleteTarget(a)}
             />
           ))}
         </div>
       )}
-      <div
-        onDragOver={(e: DragEvent<HTMLDivElement>) => {
-          e.preventDefault();
-          setIsDraggingOver(true);
-        }}
-        onDragLeave={() => setIsDraggingOver(false)}
-        onDrop={onDrop}
-        className={cn(
-          "flex flex-wrap items-center gap-2 rounded-10 border border-dashed px-2 py-1.5 transition-colors",
-          isDraggingOver
-            ? "border-rose-500 bg-rose-50"
-            : "border-transparent",
-        )}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void subir(file);
-            e.target.value = "";
+      {!readOnly && (
+        <div
+          onDragOver={(e: DragEvent<HTMLDivElement>) => {
+            e.preventDefault();
+            setIsDraggingOver(true);
           }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={upload.isPending}
-          onClick={() => inputRef.current?.click()}
-          className="px-3 font-semibold"
-        >
-          {upload.isPending ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <Upload className="size-4" strokeWidth={1.9} />
+          onDragLeave={() => setIsDraggingOver(false)}
+          onDrop={onDrop}
+          className={cn(
+            "flex flex-wrap items-center gap-2 rounded-10 border border-dashed px-2 py-1.5 transition-colors",
+            isDraggingOver
+              ? "border-rose-500 bg-rose-50"
+              : "border-transparent",
           )}
-          Subir archivo
-        </Button>
-        <span className="text-[11.5px] text-ink-600">
-          {ALLOWED_ATTACHMENT_LABEL} · máx {MAX_FILE_MB} MB · o arrastra el archivo aquí
-        </span>
-      </div>
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void subir(file);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={upload.isPending}
+            onClick={() => inputRef.current?.click()}
+            className="px-3 font-semibold"
+          >
+            {upload.isPending ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Upload className="size-4" strokeWidth={1.9} />
+            )}
+            Subir archivo
+          </Button>
+          <span className="text-[11.5px] text-ink-600">
+            {ALLOWED_ATTACHMENT_LABEL} · máx {MAX_FILE_MB} MB · o arrastra el archivo aquí
+          </span>
+        </div>
+      )}
 
       <Dialog
         open={deleteTarget !== null}
@@ -851,7 +876,8 @@ function AdjuntoRow({
 }: {
   taskId: string;
   adjunto: Adjunto;
-  onDelete: () => void;
+  /** Absent when the user cannot edit the task. */
+  onDelete?: () => void;
 }) {
   return (
     <div className="flex items-center gap-2.5 rounded-10 bg-panel px-3 py-2 text-[13px]">
@@ -871,16 +897,18 @@ function AdjuntoRow({
       >
         <Download className="size-3.5" strokeWidth={1.9} />
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Eliminar ${adjunto.nombre}`}
-        onClick={onDelete}
-        className="text-ink-500 hover:text-destructivo"
-      >
-        <Trash2 className="size-3.5" strokeWidth={1.9} />
-      </Button>
+      {onDelete && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Eliminar ${adjunto.nombre}`}
+          onClick={onDelete}
+          className="text-ink-500 hover:text-destructivo"
+        >
+          <Trash2 className="size-3.5" strokeWidth={1.9} />
+        </Button>
+      )}
     </div>
   );
 }

@@ -252,8 +252,10 @@ export function SortableTaskCard({
   // COLABORADOR must be able to OPEN the task to read it) — only the
   // drag affordance is taken away.
   //
-  // `data-dnd-disabled` is the test-observable signal for the gate; the
-  // `aria-disabled` below is the same fact for assistive tech.
+  // Without edit rights the wrapper is a plain container: no button role, tab stop or
+  // `aria-disabled`. That attribute covers every descendant, so on the wrapper it also
+  // announced the card's own button (open the task) as disabled.
+  // `data-dnd-disabled` is the test-observable signal for the gate.
   const puedeEditar = task.puede_editar !== false;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `task:${task.id}`,
@@ -266,10 +268,8 @@ export function SortableTaskCard({
         transform: CSS.Transform.toString(transform),
         transition,
       }}
-      {...attributes}
-      {...listeners}
+      {...(puedeEditar && { ...attributes, ...listeners })}
       data-dnd-disabled={puedeEditar ? "false" : "true"}
-      aria-disabled={!puedeEditar}
       className={cn(isDragging && "opacity-30")}
     >
       <TaskCard task={task} onClick={onClick} action={action} />

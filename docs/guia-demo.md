@@ -83,7 +83,7 @@ docker exec supabase_db_MUTTU_HUB psql -U postgres -d postgres \
 | Administrador | `admin@demo.muttuhub.local` | `MuttuDemo2026!` (o `SEED_DEMO_PASSWORD`) | Ve y edita todo. Único rol con acceso a `/administracion`. |
 | Gerencia / Dirección | `gerencia@demo.muttuhub.local` | igual | Ve y edita todo (clientes, tareas, documentos). |
 | Coordinador | `coordinador@demo.muttuhub.local` | igual | Ve y edita todo, igual que Gerencia. |
-| Colaborador | `colaborador@demo.muttuhub.local` | igual | Solo ve/edita los clientes y tareas donde **él es el responsable** ("alcance propio"). No ve documentos de categorías restringidas (Legal, Administrativo-financiero). |
+| Colaborador | `colaborador@demo.muttuhub.local` | igual | Edita solo los clientes y tareas donde **él es el responsable** ("alcance propio"), incluidas las tareas de sus clientes. Las demás tareas las abre en solo lectura. No ve documentos de categorías restringidas (Legal, Administrativo-financiero). |
 
 > ⚠️ Recuerda en cámara: esta contraseña es de un proyecto Supabase de
 > desarrollo, nunca se reutiliza en un entorno real.

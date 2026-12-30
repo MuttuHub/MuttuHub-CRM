@@ -1,9 +1,6 @@
 // Pure permission predicates (PR 1 of the read-scope refactor): separates
 // WRITE authority over other people's records (canManageAny) and document
-// confidentiality (canReadRestrictedDocs) from READ-scope, which still lives
-// as `isFullAccess` in src/lib/api/crm.ts and src/lib/dashboard.ts until PR 3
-// opens it up. Zero behavior change here — same roles, same rules, just
-// named for what they actually gate. No imports from @/lib/db or next/server:
+// confidentiality (canReadRestrictedDocs) from READ-scope. No imports from @/lib/db or next/server:
 // this module must stay framework/DB-free.
 
 import type { RolUsuario } from "@prisma/client";

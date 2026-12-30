@@ -4,11 +4,12 @@
 // codes, same field names, same auth/scope rules).
 //
 // Scope model (src/lib/api/crm.ts):
-//   - READ (loadTaskScoped, used by GET detail/comments/attachments/subtasks):
-//     COLABORADOR only sees tasks where they are the responsable. The linked
-//     client's responsable does NOT widen read scope.
+//   - READ (loadTaskForRead, used by GET detail/comments/attachments/subtasks):
+//     every role reads any task, like the board. The attachment list leaves out
+//     files linked to a restricted document for who can neither edit the task
+//     nor read restricted documents.
 //   - WRITE (getTaskForWrite, used by PATCH/DELETE/status/POST
-//     comments/attachments/subtasks and the attachment download redirect):
+//     comments/attachments/subtasks):
 //     COLABORADOR can act when they are the task's responsable OR the
 //     responsable of the task's linked client. Full roles (ADMINISTRADOR,
 //     GERENCIA, COORDINADOR) read/write everything either way.
@@ -23,8 +24,11 @@ import { SUBTASK_SCHEMA } from "@/app/api/v1/tasks/[id]/subtasks/route";
 import { SUBTASK_PATCH_SCHEMA } from "@/app/api/v1/tasks/[id]/subtasks/[subtaskId]/route";
 
 const READ_SCOPE_NOTE =
-  "Alcance de lectura: COLABORADOR solo ve tareas donde es responsable; el resto de roles ve todas. " +
-  "(A diferencia de las rutas de escritura, aquí el responsable del cliente vinculado NO amplía el alcance.)";
+  "Alcance de lectura: cualquier rol lee cualquier tarea, igual que en el tablero. Leerla no da permiso para " +
+  "editarla: `puede_editar` lo indica y las rutas de escritura lo vuelven a comprobar.";
+const ADJUNTOS_SCOPE_NOTE =
+  "Quien no puede editar la tarea ni leer documentos restringidos no recibe los adjuntos vinculados a un documento " +
+  "de categoría restringida.";
 const WRITE_SCOPE_NOTE =
   "Alcance de escritura: COLABORADOR solo edita tareas donde es responsable (o del cliente vinculado, si aplica); " +
   "el resto de roles edita todas.";
@@ -480,7 +484,7 @@ registry.registerPath({
   path: "/api/v1/tasks/{id}/attachments",
   tags: ["Tareas"],
   summary: "Lista los adjuntos de una tarea",
-  description: READ_SCOPE_NOTE,
+  description: `${READ_SCOPE_NOTE} ${ADJUNTOS_SCOPE_NOTE}`,
   security: [{ sessionCookie: [] }],
   request: { params: TaskIdParams },
   responses: {
@@ -583,10 +587,10 @@ registry.registerPath({
   tags: ["Tareas"],
   summary: "Redirige a un signed URL de descarga del adjunto",
   description:
-    `${WRITE_SCOPE_NOTE} (Aunque es una descarga por GET, el control de acceso reutiliza getTaskForWrite, el ` +
-    "mismo alcance que el PATCH de la tarea — no el de lectura.) Responde 302 con `Location` apuntando a un " +
-    "signed URL de Supabase Storage válido por 60 s, en vez de un cuerpo JSON. El adjunto debe pertenecer a la " +
-    "tarea del path (404 si no). Fallos de storage devuelven un envelope 500, nunca un crash.",
+    "Cualquier rol descarga los adjuntos de cualquier tarea, salvo los vinculados a un documento de categoría " +
+    "restringida: 403 FORBIDDEN para quien no puede leer esa categoría, aunque la tarea sea suya. " +
+    "Responde 302 con `Location` apuntando a un signed URL de Supabase Storage válido por 60 s, en vez de un cuerpo " +
+    "JSON. El adjunto debe pertenecer a la tarea del path (404 si no). Fallos de storage devuelven un envelope 500.",
   security: [{ sessionCookie: [] }],
   request: { params: TaskAttachmentParams },
   responses: {
