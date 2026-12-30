@@ -115,7 +115,7 @@ export async function buildSnapshot(usuario: Usuario, scope: "own" | "all"): Pro
   const proximos3 = decorate(buckets.proximos3);
   const recordatorios = decorate(recordatoriosRaw);
   const proyectos = await listarNotificacionesProyecto(usuario);
-  const sin_contacto = await listarSinContacto(usuario);
+  const sin_contacto = await listarSinContacto(usuario, automatizaciones.alertar_sin_contacto);
 
   return {
     total:

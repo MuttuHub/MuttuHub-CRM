@@ -18,7 +18,7 @@ vi.mock("@/lib/db", () => {
     tarea: { findMany: vi.fn() },
     cliente: { findMany: vi.fn() },
     bitacoraEntrada: { groupBy: vi.fn() },
-    emailOutbox: { createMany: vi.fn() },
+    emailOutbox: { createMany: vi.fn(), findUnique: vi.fn() },
     notificacion: { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), upsert: vi.fn() },
     $transaction: vi.fn(),
   };
@@ -701,6 +701,88 @@ describe("POST /api/cron/daily", () => {
       expect(sendDailySummary).toHaveBeenCalledWith(expect.objectContaining({ id: "u1" }), emptyBuckets, {
         sinContacto: { dias: 30, items: [expect.objectContaining({ id: "c7", ultimo_contacto: null, dias_sin_gestion: 30 })] },
       });
+    });
+
+    describe("a client that changed hands during the stretch (4.2)", () => {
+      const creado = new Date(Date.now() - 60 * DAY_MS);
+      const clave = `sin-contacto/c3/${bogotaDate(creado)}`;
+      const correr = async (alertado: string | null) => {
+        arrangeRun([usuario({ id: "u2" })]);
+        vi.mocked(getAutomatizaciones).mockResolvedValue(
+          reglas({ activo: false, dias: 2 }, { activo: true, dias: 30 }),
+        );
+        mockClientes([
+          { id: "c3", nombre: "Alcaldía Tres", estado: "PROSPECTO", created_at: creado, responsable_id: "u2", responsable: responsableBeto },
+        ]);
+        // The stretch was already alerted: its key exists, any other key is new.
+        vi.mocked(db.emailOutbox.createMany).mockImplementation((async (args: { data: { clave_idempotencia: string }[] }) => ({
+          count: args.data[0].clave_idempotencia === clave ? 0 : 1,
+        })) as never);
+        vi.mocked(db.emailOutbox.findUnique).mockResolvedValue({ usuario_id: alertado } as never);
+        await POST();
+      };
+
+      it("alerts the new responsable, once, under a key of their own", async () => {
+        await correr("u1");
+
+        expect(queuedKeys()).toEqual([clave, `${clave}/u2`]);
+        expect(db.emailOutbox.createMany).toHaveBeenLastCalledWith(
+          expect.objectContaining({ data: [expect.objectContaining({ usuario_id: "u2", destinatario_email: "beto@muttu.co" })] }),
+        );
+        expect(db.notificacion.upsert).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([["the same responsable", "u2"], ["an unknown one", null]])(
+        "does not alert again when it went to %s",
+        async (_caso, alertado) => {
+          await correr(alertado);
+
+          expect(queuedKeys()).toEqual([clave]);
+          expect(db.notificacion.upsert).not.toHaveBeenCalled();
+        },
+      );
+    });
+
+    it.each([
+      ["an ADMINISTRADOR", { rol: "ADMINISTRADOR" }],
+      ["an inactive user", { activo: false }],
+    ])("neither rule e-mails or notifies %s (4.2)", async (_caso, extra) => {
+      arrangeRun([]);
+      vi.mocked(getAutomatizaciones).mockResolvedValue(
+        reglas({ activo: true, dias: 2 }, { activo: true, dias: 30 }),
+      );
+      const responsable = { ...responsableAna, ...extra };
+      vi.mocked(db.tarea.findMany).mockResolvedValue([{ ...tareaRow, responsable }] as never);
+      mockClientes([
+        { id: "c3", nombre: "Alcaldía Tres", estado: "PROSPECTO", created_at: new Date(Date.now() - 60 * DAY_MS), responsable_id: "u1", responsable },
+      ]);
+
+      await POST();
+
+      expect(db.emailOutbox.createMany).not.toHaveBeenCalled();
+      expect(db.notificacion.create).not.toHaveBeenCalled();
+      expect(db.notificacion.upsert).not.toHaveBeenCalled();
+    });
+
+    it("lists a reminded task once in the digest, not also under «próximos» (4.2)", async () => {
+      arrangeRun([usuario({ id: "u1", rol: "COLABORADOR" })]);
+      vi.mocked(getAutomatizaciones).mockResolvedValue(
+        reglas({ activo: true, dias: 2 }, { activo: false, dias: 30 }),
+      );
+      vi.mocked(db.tarea.findMany).mockResolvedValue([tareaRow] as never);
+      vi.mocked(getAlertBuckets).mockResolvedValue({
+        vencidos: [],
+        hoy: [],
+        proximos3: [{ id: "t9" }, { id: "t10" }],
+      } as never);
+
+      await POST();
+
+      expect(sendDailySummary).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "u1" }),
+        { vencidos: [], hoy: [], proximos3: [{ id: "t10" }] },
+        { recordatorios: { dias: 2, items: [expect.objectContaining({ id: "t9" })] } },
+      );
     });
 
     it("does not queue or notify twice when the cron reruns the same day", async () => {

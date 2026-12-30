@@ -229,8 +229,14 @@ export async function POST() {
       const scope: "own" | "all" = usuario.rol === "COLABORADOR" ? "own" : "all";
       const rawBuckets = await getAlertBuckets(scope, usuario, automatizaciones.dias_por_vencer);
       // Omite las categorías que el admin desactivó en Automatizaciones.
-      const buckets = filterBucketsByCategorias(rawBuckets, automatizaciones.categorias);
+      const porCategoria = filterBucketsByCategorias(rawBuckets, automatizaciones.categorias);
       const reglas = digestReglasPara(reglasRun, usuario, scope);
+      // A task in the reminders section is not repeated under «próximos».
+      const recordadas = new Set(reglas?.recordatorios?.items.map((item) => item.id));
+      const buckets = {
+        ...porCategoria,
+        proximos3: porCategoria.proximos3.filter((item) => !recordadas.has(item.id)),
+      };
       const total =
         buckets.vencidos.length +
         buckets.hoy.length +
