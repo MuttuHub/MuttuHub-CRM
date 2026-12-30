@@ -257,6 +257,14 @@ export function TaskDialog({ taskId, onClose, users, clients }: TaskDialogProps)
           <div className="grid min-h-[320px] place-items-center text-[13px] text-ink-500">
             Cargando la tarea…
           </div>
+        ) : isEdit && !task ? (
+          // Without its detail there is nothing to edit: an empty «Editar tarea» form would look editable.
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 p-6 text-center">
+            <DialogTitle>Tarea</DialogTitle>
+            <p role="alert" className="max-w-[44ch] text-[13px] leading-relaxed text-ink-700">
+              No pudimos abrir esta tarea. Puede que ya no exista o que no tengas acceso.
+            </p>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-5 p-6">
             <DialogHeader className="gap-1">
