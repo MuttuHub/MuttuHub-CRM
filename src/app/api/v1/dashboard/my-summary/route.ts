@@ -29,7 +29,8 @@ import { requireApiUser } from "@/lib/supabase/server";
 import { OPEN_TASK_STATES } from "@/lib/api/crm";
 import { aliadosActivos, canReadProjectList, projectListWhere } from "@/lib/api/projects";
 import { PROJECT_MEMBER_ROLES } from "@/lib/permissions";
-import { addLocalDays, startOfLocalDay } from "@/lib/alerts";
+import { addLocalDays } from "@/lib/alerts";
+import { entregaDeHoy } from "@/lib/entrega";
 import {
   clienteScopeWhere,
   parseDashboardFilters,
@@ -54,7 +55,7 @@ export const GET = withApiErrorHandling(
     if (!parsed.ok) return parsed.response;
     const filters = parsed.filters;
 
-    const inicioHoy = startOfLocalDay();
+    const inicioHoy = entregaDeHoy();
     const inicioManana = addLocalDays(inicioHoy, 1);
 
     const rango = rangoDeFechasNullable(filters);

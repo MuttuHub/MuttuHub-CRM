@@ -11,7 +11,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Usuario } from "@prisma/client";
-import { addLocalDays, startOfLocalDay } from "@/lib/alerts";
+import { addLocalDays } from "@/lib/alerts";
+import { entregaDeHoy } from "@/lib/entrega";
 
 vi.mock("@/lib/supabase/server", () => ({
   requireApiUser: vi.fn(),
@@ -40,7 +41,7 @@ import { GET } from "./route";
 const colaborador = { id: "colab-1", rol: "COLABORADOR" } as Usuario;
 const coordinador = { id: "coord-1", rol: "COORDINADOR" } as Usuario;
 
-const inicioHoy = startOfLocalDay();
+const inicioHoy = entregaDeHoy();
 const ayer = new Date(inicioHoy.getTime() - 24 * 60 * 60 * 1000);
 const enTresDias = addLocalDays(inicioHoy, 2);
 

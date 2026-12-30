@@ -17,7 +17,7 @@ import {
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
 import { formatCOP, type BitacoraEntrada, type ClientDetail, type Contacto, type Oportunidad, type TaskItem } from "@/hooks/crm";
-import { fechaCalendario, fechaHora, fechaInstante, fechaLarga } from "@/lib/format/fechas";
+import { fechaCalendario, fechaHora, fechaLarga } from "@/lib/format/fechas";
 import { apiGet, ApiError } from "@/lib/api/http";
 
 type LoadState =
@@ -258,7 +258,7 @@ function FichaReporte({ data }: { data: FichaData }) {
                   </p>
                 </div>
                 <p className="mt-0.5 text-[11.5px] text-ink-600">
-                  {t.responsable_nombre} · vence {fechaInstante(t.fecha_entrega)}
+                  {t.responsable_nombre} · vence {fechaCalendario(t.fecha_entrega)}
                   {t.origen && ` · ${t.origen}`}
                 </p>
                 {t.descripcion && (

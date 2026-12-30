@@ -21,7 +21,7 @@ import {
   TIPO_CLIENTE_LABELS,
 } from "@/lib/catalogs";
 import { formatCOP } from "@/hooks/crm";
-import { fechaInstante, fechaLarga } from "@/lib/format/fechas";
+import { fechaCalendario, fechaInstante, fechaLarga } from "@/lib/format/fechas";
 import type {
   DashboardClientsActivity,
   DashboardMySummary,
@@ -365,7 +365,7 @@ function TasksBody({ data }: { data: DashboardTasks }) {
                 </span>,
                 v.responsable_nombre,
                 v.cliente_nombre ?? "—",
-                fechaInstante(v.fecha_entrega),
+                fechaCalendario(v.fecha_entrega),
               ]}
             />
           ))}
@@ -456,7 +456,7 @@ function MySummaryBody({ data }: { data: DashboardMySummary }) {
                   {t.titulo}
                 </span>,
                 ESTADO_TAREA_LABELS[t.estado]?.label ?? t.estado,
-                t.fecha_entrega ? fechaInstante(t.fecha_entrega) : "Sin fecha",
+                t.fecha_entrega ? fechaCalendario(t.fecha_entrega) : "Sin fecha",
               ]}
             />
           ))}

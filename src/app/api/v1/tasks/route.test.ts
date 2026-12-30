@@ -402,6 +402,23 @@ describe("GET /api/v1/tasks", () => {
       expect(where.estado).toEqual({ notIn: ["COMPLETADA", "CANCELADA"] });
     });
 
+    it("vencidas cuts at today's Bogotá day, so a task due today is not overdue", async () => {
+      // 8 p. m. of December 30th in Bogotá: already the 31st in UTC.
+      vi.useFakeTimers({ now: new Date("2026-12-31T01:00:00.000Z"), toFake: ["Date"] });
+      try {
+        authAs(gerencia);
+        vi.mocked(db.tarea.findMany).mockResolvedValue([]);
+        vi.mocked(db.tarea.count).mockResolvedValue(0);
+
+        await GET(new Request("http://localhost/api/v1/tasks?vencidas=true"));
+
+        const where = vi.mocked(db.tarea.findMany).mock.calls[0]![0]!.where as Record<string, unknown>;
+        expect(where.fecha_entrega).toEqual({ lt: new Date("2026-12-30T00:00:00.000Z") });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("includes the open-state guard for vencidas even when no range is given", async () => {
       authAs(gerencia);
       vi.mocked(db.tarea.findMany).mockResolvedValue([]);

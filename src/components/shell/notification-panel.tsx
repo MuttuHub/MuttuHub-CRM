@@ -425,7 +425,7 @@ function AlertRow({
   onOpen: (item: AlertItemNotificacion) => void;
 }) {
   const estadoLabel = ESTADO_TAREA_LABELS[item.estado]?.label ?? "—";
-  const meta = [item.cliente_nombre, item.responsable_nombre, fechaCorta(item.fecha_entrega)]
+  const meta = [item.cliente_nombre, item.responsable_nombre, diaMes(item.fecha_entrega)]
     .filter(Boolean)
     .join(" · ");
 

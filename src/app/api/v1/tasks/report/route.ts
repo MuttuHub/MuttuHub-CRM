@@ -31,7 +31,7 @@ import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
 import { ENUM_VALUES } from "@/lib/catalogs";
 import { buildTaskWhere, parseTaskFilters } from "@/app/api/v1/tasks/route";
-import { fechaEnBogota } from "@/lib/reportes/semana";
+import { cerradaATiempo, entregaDeHoy } from "@/lib/entrega";
 
 export const dynamic = "force-dynamic";
 
@@ -97,16 +97,6 @@ function inicioSemana(fecha: Date): string {
   const dia = (d.getUTCDay() + 6) % 7; // 0 = lunes
   d.setUTCDate(d.getUTCDate() - dia);
   return d.toISOString().slice(0, 10);
-}
-
-/** Delivery day of a date-only `fecha_entrega` (stored at UTC midnight), as AAAA-MM-DD. */
-function diaEntrega(fecha: Date): string {
-  return fecha.toISOString().slice(0, 10);
-}
-
-/** On time = closed on or before the delivery day, in the Bogotá calendar (not before its midnight). */
-function cerradaATiempo(cierre: Date, fechaEntrega: Date): boolean {
-  return fechaEnBogota(cierre) <= diaEntrega(fechaEntrega);
 }
 
 /** Plain-language rule shown under the report (R4): no column names. */
@@ -178,7 +168,7 @@ export const GET = withApiErrorHandling(
       });
     }
 
-    const now = new Date();
+    const hoyEntrega = entregaDeHoy();
     const porEstado: Record<string, number> = {};
     const porCliente = new Map<string, number>();
     let totalAsignadas = 0;
@@ -218,9 +208,9 @@ export const GET = withApiErrorHandling(
       const abierta = t.estado !== "COMPLETADA" && t.estado !== "CANCELADA";
       if (abierta) {
         if (t.fecha_entrega) {
-          if (t.fecha_entrega < now) {
+          if (t.fecha_entrega < hoyEntrega) {
             vencidasActivas += 1;
-            const dias = Math.floor((now.getTime() - t.fecha_entrega.getTime()) / MS_DIA);
+            const dias = Math.floor((hoyEntrega.getTime() - t.fecha_entrega.getTime()) / MS_DIA);
             if (dias < 7) vencidasMenosSemana += 1;
             else if (dias < 30) vencidas1a4Semanas += 1;
             else vencidasMasDeMes += 1;
@@ -253,7 +243,7 @@ export const GET = withApiErrorHandling(
       persona.asignadas += 1;
       if (abierta) {
         persona.en_curso += 1;
-        if (t.fecha_entrega && t.fecha_entrega < now) persona.vencidas += 1;
+        if (t.fecha_entrega && t.fecha_entrega < hoyEntrega) persona.vencidas += 1;
       }
       if (t.estado === "COMPLETADA") {
         persona.completadas += 1;

@@ -10,7 +10,8 @@
 //     reconciliation (one POR_VENCER row per usuario + tarea), so read/unread behaves the same.
 
 import { db } from "@/lib/db";
-import { addLocalDays, proximosEnd, startOfLocalDay } from "@/lib/alerts";
+import { addLocalDays, proximosEnd } from "@/lib/alerts";
+import { entregaDeHoy } from "@/lib/entrega";
 import { diasSinGestion, ultimoContactoPorCliente } from "@/lib/api/sin-gestion";
 import { todayInBogota } from "@/lib/proyectos/weeks";
 import type { ReglaAutomatizacion } from "@/lib/settings";
@@ -97,7 +98,7 @@ export async function recordatoriosParaCampana(
   yaVisibles: ReadonlySet<string>,
 ): Promise<RecordatorioItem[]> {
   if (!regla.activo || regla.dias <= BELL_DIAS_POR_VENCER) return [];
-  const start = startOfLocalDay();
+  const start = entregaDeHoy();
   const tareas = await findTareasAbiertasEntre(
     proximosEnd(start, BELL_DIAS_POR_VENCER),
     addLocalDays(start, regla.dias + 1),

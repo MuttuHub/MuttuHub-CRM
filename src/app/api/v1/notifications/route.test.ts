@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Usuario } from "@prisma/client";
-import { addLocalDays, startOfLocalDay } from "@/lib/alerts";
+import { addLocalDays } from "@/lib/alerts";
+import { entregaDeHoy } from "@/lib/entrega";
 
 vi.mock("@/lib/supabase/server", () => ({
   requireApiUser: vi.fn(),
@@ -36,7 +37,7 @@ const coordinador = {
   rol: "COORDINADOR",
 } as Usuario;
 
-const inicioHoy = startOfLocalDay();
+const inicioHoy = entregaDeHoy();
 const ayer = new Date(inicioHoy.getTime() - 24 * 60 * 60 * 1000);
 const enTresDias = addLocalDays(inicioHoy, 2);
 
@@ -373,7 +374,7 @@ describe("GET /api/v1/notifications: V8 rule rows", () => {
   it("shows a rule-1 reminder even when dias_por_vencer is smaller than the reminder's N", async () => {
     mockAuth(coordinador);
     mockSetting({ dias_por_vencer: 1, recordar_compromisos: { activo: true, dias: 5 } });
-    const start = startOfLocalDay();
+    const start = entregaDeHoy();
     const tareaEn5 = { ...tareaProximos, id: "t5", titulo: "Informe", fecha_entrega: addLocalDays(start, 5), responsable_id: "coord-1" };
     vi.mocked(db.tarea.findMany).mockResolvedValueOnce([]).mockResolvedValueOnce([tareaEn5] as never);
     mockFilas([]);

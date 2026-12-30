@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Usuario } from "@prisma/client";
-import { startOfLocalDay } from "@/lib/alerts";
+import { entregaDeHoy } from "@/lib/entrega";
 
 vi.mock("@/lib/supabase/server", () => ({
   requireApiUser: vi.fn(),
@@ -30,7 +30,7 @@ const colaborador = {
   rol: "COLABORADOR",
 } as Usuario;
 
-const ayer = new Date(startOfLocalDay().getTime() - 24 * 60 * 60 * 1000);
+const ayer = new Date(entregaDeHoy().getTime() - 24 * 60 * 60 * 1000);
 
 function mockAuth() {
   vi.mocked(requireApiUser).mockResolvedValue({
@@ -159,7 +159,7 @@ describe("PATCH /api/v1/notifications/read-all: proyectos group (S6)", () => {
 describe("PATCH /api/v1/notifications/read-all: V8 rule rows", () => {
   it("marks the visible rule-1 reminders and SIN_CONTACTO rows as read", async () => {
     mockAuth();
-    const start = startOfLocalDay();
+    const start = entregaDeHoy();
     vi.mocked(db.setting.findUnique).mockResolvedValue({
       key: "automatizaciones",
       value: { recordar_compromisos: { activo: true, dias: 6 } },

@@ -1122,12 +1122,6 @@ export function formatCOP(value: number | null | undefined): string {
   return value === null || value === undefined ? "—" : copFormatter.format(value);
 }
 
-export function esVencida(fecha: string | Date | null | undefined): boolean {
-  if (!fecha) return false;
-  const date = typeof fecha === "string" ? new Date(fecha) : fecha;
-  return !Number.isNaN(date.getTime()) && date.getTime() < Date.now();
-}
-
 export function iniciales(nombre: string): string {
   const parts = nombre.trim().split(/\s+/);
   const first = parts[0]?.[0] ?? "";

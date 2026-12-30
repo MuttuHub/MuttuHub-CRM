@@ -8,11 +8,11 @@
 //
 // Definiciones (documentadas):
 // - "completada" = estado COMPLETADA (schema).
-// - "cumplida (a tiempo)" = COMPLETADA con updated_at <= fecha_entrega — la
-//   tarea se cerró antes o el mismo día del límite. Una COMPLETADA sin
+// - "cumplida (a tiempo)" = COMPLETADA cerrada (completed_at) a más
+//   tardar el día de su entrega, en Bogotá (src/lib/entrega.ts). Una COMPLETADA sin
 //   fecha_entrega cuenta como completada pero no como cumplidas.
 // - `vencidas` = tareas abiertas (OPEN_TASK_STATES) con fecha_entrega <
-//   inicio del día local actual (misma regla del motor de alertas
+//   hoy en Bogotá (misma regla del motor de alertas
 //   src/lib/alerts.ts); SIEMPRE "ahora", independiente del rango de fechas
 //   (documentado). Lista máxima 20, ordenada asc por fecha_entrega.
 // - `por_columna` usa los estados visibles del tablero (CANCELADA queda
@@ -24,7 +24,7 @@ import { db } from "@/lib/db";
 import { withApiErrorHandling } from "@/lib/api/handler";
 import { requireApiUser } from "@/lib/supabase/server";
 import { OPEN_TASK_STATES } from "@/lib/api/crm";
-import { startOfLocalDay } from "@/lib/alerts";
+import { cerradaATiempo, entregaDeHoy } from "@/lib/entrega";
 import { ESTADO_TAREA_LABELS } from "@/lib/catalogs";
 import {
   parseDashboardFilters,
@@ -63,7 +63,7 @@ export const GET = withApiErrorHandling(
     // PR 3 (close-phase-1): read scope is global — the board face sees every
     // task for every role, including COLABORADOR.
     const scope = "all" as const;
-    const hoy = startOfLocalDay();
+    const hoy = entregaDeHoy();
 
     const rango = rangoDeFechasNullable(filters);
     const enRango = tareaScopeWhere(scope, auth.usuario, filters, {
@@ -128,7 +128,7 @@ export const GET = withApiErrorHandling(
         persona.completadas += 1;
         // Plan Fase 3 (3B): la marca real de cierre, no el proxy updated_at.
         const cierre = t.completed_at ?? t.updated_at;
-        if (t.fecha_entrega && cierre <= t.fecha_entrega) {
+        if (t.fecha_entrega && cerradaATiempo(cierre, t.fecha_entrega)) {
           persona.cumplidas += 1;
         }
       }
