@@ -302,9 +302,12 @@ export const PATCH = withApiErrorHandling(
     }
 
     // Cross-field rule the column cannot express: fecha_inicio < fecha_fin (V-03, strict).
-    const inicio = "fecha_inicio" in patch ? patch.fecha_inicio : existente.fecha_inicio;
-    const fin = "fecha_fin" in patch ? patch.fecha_fin : existente.fecha_fin;
-    if (inicio && fin && !rangoFechasValido(inicio, fin)) {
+    const rangoValido = (guardado: Pick<typeof existente, "fecha_inicio" | "fecha_fin">) => {
+      const inicio = "fecha_inicio" in patch ? patch.fecha_inicio : guardado.fecha_inicio;
+      const fin = "fecha_fin" in patch ? patch.fecha_fin : guardado.fecha_fin;
+      return !inicio || !fin || rangoFechasValido(inicio, fin);
+    };
+    if (!rangoValido(existente)) {
       return apiError(MENSAJE_RANGO_FECHAS, 400, "VALIDATION_ERROR");
     }
 
@@ -331,36 +334,33 @@ export const PATCH = withApiErrorHandling(
       entidad_id: id,
       proyecto_id: id,
     };
-    const cambios: CambioInput[] = diffFields(existente, patch, AUDITED_PROJECT_FIELDS).map(
-      (cambio) => ({
-        ...auditBase,
-        campo: cambio.campo,
-        valor_anterior: cambio.valor_anterior,
-        valor_nuevo: cambio.valor_nuevo,
-      }),
-    );
-    if (lineas !== undefined) {
-      cambios.push(
-        ...diffLineas(
-          existente.lineas.map((link) => ({ id: link.linea.id, principal: link.principal })),
-          lineas.map((linea) => ({ id: linea.id, principal: linea.principal === true })),
-        ).map((cambio) => ({ ...auditBase, ...cambio })),
+    const cambiosDesde = (guardado: typeof existente): CambioInput[] => {
+      const cambios: CambioInput[] = diffFields(guardado, patch, AUDITED_PROJECT_FIELDS).map(
+        (cambio) => ({
+          ...auditBase,
+          campo: cambio.campo,
+          valor_anterior: cambio.valor_anterior,
+          valor_nuevo: cambio.valor_nuevo,
+        }),
       );
-    }
-    if (municipioIds !== undefined) {
-      cambios.push(
-        ...diffMunicipios(
-          existente.municipios.map((link) => link.municipio.id),
-          municipioIds,
-        ).map((cambio) => ({ ...auditBase, ...cambio })),
-      );
-    }
-
-    // ADR-09: the responsable joins the team, whatever their role. BORRADOR keeps its previous behavior.
-    const nuevoResponsableId =
-      enEjecucion && patch.responsable_id && patch.responsable_id !== existente.responsable_id
-        ? patch.responsable_id
-        : null;
+      if (lineas !== undefined) {
+        cambios.push(
+          ...diffLineas(
+            guardado.lineas.map((link) => ({ id: link.linea.id, principal: link.principal })),
+            lineas.map((linea) => ({ id: linea.id, principal: linea.principal === true })),
+          ).map((cambio) => ({ ...auditBase, ...cambio })),
+        );
+      }
+      if (municipioIds !== undefined) {
+        cambios.push(
+          ...diffMunicipios(
+            guardado.municipios.map((link) => link.municipio.id),
+            municipioIds,
+          ).map((cambio) => ({ ...auditBase, ...cambio })),
+        );
+      }
+      return cambios;
+    };
 
     const row = await db.$transaction(async (tx) => {
       // The estado that allowed this edit is re-checked under the row lock: an approval racing with it
@@ -371,6 +371,19 @@ export const PATCH = withApiErrorHandling(
           apiError(PROYECTO_GENERAL_CAMBIO_ESTADO_MESSAGE, 409, "INVALID_STATE"),
         );
       }
+      // The row as it stands under the lock: another edit may have committed after the first read, and
+      // the audit's previous values and the date range must come from it.
+      const actual = await tx.proyecto.findUniqueOrThrow({ where: { id }, select: PROJECT_SELECT_V2 });
+      if (!rangoValido(actual)) {
+        throw new RespuestaAbortada(apiError(MENSAJE_RANGO_FECHAS, 400, "VALIDATION_ERROR"));
+      }
+      const cambios = cambiosDesde(actual);
+      // ADR-09: the responsable joins the team, whatever their role. Only a manager grows the team, so a
+      // member who changes the responsable of a BORRADOR project does not add anyone.
+      const nuevoResponsableId =
+        canManageProjects(auth.usuario) && patch.responsable_id && patch.responsable_id !== actual.responsable_id
+          ? patch.responsable_id
+          : null;
       // Join replacements first: the re-read below then sees the new sets.
       if (lineas !== undefined) {
         await tx.proyectoLinea.deleteMany({ where: { proyecto_id: id } });
